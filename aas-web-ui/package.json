@@ -81,7 +81,7 @@
     "@intellectronica/ruler": "^0.3.46",
     "@playwright/test": "^1.65.1",
     "@tsconfig/node24": "^24.0.6",
-    "@types/leaflet": "^1.9.22",
+    "@types/leaflet": "^1.9.23",
     "@types/md5": "^2.3.6",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
