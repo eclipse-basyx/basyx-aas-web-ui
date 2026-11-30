@@ -57,11 +57,22 @@ export function useAASHandling () {
   // Stores
   const aasStore = useAASStore()
 
+  /**
+   * Resolves the AAS endpoint advertised by an AAS Descriptor.
+   * Prefers the endpoint of the configured AAS Repository if the descriptor advertises it.
+   *
+   * @param {any} aasDescriptor - The AAS Descriptor to resolve the endpoint for.
+   * @returns {string} The AAS endpoint, or an empty string if the descriptor advertises none.
+   */
+  function resolveDescriptorEndpoint (aasDescriptor: any): string {
+    const configuredEndpoint = getAasEndpointByIdFromRepo(aasDescriptor?.id)
+    return extractEndpointHref(aasDescriptor, 'AAS-3.0', configuredEndpoint)
+  }
+
   function enrichDescriptorListItems (items: Array<any>): Array<any> {
     return items.map((aasDescriptor: any) => {
       aasDescriptor.timestamp = formatDate(new Date())
-      const configuredEndpoint = getAasEndpointByIdFromRepo(aasDescriptor.id)
-      aasDescriptor.path = extractEndpointHref(aasDescriptor, 'AAS-3.0', configuredEndpoint)
+      aasDescriptor.path = resolveDescriptorEndpoint(aasDescriptor)
       return aasDescriptor
     })
   }
@@ -299,8 +310,7 @@ export function useAASHandling () {
     }
 
     aasDescriptor.timestamp = formatDate(new Date())
-    const configuredEndpoint = getAasEndpointByIdFromRepo(aasDescriptor.id)
-    aasDescriptor.path = extractEndpointHref(aasDescriptor, 'AAS-3.0', configuredEndpoint)
+    aasDescriptor.path = resolveDescriptorEndpoint(aasDescriptor)
 
     return aasDescriptor || failResponse
   }
@@ -644,6 +654,7 @@ export function useAASHandling () {
     enrichAasShellListItems,
     fetchAasDescriptorList,
     fetchAasDescriptor,
+    resolveDescriptorEndpoint,
     fetchAasList,
     fetchAas,
     fetchAasById,

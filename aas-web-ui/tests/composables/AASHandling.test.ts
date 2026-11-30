@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockDeps = vi.hoisted(() => ({
   fetchAas: vi.fn(),
+  fetchAasDescriptorById: vi.fn(),
   fetchAasDescriptorListPage: vi.fn(),
   getAasEndpointByIdFromRegistry: vi.fn(),
   fetchSmById: vi.fn(),
@@ -12,7 +13,7 @@ const mockDeps = vi.hoisted(() => ({
 
 vi.mock('@/composables/Client/AASRegistryClient', () => ({
   useAASRegistryClient: () => ({
-    fetchAasDescriptorById: vi.fn(),
+    fetchAasDescriptorById: mockDeps.fetchAasDescriptorById,
     fetchAasDescriptorListPage: mockDeps.fetchAasDescriptorListPage,
     fetchAasDescriptorList: vi.fn(),
     getAasEndpointById: mockDeps.getAasEndpointByIdFromRegistry,
@@ -130,6 +131,27 @@ describe('AASHandling.ts descriptor endpoints', () => {
       'https://example.test/shells/motor-aas',
     )
     expect(result.items[0].path).toBe('https://example.test/shells/motor-aas')
+  })
+
+  it('uses the configured repository shell URL when fetching a single descriptor', async () => {
+    const descriptor = {
+      id: 'motor-aas',
+      endpoints: [
+        { interface: 'AAS-3.0', protocolInformation: { href: 'https://internal.example/shell' } },
+        { interface: 'AAS-3.0', protocolInformation: { href: 'https://example.test/shells/motor-aas' } },
+      ],
+    }
+    mockDeps.fetchAasDescriptorById.mockResolvedValue(descriptor)
+
+    const { useAASHandling } = await import('@/composables/AAS/AASHandling')
+    const result = await useAASHandling().fetchAasDescriptor('motor-aas')
+
+    expect(mockDeps.extractEndpointHref).toHaveBeenCalledWith(
+      descriptor,
+      'AAS-3.0',
+      'https://example.test/shells/motor-aas',
+    )
+    expect(result.path).toBe('https://example.test/shells/motor-aas')
   })
 
   it('passes the configured repository endpoint to registry endpoint resolution', async () => {
