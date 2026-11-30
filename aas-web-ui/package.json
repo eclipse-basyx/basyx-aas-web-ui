@@ -32,8 +32,7 @@
     "test:integration:preview": "IT_TARGET=preview playwright test --config playwright.config.ts --project=integration-core",
     "test:integration:docker": "IT_TARGET=docker playwright test --config playwright.config.ts --project=integration-core",
     "test:integration:feature-control": "IT_DISABLE_WEBSERVER=true playwright test --config playwright.config.ts --project=integration-feature-control",
-    "test:integration:timeseries": "IT_DISABLE_WEBSERVER=true playwright test --config playwright.config.ts --project=integration-timeseries",
-    "postinstall": "node ./scripts/postinstall.mjs"
+    "test:integration:timeseries": "IT_DISABLE_WEBSERVER=true playwright test --config playwright.config.ts --project=integration-timeseries"
   },
   "dependencies": {
     "@aas-core-works/aas-core3.1-typescript": "^1.0.1",

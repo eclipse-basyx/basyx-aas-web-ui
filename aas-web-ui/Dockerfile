@@ -14,7 +14,6 @@ ENV VITE_APP_BUILD_DATE=$VITE_APP_BUILD_DATE
 WORKDIR /app
 # Copy package manifests and pnpm config used during install
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY scripts ./scripts
 # Enable pnpm via Corepack
 RUN corepack enable
 # Install dependencies
