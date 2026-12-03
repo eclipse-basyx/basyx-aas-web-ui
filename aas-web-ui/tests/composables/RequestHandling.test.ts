@@ -772,6 +772,28 @@ describe('RequestHandling.ts', () => {
     expect(consumeLastRequestFailureDetails()).toContain('Details: Counter-party returned 400 for the catalog request')
   })
 
+  it('shows object values of an error payload as JSON', async () => {
+    global.fetch = vi.fn().mockResolvedValue(Response.json(
+      {
+        error: { code: 'INVALID_ARGUMENT', message: 'Validation failed' },
+        details: [{ field: 'id', reason: 'missing' }],
+        correlationId: {},
+      },
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    )) as unknown as typeof fetch
+
+    const { useRequestHandling } = await import('@/composables/RequestHandling')
+    const { postRequest, consumeLastRequestFailureDetails } = useRequestHandling()
+
+    await postRequest('/shells', '{}', new Headers(), 'creating AAS', true)
+
+    const details = consumeLastRequestFailureDetails()
+    expect(details).not.toContain('[object Object]')
+    expect(details).toContain('Message: {"code":"INVALID_ARGUMENT","message":"Validation failed"}')
+    expect(details).toContain('Details: [{"field":"id","reason":"missing"}]')
+    expect(details).not.toContain('Correlation ID')
+  })
+
   it('returns the details of an EDC conflict with the failed POST result', async () => {
     global.fetch = vi.fn().mockResolvedValue(Response.json(
       [{ message: 'Asset with ID asset-1 already exists', type: 'ObjectConflict', path: null, invalidValue: null }],

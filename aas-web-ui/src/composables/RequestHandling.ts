@@ -183,11 +183,18 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     let text = ''
     if (typeof value === 'string') {
       text = value.trim()
+    } else if (value !== null && typeof value === 'object') {
+      // String() would turn an object into [object Object]
+      try {
+        text = JSON.stringify(value)
+      } catch {
+        text = ''
+      }
     } else if (value !== undefined && value !== null) {
       text = String(value)
     }
 
-    if (text === '') {
+    if (['', '{}', '[]'].includes(text)) {
       return
     }
 
