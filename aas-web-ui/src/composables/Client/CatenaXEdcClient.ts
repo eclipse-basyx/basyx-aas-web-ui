@@ -335,9 +335,9 @@ export function useCatenaXEdcClient (): {
     resourceId: string,
     payload: Record<string, unknown>,
   ): Promise<CatenaXEdcResult> {
-    const normalizedId = resourceId.trim()
-    const url = buildEdcProxyUrl(proxyId, `${resource}/${encodeURIComponent(normalizedId)}`)
-    if (!url || normalizedId === '') {
+    // Not trimmed: the EDC keeps spaces in IDs, so " a1" and "a1" are different resources
+    const url = buildEdcProxyUrl(proxyId, `${resource}/${encodeURIComponent(resourceId)}`)
+    if (!url || resourceId === '') {
       return { success: false }
     }
 
@@ -357,12 +357,9 @@ export function useCatenaXEdcClient (): {
     resource: EdcResource,
     resourceId: string,
   ): Promise<CatenaXEdcResult> {
-    const normalizedResourceId = resourceId.trim()
-    const url = buildEdcProxyUrl(
-      proxyId,
-      `${resource}/${encodeURIComponent(normalizedResourceId)}`,
-    )
-    if (!url || normalizedResourceId === '') {
+    // Not trimmed, see updateEdcResource
+    const url = buildEdcProxyUrl(proxyId, `${resource}/${encodeURIComponent(resourceId)}`)
+    if (!url || resourceId === '') {
       return { success: false }
     }
 

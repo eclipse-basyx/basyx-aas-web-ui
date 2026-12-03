@@ -534,6 +534,23 @@ describe('EDC BFF server', () => {
     expect(upstream.requests).toMatchObject([{ method: 'PUT', url: '/management/v3/assets', body: { '@id': slashId } }])
   })
 
+  it('keeps spaces around a resource ID in the path instead of addressing another resource', async () => {
+    const upstream = await startUpstreamServer(() => undefined)
+    const baseUrl = await startBffServer(upstream.port, [], { allowManagementWrites: true })
+
+    const deleteResponse = await fetch(`${baseUrl}/policydefinitions/%20p1`, { method: 'DELETE' })
+    const mismatchResponse = await fetch(`${baseUrl}/assets/%20a1%20`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ '@id': 'a1', 'dataAddress': { type: 'HttpData', baseUrl: 'https://provider.test' } }),
+    })
+
+    expect(deleteResponse.status).toBe(204)
+    expect(mismatchResponse.status).toBe(400)
+    await expect(mismatchResponse.json()).resolves.toMatchObject({ code: 'EDC_ID_MISMATCH' })
+    expect(upstream.requests).toMatchObject([{ method: 'DELETE', url: '/management/v3/policydefinitions/%20p1' }])
+  })
+
   it('refuses an invalid percent-encoding in the path with 400', async () => {
     const upstream = await startUpstreamServer(() => undefined)
     const baseUrl = await startBffServer(upstream.port, [], { allowManagementWrites: true })

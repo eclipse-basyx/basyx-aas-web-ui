@@ -389,12 +389,23 @@ describe('CatenaXEdcClient', () => {
   })
 
   it('returns a failure without request when updating or deleting without an ID', async () => {
-    await expect(useCatenaXEdcClient().updateAsset('default', ' ', { properties: {}, dataAddress: {} }))
+    await expect(useCatenaXEdcClient().updateAsset('default', '', { properties: {}, dataAddress: {} }))
       .resolves
       .toEqual({ success: false })
     await expect(useCatenaXEdcClient().deleteAsset('default', '')).resolves.toEqual({ success: false })
     expect(mocks.putRequest).not.toHaveBeenCalled()
     expect(mocks.deleteRequest).not.toHaveBeenCalled()
+  })
+
+  it('keeps spaces around an ID, so the request names the same resource', async () => {
+    mocks.putRequest.mockResolvedValue({ success: true })
+    mocks.deleteRequest.mockResolvedValue({ success: true })
+
+    await useCatenaXEdcClient().updateAsset('default', ' a1 ', { '@id': ' a1 ', 'properties': {}, 'dataAddress': {} })
+    await useCatenaXEdcClient().deleteAsset('default', ' a1')
+
+    expect(mocks.putRequest.mock.calls[0]?.[0]).toBe('/ui/api/catena-x/edc/default/assets/%20a1%20')
+    expect(mocks.deleteRequest.mock.calls[0]?.[0]).toBe('/ui/api/catena-x/edc/default/assets/%20a1')
   })
 
   it('posts DTR descriptor page requests through the EDC proxy', async () => {

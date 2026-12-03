@@ -378,10 +378,13 @@ async function handleUpdateRequest (
   await handleManagementWriteRequest(request, response, proxy, path, 'PUT', prepareBody)
 }
 
-/** Reads the resource ID of a route such as `assets/<id>`, refusing a missing one with 400. */
+/**
+ * Reads the resource ID of a route such as `assets/<id>`, refusing a missing one with 400.
+ * The ID is not trimmed: the EDC keeps spaces in IDs, so `%20a1` and `a1` name different resources.
+ */
 function getResourceIdFromPath (action: string, resource: EdcManagementResource): string {
-  const resourceId = decodePathSegment(action.slice(resource.length + 1)).trim()
-  if (!resourceId) {
+  const resourceId = decodePathSegment(action.slice(resource.length + 1))
+  if (resourceId === '') {
     throw createHttpError(`Missing EDC ${resource} ID`, 400)
   }
   return resourceId
