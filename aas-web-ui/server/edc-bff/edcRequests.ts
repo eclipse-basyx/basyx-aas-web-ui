@@ -894,7 +894,7 @@ async function fetchSubmodelData (
 
 /**
  * Sends a JSON request with the authorization of the EDR to its data plane and answers with the data and the EDC metadata.
- * A failed response becomes a 502 error that starts with `failureMessage`.
+ * A failed response, and a JSON response that doesn't parse, become a 502 error that starts with `failureMessage`.
  */
 async function requestEdrData (
   proxy: EdcProxyConfig,
@@ -904,7 +904,7 @@ async function requestEdrData (
   failureMessage: string,
   fetchFn: typeof fetch,
 ): Promise<EdcTransferResult> {
-  const { response, data } = await requestDataPlane(proxy, url, {
+  const { response, text } = await requestDataPlane(proxy, url, {
     ...init,
     headers: {
       Authorization: trimString(access.dataAddress.authorization),
@@ -919,6 +919,18 @@ async function requestEdrData (
     throw createHttpError(`${failureMessage} (${response.status})`, 502)
   }
 
+  let data: unknown
+  try {
+    data = parseBodyText(text, response)
+  } catch {
+    // A bad response of the provider, not of the BFF (500) or the client (400)
+    throw createHttpError(
+      `${failureMessage} (invalid JSON response)`,
+      502,
+      'The data plane answered with a JSON content type, but its body is not valid JSON.',
+    )
+  }
+
   return {
     status: response.status,
     data,
@@ -929,13 +941,14 @@ async function requestEdrData (
 /**
  * Calls the data plane endpoint of an EDR. The provider chooses this endpoint, so it has to be on the data plane allowlist,
  * redirects aren't followed (they could lead past the allowlist), and the request ends after `requestTimeoutMs`.
+ * The body is read within that time but not parsed, so the caller can check the status first.
  */
 async function requestDataPlane (
   proxy: EdcProxyConfig,
   url: string,
   init: RequestInit,
   fetchFn: typeof fetch,
-): Promise<{ response: Response, data: unknown }> {
+): Promise<{ response: Response, text: string }> {
   if (!isDataPlaneAddressAllowed(proxy, url)) {
     throw createHttpError(
       'Data plane address is not allowed by the EDC proxy allowlist',
@@ -959,7 +972,7 @@ async function requestDataPlane (
         'DATA_PLANE_REDIRECT_REFUSED',
       )
     }
-    return { response, data: await parseResponseBody(response) }
+    return { response, text: await response.text() }
   } finally {
     clearTimeout(timeout)
   }
@@ -1113,7 +1126,11 @@ function delay (durationMs: number): Promise<void> {
 }
 
 async function parseResponseBody (response: Response): Promise<unknown> {
-  const text = await response.text()
+  return parseBodyText(await response.text(), response)
+}
+
+/** Parses the body text of the response as JSON if its content type says so; throws a SyntaxError if it isn't JSON. */
+function parseBodyText (text: string, response: Response): unknown {
   if (text.trim() === '') {
     return {}
   }

@@ -517,7 +517,11 @@ async function readJsonBody<T> (request: IncomingMessage, maxBytes = maxBodyByte
     return {} as T
   }
 
-  return JSON.parse(body) as T
+  try {
+    return JSON.parse(body) as T
+  } catch {
+    throw createHttpError('Invalid JSON request body', 400, undefined, 'INVALID_JSON')
+  }
 }
 
 function handleError (response: ServerResponse, request: IncomingMessage, error: unknown): void {
@@ -544,16 +548,12 @@ function getErrorStatus (error: unknown): number {
     return status
   }
 
-  return error instanceof SyntaxError ? 400 : 500
+  return 500
 }
 
 function getErrorMessage (error: unknown): string {
   if ((error as Error).name === 'AbortError') {
     return 'EDC request timed out'
-  }
-
-  if (error instanceof SyntaxError) {
-    return 'Invalid JSON request body'
   }
 
   return error instanceof Error ? error.message : String(error)
@@ -567,10 +567,6 @@ function getErrorCode (error: unknown, message: string, status: number): string 
 
   if ((error as Error).name === 'AbortError') {
     return 'EDC_REQUEST_TIMEOUT'
-  }
-
-  if (error instanceof SyntaxError) {
-    return 'INVALID_JSON'
   }
 
   const normalizedMessage = message

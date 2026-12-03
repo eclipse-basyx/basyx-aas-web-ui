@@ -130,7 +130,12 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
     throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
   }
 
-  const jwks = await response.json() as JsonWebKeySet
+  let jwks: JsonWebKeySet
+  try {
+    jwks = await response.json() as JsonWebKeySet
+  } catch {
+    throw createAuthError('Could not parse JWKS', 500)
+  }
   jwksCache.set(jwksUrl, jwks)
   return jwks
 }
@@ -177,7 +182,11 @@ function hasRequiredRole (payload: JwtPayload, requiredRoles: string[]): boolean
 }
 
 function decodeBase64UrlJson<T> (value: string): T {
-  return JSON.parse(new TextDecoder().decode(base64UrlToArrayBuffer(value))) as T
+  try {
+    return JSON.parse(new TextDecoder().decode(base64UrlToArrayBuffer(value))) as T
+  } catch {
+    throw createAuthError('Invalid JWT format', 401)
+  }
 }
 
 function base64UrlToArrayBuffer (value: string): ArrayBuffer {

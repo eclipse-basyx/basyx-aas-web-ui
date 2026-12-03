@@ -565,6 +565,21 @@ describe('EDC BFF server', () => {
     expect(upstream.requests).toHaveLength(0)
   })
 
+  it('answers a request body that is not valid JSON with 400 INVALID_JSON', async () => {
+    const upstream = await startUpstreamServer(() => undefined)
+    const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'])
+
+    const response = await fetch(`${baseUrl}/catalog/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"counterPartyId":',
+    })
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ error: 'Invalid JSON request body', code: 'INVALID_JSON' })
+    expect(upstream.requests).toHaveLength(0)
+  })
+
   it('rejects management writes without a bearer token in JWT auth mode', async () => {
     const upstream = await startUpstreamServer(() => undefined)
     const baseUrl = await startBffServer(upstream.port, [], {
@@ -573,8 +588,15 @@ describe('EDC BFF server', () => {
     })
 
     const deleteResponse = await fetch(`${baseUrl}/assets/asset-1`, { method: 'DELETE' })
+    // Three parts, but none of them is base64url-encoded JSON
+    const malformedTokenResponse = await fetch(`${baseUrl}/assets/asset-1`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer abc.def.ghi' },
+    })
 
     expect(deleteResponse.status).toBe(401)
+    expect(malformedTokenResponse.status).toBe(401)
+    await expect(malformedTokenResponse.json()).resolves.toMatchObject({ error: 'Invalid JWT format' })
     expect(upstream.requests).toHaveLength(0)
   })
 
@@ -863,6 +885,66 @@ describe('EDC BFF server', () => {
       error: 'Catalog request failed (502)',
       code: 'CATALOG_REQUEST_FAILED',
       details: 'Counter-party returned 400 for the catalog request',
+    })
+  })
+
+  it('answers a data plane body that is not valid JSON with 502 instead of blaming the request body', async () => {
+    let dataPlaneStatus = 500
+    let upstreamPort = 0
+    upstreamServer = createHttpServer((request, response) => {
+      request.resume()
+      request.on('end', () => {
+        const managementResponses: Record<string, unknown> = {
+          '/management/v3/catalog/request': {
+            'dspace:participantId': 'TEST_PARTICIPANT_ID',
+            'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+          },
+          '/management/v3/edrs': { '@id': 'data-negotiation-1' },
+          '/management/v3/edrs/request': [{ transferProcessId: 'data-transfer-1' }],
+          '/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true': {
+            endpoint: `http://127.0.0.1:${upstreamPort}/api/public`,
+            authorization: 'TEST_DATA_AUTHORIZATION',
+          },
+        }
+        response.setHeader('Content-Type', 'application/json')
+        if (request.url === '/api/public') {
+          response.statusCode = dataPlaneStatus
+          response.end('<html><body>Internal Server Error</body></html>')
+          return
+        }
+        response.end(JSON.stringify(managementResponses[request.url ?? ''] ?? { error: 'unexpected request' }))
+      })
+    })
+    await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+    const upstreamAddress = upstreamServer.address()
+    upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
+    const baseUrl = await startBffServer(upstreamPort, ['https://counterparty-dsp.test/api/v1/dsp'], {
+      allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
+    })
+    const fetchDataThroughBff = () => fetch(`${baseUrl}/data/fetch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        counterPartyId: 'TEST_PARTICIPANT_ID',
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        assetId: 'data-asset',
+      }),
+    })
+
+    const failedResponse = await fetchDataThroughBff()
+    expect(failedResponse.status).toBe(502)
+    await expect(failedResponse.json()).resolves.toMatchObject({
+      error: 'Data plane fetch failed (500)',
+      code: 'DATA_PLANE_FETCH_FAILED',
+    })
+
+    dataPlaneStatus = 200
+    const invalidResponse = await fetchDataThroughBff()
+    expect(invalidResponse.status).toBe(502)
+    await expect(invalidResponse.json()).resolves.toMatchObject({
+      error: 'Data plane fetch failed (invalid JSON response)',
+      code: 'DATA_PLANE_FETCH_FAILED',
+      details: 'The data plane answered with a JSON content type, but its body is not valid JSON.',
     })
   })
 

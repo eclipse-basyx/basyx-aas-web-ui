@@ -886,6 +886,28 @@ describe('EDC BFF request helpers', () => {
     expect(dataPlane).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'manual' }))
   })
 
+  it('reports a data plane body that is not valid JSON as a failed data plane request', async () => {
+    const htmlWithJsonContentType = (status: number) => async () => new Response(
+      '<html><body>Internal Server Error</body></html>',
+      { status, headers: { 'Content-Type': 'application/json' } },
+    )
+    const options = (status: number) => ({
+      fetchFn: createDataPlaneFetchMock('https://data-plane.test/api/public', htmlWithJsonContentType(status)) as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    // A failed status wins over the body, which isn't parsed at all
+    await expect(fetchData(createProxyConfig(), dataRequest, options(500)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane fetch failed (500)' })
+    await expect(fetchData(createProxyConfig(), dataRequest, options(200)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane fetch failed (invalid JSON response)' })
+    await expect(pushData(createProxyConfig(), { ...dataRequest, data: { id: 'submodel' } }, options(200)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane push failed (invalid JSON response)' })
+  })
+
   it('ends data plane requests after the request timeout', async () => {
     const dataPlane = vi.fn((init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
