@@ -62,8 +62,16 @@ export function useEdcPagedList<T> (options: {
     },
   })
 
+  let scrollIntervalId: ReturnType<typeof setInterval> | undefined
+
+  function stopScrolling (): void {
+    clearInterval(scrollIntervalId)
+    scrollIntervalId = undefined
+  }
+
   onBeforeUnmount(() => {
     unbindVirtualScrollListener()
+    stopScrolling()
   })
 
   /**
@@ -98,11 +106,13 @@ export function useEdcPagedList<T> (options: {
       return
     }
 
-    const intervalId = setInterval(() => {
+    stopScrolling()
+    scrollIntervalId = setInterval(() => {
       const virtualScroll = options.virtualScrollRef.value
-      if (virtualScroll && virtualScroll.$el.querySelector('.v-virtual-scroll__container').children.length > 0) {
+      const container = virtualScroll?.$el?.querySelector?.('.v-virtual-scroll__container')
+      if (virtualScroll && container && container.children.length > 0) {
         virtualScroll.scrollToIndex(index)
-        clearInterval(intervalId)
+        stopScrolling()
       }
     }, 50)
   }
