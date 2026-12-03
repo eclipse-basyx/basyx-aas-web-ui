@@ -24,7 +24,7 @@ async function openDialog (update = vi.fn()) {
     props: { 'modelValue': false, 'onUpdate:modelValue': (value: boolean) => wrapper.setProps({ modelValue: value }), 'resource': asset, 'label': 'Asset', update },
     global: {
       stubs: {
-        'v-dialog': slotStub,
+        'v-dialog': { props: ['persistent'], template: '<div class="dialog" :data-persistent="persistent"><slot /></div>' },
         'v-sheet': slotStub,
         'v-card-title': slotStub,
         'v-card-text': slotStub,
@@ -33,7 +33,10 @@ async function openDialog (update = vi.fn()) {
         'v-tooltip': true,
         'v-divider': true,
         'v-spacer': true,
-        'v-btn': { props: ['text', 'disabled'], template: '<button :disabled="disabled">{{ text }}</button>' },
+        'v-btn': {
+          props: ['text', 'disabled', 'loading'],
+          template: '<button :data-loading="loading" :disabled="disabled">{{ text }}</button>',
+        },
         'CodeViewer': codeViewerStub,
       },
     },
@@ -47,6 +50,7 @@ async function openDialog (update = vi.fn()) {
   return {
     wrapper,
     updateButton: () => wrapper.findAll('button').find(button => button.text() === 'Update')!,
+    cancelButton: () => wrapper.findAll('button').find(button => button.text() === 'Cancel')!,
     editJson: async (text: string) => {
       await editor.setValue(text)
     },
@@ -103,5 +107,30 @@ describe('UpdateEdcResourceDialog', () => {
 
     expect(wrapper.emitted('updated')).toBeUndefined()
     expect(wrapper.find('.alert').text()).toBe('The Asset does not exist (anymore).')
+  })
+
+  it('updates only once if Update is clicked again while the update is running', async () => {
+    let resolveUpdate: (result: { success: boolean }) => void = () => {}
+    const update = vi.fn(() => new Promise(resolve => {
+      resolveUpdate = resolve
+    }))
+    const { wrapper, updateButton, cancelButton, editJson } = await openDialog(update)
+
+    await editJson(JSON.stringify({ ...asset, changed: true }))
+    // Both clicks land before the button is rendered as disabled
+    void updateButton().trigger('click')
+    await updateButton().trigger('click')
+
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(updateButton().attributes('disabled')).toBeDefined()
+    expect(updateButton().attributes('data-loading')).toBe('true')
+    expect(cancelButton().attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.dialog').attributes('data-persistent')).toBe('true')
+
+    resolveUpdate({ success: true })
+    await flushPromises()
+
+    expect(wrapper.emitted('updated')).toHaveLength(1)
+    expect(wrapper.props('modelValue')).toBe(false)
   })
 })

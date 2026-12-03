@@ -21,7 +21,7 @@ function mountDialog (deleteResource = vi.fn()) {
     props: { 'modelValue': true, 'onUpdate:modelValue': (value: boolean) => wrapper.setProps({ modelValue: value }), 'resource': policy, 'label': 'Policy', 'delete': deleteResource },
     global: {
       stubs: {
-        'v-dialog': slotStub,
+        'v-dialog': { props: ['persistent'], template: '<div class="dialog" :data-persistent="persistent"><slot /></div>' },
         'v-sheet': slotStub,
         'v-card-title': slotStub,
         'v-card-text': slotStub,
@@ -29,14 +29,19 @@ function mountDialog (deleteResource = vi.fn()) {
         'v-alert': slotStub,
         'v-divider': true,
         'v-spacer': true,
-        'v-btn': { props: ['text'], template: '<button>{{ text }}</button>' },
+        'v-btn': {
+          props: ['text', 'disabled', 'loading'],
+          template: '<button :data-loading="loading" :disabled="disabled">{{ text }}</button>',
+        },
       },
     },
   })
+  const button = (text: string) => wrapper.findAll('button').find(button => button.text() === text)!
   return {
     wrapper,
+    button,
     clickDelete: async () => {
-      await wrapper.findAll('button').find(button => button.text() === 'Delete')!.trigger('click')
+      await button('Delete').trigger('click')
       await flushPromises()
     },
   }
@@ -78,5 +83,40 @@ describe('DeleteEdcResourceDialog', () => {
     }))
     expect(wrapper.emitted('deleted')).toBeUndefined()
     expect(wrapper.props('modelValue')).toBe(true)
+  })
+
+  it('deletes only once if Delete is clicked again while the delete is running', async () => {
+    let resolveDelete: (result: { success: boolean }) => void = () => {}
+    const deleteResource = vi.fn(() => new Promise(resolve => {
+      resolveDelete = resolve
+    }))
+    const { wrapper, button } = mountDialog(deleteResource)
+
+    // Both clicks land before the button is rendered as disabled
+    void button('Delete').trigger('click')
+    await button('Delete').trigger('click')
+
+    expect(deleteResource).toHaveBeenCalledTimes(1)
+    expect(button('Delete').attributes('disabled')).toBeDefined()
+    expect(button('Delete').attributes('data-loading')).toBe('true')
+    expect(button('Cancel').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.dialog').attributes('data-persistent')).toBe('true')
+
+    resolveDelete({ success: true })
+    await flushPromises()
+
+    expect(wrapper.emitted('deleted')).toHaveLength(1)
+    expect(mocks.dispatchSnackbar).not.toHaveBeenCalled()
+  })
+
+  it('enables Delete again after a failed delete', async () => {
+    const deleteResource = vi.fn().mockResolvedValue({ success: false, status: 409 })
+    const { wrapper, button, clickDelete } = mountDialog(deleteResource)
+
+    await clickDelete()
+
+    expect(button('Delete').attributes('disabled')).toBeUndefined()
+    expect(button('Cancel').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('.dialog').attributes('data-persistent')).toBe('false')
   })
 })

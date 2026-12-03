@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="updateDialog" max-height="90%" :width="800">
+  <v-dialog v-model="updateDialog" max-height="90%" :persistent="updating" :width="800">
     <v-sheet border class="d-flex flex-column" height="100%" rounded="lg">
       <v-card-title class="bg-cardHeader">
         Update {{ label }}
@@ -37,6 +37,7 @@
         <v-spacer />
 
         <v-btn
+          :disabled="updating"
           rounded="lg"
           text="Cancel"
           @click="updateDialog = false"
@@ -45,7 +46,8 @@
         <v-btn
           class="text-buttonText"
           color="primary"
-          :disabled="!!jsonError || !jsonText.trim() || !jsonChanged"
+          :disabled="!!jsonError || !jsonText.trim() || !jsonChanged || updating"
+          :loading="updating"
           rounded="lg"
           text="Update"
           variant="flat"
@@ -81,6 +83,7 @@
   const jsonText = ref('')
   const updateError = ref<string | null>(null) // Error of the EDC on the last update
   const initialJson = ref('') // Compact JSON of the opened EDC resource, to detect changes
+  const updating = ref(false)
 
   // Computed
   const resourceId = computed(() => (props.resource?.['@id'] as string | undefined) ?? '')
@@ -122,11 +125,13 @@
   }
 
   async function updateResource (): Promise<void> {
-    if (jsonError.value || !jsonText.value.trim()) return
+    // A second click while the update is running would send it twice
+    if (jsonError.value || !jsonText.value.trim() || updating.value) return
 
     const id = resourceId.value
     if (!id) return
 
+    updating.value = true
     try {
       const resourceToUpdate = JSON.parse(jsonText.value) as T
 
@@ -141,6 +146,8 @@
     } catch (error_) {
       console.error(`Error updating ${props.label}:`, error_)
       updateError.value = error_ instanceof Error ? error_.message : String(error_)
+    } finally {
+      updating.value = false
     }
   }
 </script>

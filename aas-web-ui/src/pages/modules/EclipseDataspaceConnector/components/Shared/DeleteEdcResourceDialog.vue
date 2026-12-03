@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="deleteDialog" :width="800">
+  <v-dialog v-model="deleteDialog" :persistent="deleting" :width="800">
     <v-sheet border rounded="lg">
       <v-card-title class="bg-cardHeader">
         Confirm {{ label }} Deletion
@@ -24,6 +24,7 @@
         <v-spacer />
 
         <v-btn
+          :disabled="deleting"
           rounded="lg"
           text="Cancel"
           @click="deleteDialog = false"
@@ -32,8 +33,8 @@
         <v-btn
           class="text-buttonText"
           color="primary"
-          :disabled="loading"
-          :loading="loading"
+          :disabled="loading || deleting"
+          :loading="loading || deleting"
           rounded="lg"
           text="Delete"
           variant="flat"
@@ -72,13 +73,18 @@
   // Composables
   const { showFailureMessage } = useEdcRequestFailureMessage()
 
+  // Data
+  const deleting = ref(false)
+
   // Computed
   const resourceId = computed(() => (props.resource?.['@id'] as string | undefined) ?? '')
 
   // Methods
   async function deleteResource (): Promise<void> {
-    if (!resourceId.value) return
+    // A second click while the delete is running would repeat it and report a false failure
+    if (!resourceId.value || deleting.value) return
 
+    deleting.value = true
     try {
       const result = await props.delete(props.proxyId, resourceId.value)
       if (result.success) {
@@ -89,6 +95,8 @@
       }
     } catch (error_) {
       console.error(`Error deleting ${props.label}:`, error_)
+    } finally {
+      deleting.value = false
     }
   }
 </script>
