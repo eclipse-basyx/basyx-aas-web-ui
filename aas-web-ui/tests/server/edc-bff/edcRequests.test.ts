@@ -28,6 +28,7 @@ function createProxyConfig (): EdcProxyConfig {
     allowedDataPlaneAddresses: ['https://counterparty-data.test', 'https://fresh-data-plane.test', 'https://data-plane.test'],
     allowInsecureCounterPartyAddresses: false,
     allowManagementWrites: false,
+    allowDataPush: false,
     requestTimeoutMs: 30_000,
     edrPollingAttempts: 30,
     edrPollingIntervalMs: 2000,

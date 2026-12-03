@@ -8,12 +8,13 @@ import Catalog from '@/pages/modules/EclipseDataspaceConnector/components/Catalo
 const mocks = vi.hoisted(() => ({
   queryCatalogPage: vi.fn(),
   fetchData: vi.fn(),
+  fetchStatus: vi.fn(),
   dispatchSnackbar: vi.fn(),
   infrastructureStore: null as unknown as { getSelectedInfrastructure: { catenaX: { edc: Record<string, unknown> } } },
 }))
 
 vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
-  useCatenaXEdcClient: () => ({ fetchData: mocks.fetchData }),
+  useCatenaXEdcClient: () => ({ fetchData: mocks.fetchData, fetchStatus: mocks.fetchStatus }),
 }))
 
 vi.mock('@/pages/modules/EclipseDataspaceConnector/composables/EdcCatalogQuery', () => ({
@@ -47,7 +48,12 @@ const partnerB: CatenaXPartner = { id: 'partner-b', name: 'Partner B', counterPa
 
 const slotStub = { template: '<div><slot /></div>' }
 const selectStub = { props: ['label', 'items', 'modelValue'], emits: ['update:modelValue'], template: '<div />' }
-const buttonStub = { props: ['text'], emits: ['click'], template: '<button :data-text="text" @click="$emit(\'click\')">{{ text }}</button>' }
+const buttonStub = { props: ['text', 'disabled'], emits: ['click'], template: '<button :data-text="text" :disabled="disabled" @click="$emit(\'click\')">{{ text }}</button>' }
+// Renders the activator, and the tooltip text only while the tooltip is enabled
+const tooltipStub = {
+  props: ['text', 'disabled'],
+  template: '<div><slot name="activator" :props="{}" /><span v-if="text && !disabled" class="tooltip">{{ text }}</span></div>',
+}
 
 function mountCatalog () {
   const wrapper = mount(Catalog, {
@@ -72,7 +78,7 @@ function mountCatalog () {
         'JSONPreview': { props: ['title', 'jsonContent'], template: '<div class="preview" :data-title="title">{{ JSON.stringify(jsonContent) }}</div>' },
         'SendDataDialog': true,
         'ImportSubmodelDialog': true,
-        'v-tooltip': true,
+        'v-tooltip': tooltipStub,
         'v-menu': true,
         'v-divider': true,
         'v-spacer': true,
@@ -107,6 +113,7 @@ describe('Catalog', () => {
     })
     mocks.queryCatalogPage.mockImplementation(async (_proxyId: string, partner: CatenaXPartner) =>
       catalogOf(partner, partner.id === 'partner-a' ? ['asset-a1', 'asset-a2'] : ['asset-b1']))
+    mocks.fetchStatus.mockResolvedValue({ dataPushAllowed: false })
   })
 
   it('loads the catalog of the default partner and of a newly selected one, without the previous selection', async () => {
@@ -186,5 +193,32 @@ describe('Catalog', () => {
 
     expect(mocks.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({ baseError: 'Failed to fetch the data.' }))
     expect(previewTitles(wrapper)).toEqual(['Catalog Dataset'])
+  })
+
+  it('enables Send Data for a push asset if the BFF allows pushing', async () => {
+    mocks.fetchStatus.mockResolvedValue({ dataPushAllowed: true })
+    mocks.queryCatalogPage.mockResolvedValue(catalogOf(partnerA, ['push-asset']))
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+
+    await wrapper.find('.dataset').trigger('click')
+
+    expect(mocks.fetchStatus).toHaveBeenCalledWith('proxy-a')
+    expect(wrapper.find('button[data-text="Send Data"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('.tooltip').exists()).toBe(false)
+    expect(wrapper.find('button[data-text="Fetch Data"]').exists()).toBe(false)
+  })
+
+  it('disables Send Data for a push asset and tells why if the BFF doesn\'t allow pushing', async () => {
+    mocks.queryCatalogPage.mockResolvedValue(catalogOf(partnerA, ['push-asset']))
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+
+    await wrapper.find('.dataset').trigger('click')
+
+    expect(wrapper.find('button[data-text="Send Data"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.tooltip').text()).toBe(
+      'Sending data is disabled for the EDC proxy "proxy-a". To allow it, set allowDataPush to true for this proxy in the EDC BFF configuration.',
+    )
   })
 })

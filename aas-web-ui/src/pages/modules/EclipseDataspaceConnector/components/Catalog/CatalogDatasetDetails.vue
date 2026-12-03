@@ -56,19 +56,32 @@
         title="Catalog Dataset"
       />
 
-      <!-- Use case: Push Data -->
+      <!-- Use case: Push Data, disabled with the reason as tooltip if the BFF doesn't allow pushing -->
       <div v-if="isPushAsset(dataset)" class="d-flex mt-2">
         <v-spacer />
 
-        <v-btn
-          class="text-buttonText"
-          color="primary"
-          prepend-icon="mdi-upload"
-          rounded="lg"
-          text="Send Data"
-          variant="flat"
-          @click="emit('send-data')"
-        />
+        <v-tooltip
+          :disabled="dataPushAllowed"
+          location="bottom"
+          max-width="400"
+          :text="dataPushDisabledText"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <!-- The span shows the tooltip of the disabled button as well -->
+            <span v-bind="tooltipProps">
+              <v-btn
+                class="text-buttonText"
+                color="primary"
+                :disabled="!dataPushAllowed"
+                prepend-icon="mdi-upload"
+                rounded="lg"
+                text="Send Data"
+                variant="flat"
+                @click="emit('send-data')"
+              />
+            </span>
+          </template>
+        </v-tooltip>
       </div>
 
       <!-- Use case: Fetch Data -->
@@ -144,6 +157,7 @@
     proxyId: string
     listLoading: boolean // The Catalog loads, no Catalog Dataset can be selected yet
     catalogRequestFailed: boolean
+    dataPushAllowed: boolean // The BFF allows sending data to the partner's push assets
   }>()
 
   const emit = defineEmits<{
@@ -161,6 +175,8 @@
 
   // Computed properties
   const datasetSelected = computed(() => !!props.dataset)
+  const dataPushDisabledText = computed(() => `Sending data is disabled for the EDC proxy "${props.proxyId}". `
+    + 'To allow it, set allowDataPush to true for this proxy in the EDC BFF configuration.')
   const dataFetched = computed(() => fetchedData.value !== undefined)
   const fetchedDataTypeInfo = computed(() => fetchedDataType(fetchedData.value)) // AAS or Submodel, if the fetched data is one
   const fetchedSubmodel = computed(() => {

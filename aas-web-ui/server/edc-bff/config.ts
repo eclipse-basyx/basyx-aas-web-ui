@@ -22,6 +22,7 @@ interface RawProxyConfig {
   allowedDataPlaneAddresses?: unknown
   allowInsecureCounterPartyAddresses?: unknown
   allowManagementWrites?: unknown
+  allowDataPush?: unknown
   requestTimeoutMs?: unknown
   edrPollingAttempts?: unknown
   edrPollingIntervalMs?: unknown
@@ -116,6 +117,7 @@ export function redactProxyConfig (proxy: EdcProxyConfig | undefined, id: string
     allowedDataPlaneAddressCount: proxy?.allowedDataPlaneAddresses.length ?? 0,
     allowInsecureCounterPartyAddresses: proxy?.allowInsecureCounterPartyAddresses ?? false,
     managementWritesAllowed: proxy?.allowManagementWrites ?? false,
+    dataPushAllowed: proxy?.allowDataPush ?? false,
   }
 }
 
@@ -206,6 +208,7 @@ function readShorthandProxyConfig (env: Env): RawProxyConfig {
     dspEndpoint: env.CX_EDC_DEFAULT_DSP_ENDPOINT,
     dataPlaneProxyUrl: env.CX_EDC_DEFAULT_DATA_PLANE_PROXY_URL,
     allowManagementWrites: env.CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES,
+    allowDataPush: env.CX_EDC_DEFAULT_ALLOW_DATA_PUSH,
   }
 
   return Object.fromEntries(Object.entries(shorthandProxy).filter(([, value]) => trimToUndefined(value) !== undefined))
@@ -243,6 +246,8 @@ function normalizeProxyConfig (
       || parseBoolean(env.CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES),
     // Creating, updating and deleting assets, policies and contracts is opt-in per proxy, in every auth mode
     allowManagementWrites: parseBoolean(rawProxy.allowManagementWrites),
+    // Sending data to a partner's data plane is opt-in per proxy as well: it writes to the partner's system in this connector's name
+    allowDataPush: parseBoolean(rawProxy.allowDataPush),
     requestTimeoutMs: parseInteger(
       rawProxy.requestTimeoutMs ?? env.CX_EDC_REQUEST_TIMEOUT_MS,
       defaultRequestTimeoutMs,

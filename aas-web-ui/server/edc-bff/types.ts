@@ -12,6 +12,7 @@ export interface EdcProxyConfig {
   allowedDataPlaneAddresses: string[]
   allowInsecureCounterPartyAddresses: boolean
   allowManagementWrites: boolean
+  allowDataPush: boolean
   requestTimeoutMs: number
   edrPollingAttempts: number
   edrPollingIntervalMs: number
@@ -29,6 +30,7 @@ export interface RedactedEdcProxyConfig {
   allowedDataPlaneAddressCount: number
   allowInsecureCounterPartyAddresses: boolean
   managementWritesAllowed: boolean
+  dataPushAllowed: boolean
 }
 
 export interface EdcBffAuthConfig {

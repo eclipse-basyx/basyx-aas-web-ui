@@ -197,6 +197,7 @@ async function handleRequest (
   }
 
   if (route.action === 'data/push' && request.method === 'POST') {
+    assertDataPushAllowed(proxy) // Before reading the body, which may be large
     await handleTransferRequest(request, response, proxy, pushData, maxPushBodyBytes)
     return
   }
@@ -259,6 +260,18 @@ function assertManagementWritesAllowed (proxy: EdcProxyConfig): void {
       403,
       `Set allowManagementWrites to true for the EDC proxy "${proxy.id}" to create, update or delete assets, policies and contracts.`,
       'EDC_MANAGEMENT_WRITES_DISABLED',
+    )
+  }
+}
+
+/** A push writes to the partner's system in this connector's name, so it needs an explicit opt-in per proxy, also in auth mode `none`. */
+function assertDataPushAllowed (proxy: EdcProxyConfig): void {
+  if (!proxy.allowDataPush) {
+    throw createHttpError(
+      'EDC data push is disabled for this proxy',
+      403,
+      `Set allowDataPush to true for the EDC proxy "${proxy.id}" to send data to partner connectors.`,
+      'EDC_DATA_PUSH_DISABLED',
     )
   }
 }

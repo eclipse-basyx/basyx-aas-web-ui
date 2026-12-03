@@ -21,6 +21,7 @@ export interface CatenaXEdcStatus {
   allowedDataPlaneAddressCount: number
   allowInsecureCounterPartyAddresses: boolean
   managementWritesAllowed: boolean
+  dataPushAllowed: boolean
 }
 
 export interface CatenaXEdcDiscoveryRequest {

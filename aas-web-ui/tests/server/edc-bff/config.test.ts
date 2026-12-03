@@ -28,8 +28,10 @@ describe('EDC BFF config', () => {
       participantId: 'TEST_PARTICIPANT_ID',
       allowedCounterPartyAddressCount: 1,
       managementWritesAllowed: false,
+      dataPushAllowed: false,
     })
     expect(proxy?.allowManagementWrites).toBe(false)
+    expect(proxy?.allowDataPush).toBe(false)
     expect(JSON.stringify(redacted)).not.toContain('TEST_API_KEY')
     expect(JSON.stringify(redacted)).not.toContain('consumer-edc.test')
   })
@@ -115,6 +117,38 @@ describe('EDC BFF config', () => {
     expect(jsonProxies.get('readOnly')?.allowManagementWrites).toBe(false)
   })
 
+  it('allows data push only when enabled per proxy, independent of management writes', () => {
+    const shorthandProxies = loadProxyConfigMap({
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+    })
+    const jsonProxies = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          pushing: {
+            managementUrl: 'https://consumer-a.test/management',
+            apiKey: 'TEST_API_KEY_A',
+            allowDataPush: true,
+          },
+          writable: {
+            managementUrl: 'https://consumer-b.test/management',
+            apiKey: 'TEST_API_KEY_B',
+            allowManagementWrites: true,
+          },
+        },
+      }),
+    })
+
+    expect(shorthandProxies.get('default')).toMatchObject({ allowDataPush: true, allowManagementWrites: false })
+    expect(redactProxyConfig(shorthandProxies.get('default'), 'default')).toMatchObject({
+      dataPushAllowed: true,
+      managementWritesAllowed: false,
+    })
+    expect(jsonProxies.get('pushing')).toMatchObject({ allowDataPush: true, allowManagementWrites: false })
+    expect(jsonProxies.get('writable')).toMatchObject({ allowDataPush: false, allowManagementWrites: true })
+  })
+
   it('applies the default proxy variables to a default proxy from the JSON config', () => {
     const jsonConfig = JSON.stringify({
       proxies: {
@@ -130,6 +164,7 @@ describe('EDC BFF config', () => {
     const writesFromVariable = loadProxyConfigMap({
       CX_EDC_PROXY_CONFIG_JSON: jsonConfig.replace('"allowManagementWrites":true', '"allowManagementWrites":false'),
       CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
     })
     // Variables that are unset or blank, e.g. from `${VAR:-}` in Docker Compose, keep the values of the JSON config
     const otherVariables = loadProxyConfigMap({
@@ -139,6 +174,7 @@ describe('EDC BFF config', () => {
     })
 
     expect(writesFromVariable.get('default')?.allowManagementWrites).toBe(true)
+    expect(writesFromVariable.get('default')?.allowDataPush).toBe(true)
     expect(otherVariables.get('default')).toMatchObject({
       apiKey: 'OTHER_API_KEY',
       participantId: 'TEST_PARTICIPANT_ID',

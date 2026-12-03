@@ -51,10 +51,11 @@ CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES='*' \
 CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES='*' \
 CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES=true \
 CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES=true \
+CX_EDC_DEFAULT_ALLOW_DATA_PUSH=true \
 pnpm bff:start
 ```
 
-`CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES=true` lets the Eclipse Dataspace Connector module create, update and delete assets, policies and contracts. Leave it out for a read-only BFF, e.g. for the CatenaXplorer alone.
+`CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES=true` lets the Eclipse Dataspace Connector module create, update and delete assets, policies and contracts, `CX_EDC_DEFAULT_ALLOW_DATA_PUSH=true` lets it send data to partner connectors. Leave both out for a read-only BFF, e.g. for the CatenaXplorer alone.
 
 For watch mode, build and run the BFF together with:
 
@@ -235,6 +236,7 @@ CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES=true
 | `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES` | Comma-separated provider data plane endpoint prefixes or `*`. No default: without it, no data plane is reached. |
 | `CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES` | Allows `http://` counterparty and data plane addresses for local testing. |
 | `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES` | Set to `true` to allow creating, updating and deleting assets, policies and contracts through the default proxy. Default `false`, in every auth mode. |
+| `CX_EDC_DEFAULT_ALLOW_DATA_PUSH` | Set to `true` to allow sending data to the push assets of partner connectors through the default proxy. Default `false`, in every auth mode. |
 | `CX_EDC_REQUEST_TIMEOUT_MS` | Upstream EDC request timeout, default `30000`. |
 | `CX_EDC_EDR_POLLING_ATTEMPTS` | EDR polling attempts, default `30`. |
 | `CX_EDC_EDR_POLLING_INTERVAL_MS` | Delay between EDR polling attempts in milliseconds, default `2000`. |
@@ -250,7 +252,8 @@ For multiple proxy IDs, use `CX_EDC_PROXY_CONFIG_JSON` or `CX_EDC_PROXY_CONFIG_F
       "apiKey": "<EDC_MANAGEMENT_API_KEY>",
       "allowedCounterPartyAddresses": ["https://counterparty-dsp.test/api/v1/dsp"],
       "allowedDataPlaneAddresses": ["https://counterparty-dataplane.test/api/public"],
-      "allowManagementWrites": true
+      "allowManagementWrites": true,
+      "allowDataPush": true
     },
     "partner-test": {
       "managementUrl": "https://consumer-test.example/management",
@@ -263,9 +266,16 @@ For multiple proxy IDs, use `CX_EDC_PROXY_CONFIG_JSON` or `CX_EDC_PROXY_CONFIG_F
 
 The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy entries. The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the `default` entry, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`; without a `default` entry they create one only together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
 
-### Management writes
+### Writes
 
-Reading the catalog, the DTR and Submodels works with every configured proxy. Creating, updating and deleting assets, policies and contracts is disabled by default, in every auth mode, because the BFF sends these requests with its own Management API key. Requests are refused with `403 EDC_MANAGEMENT_WRITES_DISABLED` until `allowManagementWrites` is `true` for the proxy (`CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES` for the default proxy). With `CX_EDC_BFF_AUTH_MODE=jwt`, every user with a valid token (and one of `CX_EDC_BFF_REQUIRED_ROLES`, if set) can then write. To keep browsing users read-only, give them a separate proxy without the flag. The Eclipse Dataspace Connector module reads `managementWritesAllowed` from the proxy status and offers create, edit and delete only when writes are allowed.
+Reading the catalog, the DTR and Submodels and fetching data works with every configured proxy. Two kinds of writes are disabled by default, in every auth mode, and are allowed per proxy:
+
+| Write | Flag (variable for the default proxy) | Refused with | Why it needs an opt-in |
+| --- | --- | --- | --- |
+| Creating, updating and deleting assets, policies and contracts | `allowManagementWrites` (`CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`) | `403 EDC_MANAGEMENT_WRITES_DISABLED` | The BFF sends these requests with its own Management API key. |
+| Sending data to a partner's push asset (`data/push`, up to 16 MB) | `allowDataPush` (`CX_EDC_DEFAULT_ALLOW_DATA_PUSH`) | `403 EDC_DATA_PUSH_DISABLED` | The data goes to the partner's system in the name of this connector. |
+
+The flags are independent: a push is no management write, so `allowManagementWrites` doesn't allow it. A push is refused before the BFF reads the body or negotiates a contract. With `CX_EDC_BFF_AUTH_MODE=jwt`, every user with a valid token (and one of `CX_EDC_BFF_REQUIRED_ROLES`, if set) can write once a flag is set. To keep browsing users read-only, give them a separate proxy without the flags. The Eclipse Dataspace Connector module reads `managementWritesAllowed` and `dataPushAllowed` from the proxy status: it offers create, edit and delete only when management writes are allowed, and disables Send Data, with the reason as tooltip, when pushing isn't allowed.
 
 Resource IDs containing `/` are refused with `400 EDC_ID_NOT_ADDRESSABLE`, also when creating a resource: Jetty in the EDC refuses an encoded `/` (`%2F`) in the request path, so such a resource could not be deleted (or, for a policy, updated) through the Management API.
 

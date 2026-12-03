@@ -58,8 +58,9 @@ async function startUpstreamServer (
 async function startBffServer (
   upstreamPort: number,
   allowedCounterPartyAddresses: string[] = [],
-  { allowManagementWrites = false, auth = { mode: 'none', requiredRoles: [] }, allowedDataPlaneAddresses = [] }: {
+  { allowManagementWrites = false, allowDataPush = false, auth = { mode: 'none', requiredRoles: [] }, allowedDataPlaneAddresses = [] }: {
     allowManagementWrites?: boolean
+    allowDataPush?: boolean
     auth?: EdcBffRuntimeConfig['auth']
     allowedDataPlaneAddresses?: string[]
   } = {},
@@ -78,6 +79,7 @@ async function startBffServer (
         // The mock data plane listens on http://127.0.0.1
         allowInsecureCounterPartyAddresses: allowedDataPlaneAddresses.length > 0,
         allowManagementWrites,
+        allowDataPush,
         requestTimeoutMs: 30_000,
         edrPollingAttempts: 30,
         edrPollingIntervalMs: 2000,
@@ -156,6 +158,7 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
           allowManagementWrites: false,
+          allowDataPush: false,
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -200,6 +203,7 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
           allowManagementWrites: false,
+          allowDataPush: false,
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -271,6 +275,7 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
           allowManagementWrites: false,
+          allowDataPush: false,
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -694,6 +699,7 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
           allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
           allowManagementWrites: false,
+          allowDataPush: false,
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -805,6 +811,7 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
           allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
           allowManagementWrites: false,
+          allowDataPush: false,
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -978,6 +985,7 @@ describe('EDC BFF server', () => {
     upstreamPort = upstream.port
     const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'], {
       allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
+      allowDataPush: true,
     })
     const data = { id: 'urn:example:submodel:1', description: 'x'.repeat(100 * 1024) }
 
@@ -1000,5 +1008,31 @@ describe('EDC BFF server', () => {
     })
     expect(upstream.requests.find(request => request.url === '/api/public')?.body).toEqual(data)
     expect(JSON.stringify(payload)).not.toContain('TEST_PUSH_AUTHORIZATION')
+  })
+
+  it('refuses to push data unless allowed for the proxy, before negotiating', async () => {
+    const upstream = await startUpstreamServer(() => ({ error: 'unexpected request' }))
+    const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'], {
+      allowManagementWrites: true, // Management writes don't include pushing
+      allowedDataPlaneAddresses: [`http://127.0.0.1:${upstream.port}`],
+    })
+
+    const response = await fetch(`${baseUrl}/data/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        counterPartyId: 'TEST_PARTICIPANT_ID',
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        assetId: 'push-asset',
+        data: { id: 'urn:example:submodel:1' },
+      }),
+    })
+
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'EDC_DATA_PUSH_DISABLED',
+      status: 403,
+    })
+    expect(upstream.requests).toEqual([])
   })
 })

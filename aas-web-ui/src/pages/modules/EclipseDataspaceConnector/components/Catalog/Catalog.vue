@@ -104,17 +104,18 @@
         <CatalogDatasetDetails
           :business-partner="selectedBusinessPartner"
           :catalog-request-failed="catalogRequestFailed"
+          :data-push-allowed="dataPushAllowed"
           :dataset="selectedCatalogDataset"
           :list-loading="listLoading"
           :proxy-id="edcProxyId"
           @send-data="sendDataDialog = true"
         />
 
-        <!-- Opens once the Catalog Dataset is selected, which a dialog restored from the URL has to wait for -->
+        <!-- Opens once the Catalog Dataset is selected and the BFF allows pushing, which a dialog restored from the URL has to wait for -->
         <SendDataDialog
           :business-partner="selectedBusinessPartner"
           :catalog-dataset="selectedCatalogDataset"
-          :model-value="sendDataDialog && isPushAsset(selectedCatalogDataset)"
+          :model-value="sendDataDialog && dataPushAllowed && isPushAsset(selectedCatalogDataset)"
           :proxy-id="edcProxyId"
           @update:model-value="sendDataDialog = $event"
         />
@@ -135,6 +136,7 @@
   import { type EdcVirtualScroll, useEdcPagedList } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
   import { isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
+  import { useEdcWritePermissions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcWritePermissions'
   import { assetTypeFilterItems, type AssetTypeFilterValue, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { EDC_TAB_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
   import { normalizeCatenaXPartners } from '@/utils/CatenaXPartnerUtils'
@@ -144,6 +146,7 @@
   const { queryCatalogPage, findCatalogDataset } = useEdcCatalogQuery()
   const { showFailureMessage } = useEdcRequestFailureMessage()
   const { dialogOpen, dialogState } = useEdcDialogRoute()
+  const { dataPushAllowed } = useEdcWritePermissions(edcProxyId)
 
   // Data
   const listDrawer = useTemplateRef<InstanceType<typeof EdcResourceListDrawer>>('listDrawer')
