@@ -11,11 +11,10 @@
   >
     <template #prepend>
       <v-btn
-        class="ml-n1"
+        class="edc-resource-icon ml-n1"
         color="primary"
         :icon="icon"
         size="x-small"
-        style="z-index: 9000"
         variant="plain"
         @click.stop
       />
@@ -138,3 +137,9 @@
     copyToClipboard(props.resource['@id'], `${props.label} ID`, copyIcon)
   }
 </script>
+
+<style scoped>
+  .edc-resource-icon {
+    z-index: 9000;
+  }
+</style>

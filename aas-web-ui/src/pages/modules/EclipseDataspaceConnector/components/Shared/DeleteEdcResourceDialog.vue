@@ -1,13 +1,13 @@
 <template>
-  <v-dialog v-model="deleteDialog" :persistent="deleting" :width="800">
-    <v-sheet border rounded="lg">
+  <v-dialog v-model="deleteDialog" max-height="90%" :persistent="deleting" :width="800">
+    <v-sheet border class="d-flex flex-column" rounded="lg">
       <v-card-title class="bg-cardHeader">
         Confirm {{ label }} Deletion
       </v-card-title>
 
       <v-divider />
 
-      <v-card-text class="overflow-y-auto" style="max-height: calc(100vh - 296px)">
+      <v-card-text class="overflow-y-auto">
         <v-alert border="start" variant="tonal">
           <span>Are you sure you want to delete the {{ label }} with the id </span>
           <span class="text-primary font-weight-bold">{{ resourceId }}</span>

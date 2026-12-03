@@ -78,7 +78,7 @@
     <v-divider />
 
     <!-- Preview of the Asset of the AAS or Submodel selected in the tab bar above (2/3 of the height) -->
-    <JsonPreviewTabs v-model="previewTab" hide-tabs :items="edcAssetTabs" style="flex: 2 1 0" />
+    <JsonPreviewTabs v-model="previewTab" class="edc-asset-preview" hide-tabs :items="edcAssetTabs" />
 
     <v-divider />
 
@@ -316,3 +316,10 @@
     return `${parts.join(', ')}.`
   }
 </script>
+
+<style scoped>
+  /* Twice the height of the preview of the AAS and its Submodels */
+  .edc-asset-preview {
+    flex: 2 1 0;
+  }
+</style>
