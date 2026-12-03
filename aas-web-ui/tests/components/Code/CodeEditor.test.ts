@@ -119,7 +119,7 @@ describe('CodeEditor lifecycle', () => {
     await flushPromises()
     const container = wrapper.get('.code-editor').element as HTMLElement
     expect(container.style.height).toBe('120px')
-    expect(container.style.boxSizing).toBe('content-box')
+    expect(container.classList).toContain('code-editor--auto')
 
     const onContentSizeChange = mocks.create.mock.results[0].value.onDidContentSizeChange.mock.calls[0][0]
     onContentSizeChange({ contentHeight: 240 })
@@ -128,7 +128,23 @@ describe('CodeEditor lifecycle', () => {
 
     await wrapper.setProps({ height: '300px' })
     expect(container.style.height).toBe('300px')
-    expect(container.style.boxSizing).toBe('')
+    expect(container.classList).not.toContain('code-editor--auto')
+    wrapper.unmount()
+  })
+
+  it('keeps a natively resized fixed height across rerenders and content size changes', async () => {
+    const wrapper = mount(CodeEditor, { props: { modelValue: '{}', accessibleLabel: 'JSON', height: '300px' }, global: { stubs } })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    const container = wrapper.get('.code-editor').element as HTMLElement
+    expect(container.style.height).toBe('300px')
+
+    container.style.height = '500px'
+    await wrapper.setProps({ error: true })
+    const onContentSizeChange = mocks.create.mock.results[0].value.onDidContentSizeChange.mock.calls[0][0]
+    onContentSizeChange({ contentHeight: 240 })
+    await flushPromises()
+    expect(container.style.height).toBe('500px')
     wrapper.unmount()
   })
 

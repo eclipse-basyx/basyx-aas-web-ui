@@ -3,8 +3,7 @@
     <div
       ref="container"
       class="code-editor rounded border"
-      :class="{ 'code-editor--error': error }"
-      :style="containerStyle"
+      :class="{ 'code-editor--error': error, 'code-editor--auto': height === 'auto' }"
     />
 
     <slot v-if="loading" name="loading">
@@ -66,11 +65,9 @@
   let unmounted = false
   let applyingExternalValue = false
 
-  // height 'auto' fits the content height (e.g. wrapped lines) without scrolling;
-  // the border is added to it, so no content line is cut off
-  const containerStyle = computed(() => props.height === 'auto'
-    ? { height: `${contentHeight.value}px`, boxSizing: 'content-box' as const }
-    : { height: props.height })
+  // height 'auto' fits the content height (e.g. wrapped lines) without scrolling. A fixed
+  // height doesn't read the content height, so typing doesn't trigger the watcher below.
+  const appliedHeight = computed(() => props.height === 'auto' ? `${contentHeight.value}px` : props.height)
 
   const editorOptions = computed<editor.IStandaloneEditorConstructionOptions>(() => ({
     automaticLayout: true,
@@ -91,8 +88,9 @@
     theme: theme.global.current.value.dark ? 'vs-dark' : 'vs',
   }))
 
-  // Leave native resize changes intact during content and diagnostic rerenders.
-  watch([container, () => props.height], ([element, height]) => {
+  // The only place that sets the height: leave native resize changes intact during
+  // content and diagnostic rerenders.
+  watch([container, appliedHeight], ([element, height]) => {
     if (element) element.style.height = height
   }, { flush: 'post' })
 
@@ -178,6 +176,11 @@
   .code-editor {
     min-width: 0;
     overflow: hidden;
+  }
+
+  /* the border is added to the content height, so no content line is cut off */
+  .code-editor--auto {
+    box-sizing: content-box;
   }
 
   .code-editor--error {
