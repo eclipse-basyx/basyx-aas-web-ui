@@ -93,7 +93,7 @@
     "@vue/tsconfig": "^0.9.1",
     "eslint": "^10.16.0",
     "eslint-config-vuetify": "^4.7.2",
-    "eslint-plugin-jsdoc": "^65.6.2",
+    "eslint-plugin-jsdoc": "^65.6.3",
     "eslint-plugin-vue": "^10.13.0",
     "jsdom": "^31.0.1",
     "json-schema-to-typescript": "16.0.0",
