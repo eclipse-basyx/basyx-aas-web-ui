@@ -139,7 +139,7 @@
   import { useEdcWritePermissions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcWritePermissions'
   import { assetTypeFilterItems, type AssetTypeFilterValue, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { EDC_TAB_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
-  import { normalizeCatenaXPartners } from '@/utils/CatenaXPartnerUtils'
+  import { getCatenaXPartnerKey, normalizeCatenaXPartners } from '@/utils/CatenaXPartnerUtils'
 
   // Composables
   const { selectedEdcConfig, edcProxyId } = useSelectedEdcConfig()
@@ -154,11 +154,13 @@
   const selectedBusinessPartner = ref<CatenaXPartner | null>(null)
   const selectedCatalogDataset = ref<any>(null) // `null` if none is selected
   const selectedCatalogFilter = ref<AssetTypeFilterValue>('all')
-  // The open dialog is kept in the URL with the selection it was opened for, e.g. to return to it after a login
+  // The open dialog is kept in the URL with the EDC and the selection it was opened for, e.g. to return to it after a login
   const sendDataDialog = dialogOpen('send-data', () => ({
+    proxy: edcProxyId.value,
     partner: selectedBusinessPartner.value?.id,
     dataset: selectedCatalogDataset.value?.['@id'],
   }))
+  const sendDataProxyId = dialogState('proxy')
   const sendDataPartnerId = dialogState('partner')
   const sendDataDatasetId = dialogState('dataset')
 
@@ -185,7 +187,13 @@
   watch(
     businessPartners,
     partners => {
-      if (selectedBusinessPartner.value && partners.some(partner => partner.id === selectedBusinessPartner.value?.id)) {
+      // The partner of the current config replaces the selected one with the same ID, e.g. after its address changed
+      const selectedPartner = selectedBusinessPartner.value
+      const currentPartner = selectedPartner ? partners.find(partner => partner.id === selectedPartner.id) : undefined
+      if (selectedPartner && currentPartner) {
+        if (!isSamePartnerConfig(currentPartner, selectedPartner)) {
+          selectedBusinessPartner.value = currentPartner
+        }
         return
       }
 
@@ -197,9 +205,14 @@
     { immediate: true },
   )
 
+  // Another EDC, e.g. after switching the infrastructure, has its own catalog, even for the same partner.
+  // The selection and the open dialog belong to the previous EDC, its IDs must not reach the new one.
   watch(
-    [selectedBusinessPartner, selectedCatalogFilter],
-    () => {
+    [edcProxyId, selectedBusinessPartner, selectedCatalogFilter],
+    ([proxyId], [previousProxyId]) => {
+      if (proxyId !== previousProxyId) {
+        sendDataDialog.value = false
+      }
       initialize()
     },
   )
@@ -227,7 +240,7 @@
   }
 
   // Selects the Catalog Dataset of a Send Data dialog restored from the URL, the dialog then opens.
-  // Without it, e.g. if the Catalog could not be requested, the dialog is closed.
+  // Without it, e.g. if the Catalog could not be requested or the dialog was opened for another EDC, the dialog is closed.
   // The dataset may be beyond the loaded pages, then it is requested by its ID.
   async function restoreSendDataDialog (): Promise<void> {
     if (!sendDataDialog.value) return
@@ -235,7 +248,7 @@
     const partner = selectedBusinessPartner.value
     const datasetId = sendDataDatasetId.value
     let catalogDataset = null
-    if (partner?.counterPartyAddress && datasetId && partner.id === sendDataPartnerId.value) {
+    if (partner?.counterPartyAddress && datasetId && partner.id === sendDataPartnerId.value && edcProxyId.value === sendDataProxyId.value) {
       catalogDataset = catalogList.value.find(dataset => dataset['@id'] === datasetId)
         ?? await findCatalogDataset(edcProxyId.value, partner, datasetId)
     }
@@ -245,6 +258,10 @@
     } else {
       sendDataDialog.value = false
     }
+  }
+
+  function isSamePartnerConfig (partner: CatenaXPartner, other: CatenaXPartner): boolean {
+    return getCatenaXPartnerKey(partner) === getCatenaXPartnerKey(other) && partner.name === other.name
   }
 
   function selectCatalogDataset (dataset: any): void {
