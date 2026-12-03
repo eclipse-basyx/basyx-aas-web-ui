@@ -469,6 +469,30 @@ describe('EDC BFF server', () => {
     ])
   })
 
+  it('rejects asset queries that filter by a secret, so redacted secrets cannot be guessed', async () => {
+    const upstream = await startUpstreamServer(() => [])
+    const baseUrl = await startBffServer(upstream.port)
+
+    const response = await fetch(`${baseUrl}/assets/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        querySpec: {
+          '@context': { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/' },
+          'filterExpression': [{
+            operandLeft: 'dataAddress.\'https://w3id.org/edc/v0.0.1/ns/authCode\'',
+            operator: 'like',
+            operandRight: 'a%',
+          }],
+        },
+      }),
+    })
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ code: 'EDC_QUERY_SPEC_UNSUPPORTED' })
+    expect(upstream.requests).toEqual([])
+  })
+
   it.each(crudResources)(
     'rejects updating $resource when the @id in the body is missing or differs from the path',
     async ({ resource, id, entity }) => {

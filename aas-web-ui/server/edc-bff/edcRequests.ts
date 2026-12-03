@@ -82,14 +82,138 @@ const datasetPolicyKeys = [
   odrlContextUrl + 'hasPolicy',
 ]
 
-export function buildQuerySpecRequestBody (request: EdcQuerySpecRequest): Record<string, unknown> {
-  return request.querySpec ?? {
+export type EdcQueryResource = 'assets' | 'contractdefinitions' | 'policydefinitions' | 'catalog'
+
+const dctTypeOperand = `'${dctContextUrl}type'.'@id'`
+
+/**
+ * The criteria the UI queries with, as operand → operators: the search by ID (`ilike`) and the asset type filter
+ * (`dct:type`). The EDC can also filter and sort by the secrets in the data address and private properties of an
+ * asset, so any other operand would reveal them one character at a time: in a management query, and in a catalog
+ * request, since the provider filters its assets by the query spec, too, e.g. the own EDC asked as partner.
+ */
+const queryCriteria: Record<EdcQueryResource, Record<string, readonly string[]>> = {
+  assets: { [edcNamespace + 'id']: ['ilike'], [dctTypeOperand]: ['='] },
+  contractdefinitions: { id: ['ilike'] },
+  policydefinitions: { id: ['ilike'] },
+  catalog: { id: ['ilike'], [dctTypeOperand]: ['='] },
+}
+const querySpecKeys = new Set(['@context', '@type', 'offset', 'limit', 'sortField', 'sortOrder', 'filterExpression'])
+const criterionKeys = new Set(['@type', 'operandLeft', 'operator', 'operandRight'])
+
+interface CheckedQuerySpec {
+  offset: number
+  limit?: number
+  sortOrder?: string
+  filterExpression: Array<Record<string, unknown>>
+}
+
+/**
+ * Builds the query spec of a management query from the one of the UI, with a fixed `@context`.
+ * Rejects anything else, since a JSON-LD alias in the request could hide a criterion on a secret.
+ */
+export function buildQuerySpecRequestBody (
+  resource: Exclude<EdcQueryResource, 'catalog'>,
+  request: EdcQuerySpecRequest,
+): Record<string, unknown> {
+  const { offset, limit, sortOrder, filterExpression } = checkQuerySpec(resource, request.querySpec ?? {})
+  return {
     '@context': edcVocabContext,
     '@type': 'QuerySpec',
-    'offset': 0,
-    'sortOrder': 'ASC',
+    offset,
+    ...(limit === undefined ? {} : { limit }),
+    'sortOrder': sortOrder ?? 'ASC',
     'sortField': 'id',
+    ...(filterExpression.length > 0 ? { filterExpression } : {}),
   }
+}
+
+/**
+ * Builds the query spec of a catalog request from the one of the UI, like `buildQuerySpecRequestBody`.
+ * The `@context` of the catalog request applies; the provider doesn't sort a catalog.
+ */
+function buildCatalogQuerySpec (querySpec: unknown): Record<string, unknown> {
+  const { offset, limit, filterExpression } = checkQuerySpec('catalog', querySpec)
+  return {
+    '@type': 'QuerySpec',
+    offset,
+    ...(limit === undefined ? {} : { limit }),
+    ...(filterExpression.length > 0 ? { filterExpression } : {}),
+  }
+}
+
+function checkQuerySpec (resource: EdcQueryResource, querySpec: unknown): CheckedQuerySpec {
+  if (!isPlainRecord(querySpec)) {
+    throw createQuerySpecError('querySpec must be an object')
+  }
+  assertOnlyKeys(querySpec, querySpecKeys, 'querySpec')
+  if (querySpec['@context'] !== undefined && !isEdcVocabContext(querySpec['@context'])) {
+    throw createQuerySpecError(`@context must be { "@vocab": "${edcNamespace}" }`)
+  }
+  assertOptionalValue(querySpec['@type'], ['QuerySpec'], '@type')
+  assertOptionalValue(querySpec.sortField, ['id'], 'sortField')
+  assertOptionalValue(querySpec.sortOrder, ['ASC', 'DESC'], 'sortOrder')
+  const offset = querySpec.offset ?? 0
+  if (!isNonNegativeInteger(offset)) {
+    throw createQuerySpecError('offset must be a non-negative integer')
+  }
+  const limit = querySpec.limit
+  if (limit !== undefined && !(isNonNegativeInteger(limit) && limit > 0)) {
+    throw createQuerySpecError('limit must be a positive integer')
+  }
+  return {
+    offset,
+    limit,
+    sortOrder: querySpec.sortOrder as string | undefined,
+    filterExpression: [querySpec.filterExpression ?? []].flat().map(criterion => buildQueryCriterion(resource, criterion)),
+  }
+}
+
+function buildQueryCriterion (resource: EdcQueryResource, criterion: unknown): Record<string, unknown> {
+  if (!isPlainRecord(criterion)) {
+    throw createQuerySpecError('Each criterion must be an object')
+  }
+  assertOnlyKeys(criterion, criterionKeys, 'criterion')
+  assertOptionalValue(criterion['@type'], ['Criterion'], 'Criterion @type')
+  const { operandLeft, operator, operandRight } = criterion
+  if (typeof operandLeft !== 'string' || typeof operator !== 'string' || typeof operandRight !== 'string') {
+    throw createQuerySpecError('operandLeft, operator and operandRight of a criterion must be strings')
+  }
+  const operators = Object.hasOwn(queryCriteria[resource], operandLeft) ? queryCriteria[resource][operandLeft] : []
+  if (!operators.includes(operator)) {
+    throw createQuerySpecError(`Unsupported criterion: ${operandLeft} ${operator}`)
+  }
+  return { '@type': 'Criterion', operandLeft, operator, operandRight }
+}
+
+function createQuerySpecError (message: string): Error {
+  const allowed = 'The BFF only accepts the query specs of the UI: the search by ID and the asset type filter, sorted by id.'
+  return createHttpError(message, 400, allowed, 'EDC_QUERY_SPEC_UNSUPPORTED')
+}
+
+function assertOnlyKeys (record: Record<string, unknown>, keys: Set<string>, name: string): void {
+  const unknownKeys = Object.keys(record).filter(key => !keys.has(key))
+  if (unknownKeys.length > 0) {
+    throw createQuerySpecError(`Unsupported ${name} key: ${unknownKeys.join(', ')}`)
+  }
+}
+
+function assertOptionalValue (value: unknown, allowed: readonly string[], name: string): void {
+  if (value !== undefined && !(typeof value === 'string' && allowed.includes(value))) {
+    throw createQuerySpecError(`${name} must be ${allowed.join(' or ')}`)
+  }
+}
+
+function isEdcVocabContext (context: unknown): boolean {
+  return isPlainRecord(context) && Object.keys(context).length === 1 && context['@vocab'] === edcNamespace
+}
+
+function isNonNegativeInteger (value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function isPlainRecord (value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export interface EdcAssetOffer {
@@ -171,9 +295,23 @@ export function buildDspVersionParamsRequestBody (
   }
 }
 
+/**
+ * Builds the catalog request of the client. Its query spec is checked like the one of a management query,
+ * see `queryCriteria`; `assetId` replaces it.
+ */
 export function buildCatalogRequestBody (
   proxy: EdcProxyConfig,
   request: EdcCatalogRequest,
+): Record<string, unknown> {
+  const querySpec = trimString(request.assetId) || !request.querySpec ? undefined : buildCatalogQuerySpec(request.querySpec)
+  return catalogRequestBody(proxy, request, querySpec)
+}
+
+/** Builds a catalog request with the given query spec, e.g. the one of the BFF for the DTR */
+function catalogRequestBody (
+  proxy: EdcProxyConfig,
+  request: EdcCatalogRequest,
+  querySpec: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   const counterPartyId = trimString(request.counterPartyId)
   const counterPartyAddress = trimString(request.counterPartyAddress)
@@ -188,14 +326,14 @@ export function buildCatalogRequestBody (
   assertCounterPartyAddressAllowed(proxy, counterPartyAddress)
 
   const assetId = trimString(request.assetId)
-  const querySpec = assetId ? buildAssetIdQuerySpec(assetId) : request.querySpec
+  const datasetQuerySpec = assetId ? buildAssetIdQuerySpec(assetId) : querySpec
   return {
     '@context': edcVocabContext,
     '@type': 'CatalogRequest',
     counterPartyId,
     'counterPartyAddress': versionedCounterPartyAddress(counterPartyAddress),
     'protocol': dspProtocol,
-    ...(querySpec && typeof querySpec === 'object' ? { querySpec } : {}),
+    ...(datasetQuerySpec ? { querySpec: datasetQuerySpec } : {}),
   }
 }
 
@@ -702,7 +840,7 @@ async function negotiateCatalogOffer (
     proxy,
     'POST',
     '/v3/catalog/request',
-    buildCatalogRequestBody(proxy, catalogRequest),
+    catalogRequestBody(proxy, catalogRequest, catalogRequest.querySpec), // Built by the BFF, not by the client
     fetchFn,
   )
   assertSuccessfulEdcResponse(catalogResponse, 'Catalog request failed')

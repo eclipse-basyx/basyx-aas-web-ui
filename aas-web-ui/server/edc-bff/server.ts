@@ -215,7 +215,7 @@ async function handleManagementResourceRoute (
   const { hasSecrets } = managementResources[resource]
   if (request.method === 'POST') {
     if (action === `${resource}/request`) {
-      await handleQuerySpecRequest(request, response, proxy, `/v3/${resource}/request`, hasSecrets)
+      await handleQuerySpecRequest(request, response, proxy, resource, hasSecrets)
       return true
     }
     if (action === resource) {
@@ -330,12 +330,12 @@ async function handleQuerySpecRequest (
   request: IncomingMessage,
   response: ServerResponse,
   proxy: EdcProxyConfig,
-  path: string,
+  resource: EdcManagementResource,
   redactSecrets = false, // Secrets in the data addresses and private properties of assets, see `assetSecrets.ts`
 ): Promise<void> {
   assertProxyConfigured(proxy)
   const body = await readJsonBody<EdcQuerySpecRequest>(request)
-  const edcResponse = await forwardToEdc(proxy, 'POST', path, buildQuerySpecRequestBody(body))
+  const edcResponse = await forwardToEdc(proxy, 'POST', `/v3/${resource}/request`, buildQuerySpecRequestBody(resource, body))
   writeJsonResponse(response, edcResponse.status, redactSecrets ? redactAssetSecrets(edcResponse.data) : edcResponse.data)
 }
 

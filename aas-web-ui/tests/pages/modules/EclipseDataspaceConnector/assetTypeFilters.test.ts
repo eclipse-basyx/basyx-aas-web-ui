@@ -46,8 +46,7 @@ describe('assetTypeFilters', () => {
   it('filters the catalog by Catena-X taxonomy type', () => {
     expect(preset('digitalTwinRegistry').querySpec?.filterExpression).toEqual([
       {
-        '@context': { edc: 'https://w3id.org/edc/v0.0.1/ns/' },
-        '@type': 'edc:Criterion',
+        '@type': 'Criterion',
         // eslint-disable-next-line unicorn/prefer-https -- The Dublin Core namespace is an exact identifier required by CX-0002.
         'operandLeft': '\'http://purl.org/dc/terms/type\'.\'@id\'',
         'operator': '=',

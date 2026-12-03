@@ -1,5 +1,5 @@
 import type { CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
-import { CX_TAXO_NAMESPACE, DCT_NAMESPACE, EDC_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
+import { CX_TAXO_NAMESPACE, DCT_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
 
 // Values of the filter presets, `all` filters nothing
 export type AssetTypeFilterValue
@@ -28,8 +28,7 @@ function assetTypeQuerySpec (taxonomyType: string): CatenaXEdcQuerySpec {
   return {
     filterExpression: [
       {
-        '@context': { edc: EDC_NAMESPACE },
-        '@type': 'edc:Criterion',
+        '@type': 'Criterion', // An EDC term by the `@vocab` of the query
         'operandLeft': `'${DCT_NAMESPACE}type'.'@id'`,
         'operator': '=',
         'operandRight': `${CX_TAXO_NAMESPACE}${taxonomyType}`,

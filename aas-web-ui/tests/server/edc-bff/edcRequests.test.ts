@@ -1,11 +1,14 @@
 import type { EdcCatalogRequest, EdcProxyConfig } from '../../../server/edc-bff/types'
 import { describe, expect, it, vi } from 'vitest'
+import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import { assetTypeFilterPreset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import {
   buildCatalogRequestBody,
   buildConnectorDiscoveryRequestBody,
   buildDigitalTwinRegistryQuerySpec,
   buildDspVersionParamsRequestBody,
   buildEdrContractRequestBody,
+  buildQuerySpecRequestBody,
   extractDigitalTwinRegistryOffer,
   extractSubmodelOffer,
   fetchData,
@@ -920,5 +923,91 @@ describe('EDC BFF request helpers', () => {
       dataRequest,
       { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
     )).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+describe('EDC BFF query specs of management queries', () => {
+  const edcVocab = { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/' }
+  const authCodeOperand = 'dataAddress.\'https://w3id.org/edc/v0.0.1/ns/authCode\''
+  const assetTypeFilter = assetTypeFilterPreset('digitalTwinRegistry')?.querySpec
+
+  it('builds a query sorted by ID without a query spec', () => {
+    expect(buildQuerySpecRequestBody('assets', {})).toEqual({
+      '@context': edcVocab,
+      '@type': 'QuerySpec',
+      'offset': 0,
+      'sortOrder': 'ASC',
+      'sortField': 'id',
+    })
+  })
+
+  it.each([
+    ['assets', edcQuerySpec({ filter: assetTypeFilter, search: 'dtr', idOperand: EDC_ASSET_ID_OPERAND }, 50, 25)],
+    ['assets', edcQuerySpec({ filter: assetTypeFilter, idOperand: EDC_ASSET_ID_OPERAND }, 0, 500)],
+    ['contractdefinitions', edcQuerySpec({ search: 'contract' }, 0, 25)],
+    ['policydefinitions', edcQuerySpec({ search: 'policy' }, 0, 25)],
+  ] as const)('passes the %s query specs of the UI on unchanged', (resource, querySpec) => {
+    expect(buildQuerySpecRequestBody(resource, { querySpec })).toEqual(querySpec)
+  })
+
+  it.each([
+    ['a criterion on a secret of the data address', { filterExpression: [{ operandLeft: authCodeOperand, operator: 'like', operandRight: 'a%' }] }],
+    ['a criterion on a private property', { filterExpression: { operandLeft: 'privateProperties.\'https://w3id.org/edc/v0.0.1/ns/apiKey\'', operator: '=', operandRight: 'x' } }],
+    ['an operandLeft alias by a criterion @context', { filterExpression: [{
+      '@context': { ol: 'https://w3id.org/edc/v0.0.1/ns/operandLeft' },
+      'ol': authCodeOperand,
+      'operator': 'like',
+      'operandRight': 'a%',
+    }] }],
+    ['a criterion key as full IRI', { filterExpression: [{ 'https://w3id.org/edc/v0.0.1/ns/operandLeft': authCodeOperand, 'operator': 'like', 'operandRight': 'a%' }] }],
+    ['another @context', { '@context': { '@vocab': 'https://attacker.test/ns/' } }],
+    ['an additional @context term', { '@context': { ...edcVocab, sortField: 'https://w3id.org/edc/v0.0.1/ns/limit' } }],
+    ['an unknown query spec key', { 'https://w3id.org/edc/v0.0.1/ns/sortField': authCodeOperand }],
+    ['a sort field other than id', { sortField: authCodeOperand }],
+    ['an operator the UI does not use', { filterExpression: [{ operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: 'like', operandRight: 'a%' }] }],
+    ['an operand as JSON-LD value object', { filterExpression: [{ operandLeft: { '@value': authCodeOperand }, operator: 'ilike', operandRight: 'a%' }] }],
+    ['a criterion @type other than Criterion', { filterExpression: [{ '@type': 'edc:Criterion', 'operandLeft': 'https://w3id.org/edc/v0.0.1/ns/id', 'operator': 'ilike', 'operandRight': '%a%' }] }],
+    ['an offset that is no number', { offset: '0' }],
+    ['a limit of 0', { limit: 0 }],
+    ['an array as query spec', [{ offset: 0 }]],
+  ])('rejects %s', (_name, querySpec) => {
+    expect(() => buildQuerySpecRequestBody('assets', { querySpec } as never)).toThrow(expect.objectContaining({
+      status: 400,
+      code: 'EDC_QUERY_SPEC_UNSUPPORTED',
+    }))
+  })
+
+  it('passes the catalog query specs of the UI on, without @context and sorting', () => {
+    const { '@context': _context, sortField: _sortField, sortOrder: _sortOrder, ...catalogQuerySpec }
+      = edcQuerySpec({ filter: assetTypeFilter, search: 'dtr' }, 50, 25)
+
+    expect(buildCatalogRequestBody(createProxyConfig(), {
+      counterPartyId: 'TEST_COUNTERPARTY_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      querySpec: catalogQuerySpec,
+    }).querySpec).toEqual(catalogQuerySpec)
+  })
+
+  it('rejects a catalog query spec that filters by a secret, as the own EDC can be asked as partner', () => {
+    const catalogRequest = (filterExpression: unknown) => buildCatalogRequestBody(createProxyConfig(), {
+      counterPartyId: 'TEST_COUNTERPARTY_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      querySpec: { '@type': 'QuerySpec', 'offset': 0, 'limit': 25, filterExpression } as never,
+    })
+
+    expect(() => catalogRequest([{ operandLeft: authCodeOperand, operator: 'like', operandRight: 'a%' }]))
+      .toThrow(expect.objectContaining({ status: 400, code: 'EDC_QUERY_SPEC_UNSUPPORTED' }))
+    expect(() => catalogRequest([{ '@context': { ol: 'https://w3id.org/edc/v0.0.1/ns/operandLeft' }, 'ol': authCodeOperand, 'operator': 'like', 'operandRight': 'a%' }]))
+      .toThrow(expect.objectContaining({ status: 400, code: 'EDC_QUERY_SPEC_UNSUPPORTED' }))
+  })
+
+  it('only accepts the operands of the queried resource', () => {
+    const contractSearch = edcQuerySpec({ search: 'a' }, 0, 25)
+    const assetSearch = edcQuerySpec({ search: 'a', idOperand: EDC_ASSET_ID_OPERAND }, 0, 25)
+
+    expect(() => buildQuerySpecRequestBody('assets', { querySpec: contractSearch })).toThrow('Unsupported criterion: id ilike')
+    expect(() => buildQuerySpecRequestBody('policydefinitions', { querySpec: assetSearch })).toThrow('Unsupported criterion')
+    expect(() => buildQuerySpecRequestBody('contractdefinitions', { querySpec: edcQuerySpec({ filter: assetTypeFilter }, 0, 25) }))
+      .toThrow('Unsupported criterion')
   })
 })
