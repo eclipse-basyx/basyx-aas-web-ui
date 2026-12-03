@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest'
-import { assetTypeFilterItems, assetTypeFilterPreset, type AssetTypeFilterValue, isFetchAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
+import { describe, expect, it, vi } from 'vitest'
+import { useEdcAssetFromAas } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetFromAas'
+import {
+  assetTypeFilterItems,
+  assetTypeFilterPreset,
+  type AssetTypeFilterValue,
+  isFetchAsset,
+  isPushAsset,
+} from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import DigitalTwinRegistryTemplate from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_digitaltwin_registry.json'
 import SubmodelServiceTemplate from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_submodel_service.json'
+
+vi.mock('@/composables/AAS/ReferableUtils', () => ({
+  useReferableUtils: () => ({
+    nameToDisplay: (referable: any) => referable?.displayName?.[0]?.text ?? referable?.idShort ?? '',
+    descriptionToDisplay: (referable: any) => referable?.description?.[0]?.text ?? '',
+  }),
+}))
 
 function preset (value: AssetTypeFilterValue) {
   const assetTypeFilter = assetTypeFilterPreset(value)
@@ -73,6 +87,12 @@ describe('assetTypeFilters', () => {
     expect(matches?.({ '@id': 'asset-1', 'name': 'Push', 'displayName': 'Pull' })).toBe(false)
   })
 
+  it('matches push only as a whole word', () => {
+    expect(isPushAsset({ '@id': 'asset-1', 'displayName': 'Pushbutton assembly' })).toBe(false)
+    expect(isPushAsset({ '@id': 'asset-1', 'description': 'Data pushed weekly' })).toBe(false)
+    expect(isFetchAsset({ '@id': 'asset-1', 'displayName': 'Pushbutton assembly' })).toBe(true)
+  })
+
   it('matches assets of the management API by the texts in their properties', () => {
     const { matches } = preset('digitalProductPassport')
 
@@ -120,6 +140,14 @@ describe('assetTypeFilters', () => {
     })).toBe(false)
   })
 
+  it('matches Submodel assets by their taxonomy type, whatever their name', () => {
+    expect(preset('submodel').matches?.({ '@id': 'asset-1', 'dct:type': { '@id': 'cx-taxo:Submodel' } })).toBe(true)
+    expect(preset('assetAdministrationShell').matches?.({
+      '@id': 'asset-1',
+      'properties': { 'displayName': 'Pump AAS nameplate', 'dct:type': { '@id': 'https://w3id.org/catenax/taxonomy#Submodel' } },
+    })).toBe(false)
+  })
+
   it('matches Submodel assets by SM as a whole word or Submodel', () => {
     const { matches } = preset('submodel')
 
@@ -159,9 +187,65 @@ describe('assetTypeFilters', () => {
     expect(isFetchAsset({ '@id': `my-${name.toLowerCase().replaceAll(' ', '-')}-1` })).toBe(false)
   })
 
+  it.each([
+    'aas-repo-2',
+    'AAS Repository 01',
+    'sm-repo-v2',
+    'AAS Environment 3.0',
+    'My AAS Repository.',
+  ])('treats an asset named %s with an identifier after the service name as a service', name => {
+    expect(isFetchAsset({ '@id': 'asset-1', 'displayName': name })).toBe(false)
+  })
+
+  it.each([
+    'Pump - SM Service Information',
+    'My AAS environment twin',
+    'AAS Repo cleanup report',
+    'aas-repo-cleanup-report',
+  ])('fetches the data of an untyped asset named %s, which only starts with a service name', name => {
+    expect(isFetchAsset({ '@id': 'asset-1', 'displayName': name })).toBe(true)
+  })
+
+  it('treats a Submodel Service created before the template set its type as a service by the template description', () => {
+    expect(isFetchAsset({
+      '@id': 'asset-1',
+      'properties': { name: 'Submodel Service', description: SubmodelServiceTemplate.properties.description },
+    })).toBe(false)
+  })
+
   it('treats an asset of the type SubmodelBundle as a service, whatever its name', () => {
     expect(isFetchAsset({ '@id': 'asset-1', 'properties': { 'dct:type': { '@id': 'cx-taxo:SubmodelBundle' } } })).toBe(false)
     expect(isFetchAsset({ '@id': 'asset-1', 'dct:type': { '@id': 'https://w3id.org/catenax/taxonomy#SubmodelBundle' } })).toBe(false)
+  })
+
+  it('decides by the taxonomy type of a typed asset, not by its name', () => {
+    const typedSubmodel = (name: string) => ({ '@id': 'asset-1', 'displayName': name, 'dct:type': { '@id': 'cx-taxo:Submodel' } })
+
+    expect(isFetchAsset(typedSubmodel('AAS Repository'))).toBe(true)
+    expect(preset('submodel').matches?.(typedSubmodel('SM Service'))).toBe(true)
+    expect(isFetchAsset({ '@id': 'asset-1', 'displayName': 'Nameplate', 'dct:type': { '@id': 'cx-taxo:SubmodelBundle' } })).toBe(false)
+  })
+
+  it('matches untyped assets by name if their type is outside the Catena-X taxonomy', () => {
+    expect(isFetchAsset({ '@id': 'asset-1', 'displayName': 'AAS Repository', 'dct:type': { '@id': 'https://example.com/types#Submodel' } })).toBe(false)
+    expect(preset('submodel').matches?.({ '@id': 'asset-1', 'dct:type': { '@id': 'https://example.com/types#Submodel' } })).toBe(false)
+  })
+
+  it('keeps the Submodel assets created from an AAS infrastructure in the Submodel filter and lets them fetch data', () => {
+    const { createSmEdcAsset } = useEdcAssetFromAas()
+    const sm = {
+      id: 'urn:sm',
+      idShort: 'ServiceInformation',
+      displayName: [{ language: 'en', text: 'Service Information' }],
+      endpoints: [{ protocolInformation: { href: 'https://repo.test/submodels/dXJuOnNt' }, interface: 'SUBMODEL-3.0' }],
+    }
+
+    const asset = createSmEdcAsset({ id: 'urn:aas', idShort: 'Pump' }, sm)
+
+    expect(asset.properties.displayName).toBe('Pump - SM Service Information')
+    expect(isFetchAsset(asset)).toBe(true)
+    expect(preset('submodel').matches?.(asset)).toBe(true)
+    expect(preset('assetAdministrationShell').matches?.(asset)).toBe(false)
   })
 
   it('fetches the data of an asset that only mentions a service', () => {

@@ -80,30 +80,52 @@ function textMatcher (...searchTerms: Array<string | RegExp>): (asset: any) => b
 }
 
 /**
- * Returns a matcher for catalog datasets or assets of the given Catena-X taxonomy type (`dct:type`), with an expanded
- * (`https://w3id.org/catenax/taxonomy#DigitalTwinRegistry`) or compacted (`cx-taxo:DigitalTwinRegistry`) `@id`.
+ * Returns the Catena-X taxonomy types (`dct:type`) of a catalog dataset or asset, e.g. `DigitalTwinRegistry` for an
+ * expanded (`https://w3id.org/catenax/taxonomy#DigitalTwinRegistry`) or compacted (`cx-taxo:DigitalTwinRegistry`) `@id`.
+ * Types outside the Catena-X taxonomy are left out.
  */
-function taxonomyTypeMatcher (taxonomyType: string): (asset: any) => boolean {
-  return asset => Object.entries<any>({ ...asset, ...asset?.properties })
+function taxonomyTypes (asset: any): string[] {
+  return Object.entries<any>({ ...asset, ...asset?.properties })
     .filter(([key]) => key !== '@type' && key.split(/[#/:]/).pop() === 'type')
     .map(([, value]) => value?.['@id'] ?? value)
-    .some(id => typeof id === 'string' && id.split(/[#:]/).pop() === taxonomyType)
+    .filter((id): id is string => typeof id === 'string')
+    .flatMap(id => [CX_TAXO_NAMESPACE, 'cx-taxo:']
+      .filter(prefix => id.startsWith(prefix))
+      .map(prefix => id.slice(prefix.length)))
+}
+
+/**
+ * Returns a matcher for catalog datasets or assets of the given Catena-X taxonomy type (`dct:type`).
+ */
+function taxonomyTypeMatcher (taxonomyType: string): (asset: any) => boolean {
+  return asset => taxonomyTypes(asset).includes(taxonomyType)
 }
 
 // Service assets (e.g. AAS Service, Submodel Repository) give access to many AAS or Submodels, not to a single one.
-// Besides the type of the Submodel Service template, the full name of a service is matched, e.g. `sm-repo` or
-// `AAS Repository`, so a data asset described as "battery service data" is no service.
+// An asset with a Catena-X taxonomy type is a service only as `SubmodelBundle`, e.g. an asset typed `Submodel` named
+// "Pump - SM Service Information" is none. Only untyped assets, e.g. AAS services, are matched by name: the full name of
+// a service ends the text, followed at most by identifier parts with digits, e.g. `sm-repo`, `AAS Repository` or
+// `aas-env-2`, so "AAS Repo cleanup report" or a data asset described as "battery service data" is no service.
+// Submodel Services created before the template set `SubmodelBundle` are matched by the description of the template.
 const hasSubmodelBundleType = taxonomyTypeMatcher('SubmodelBundle')
-const hasServiceName = textMatcher(/(^|[^a-z0-9])((submodel|sm|aas)[ -]?(service|repo|repository)|aas[ -]?env(ironment)?)([^a-z0-9]|$)/i)
+const hasServiceName = textMatcher(
+  /(^|[^a-z0-9])((submodel|sm|aas)[ -]?(service|repo|repository)|aas[ -]?env(ironment)?)([^a-z0-9]+[a-z]*\d[a-z0-9]*)*[^a-z0-9]*$/i,
+  /^the submodel service allows to retrieve submodels([^a-z0-9]|$)/i,
+)
 function isService (asset: any): boolean {
-  return hasSubmodelBundleType(asset) || hasServiceName(asset)
+  return taxonomyTypes(asset).length > 0 ? hasSubmodelBundleType(asset) : hasServiceName(asset)
 }
-const isSubmodel = textMatcher(wordPattern('SM'), 'Submodel')
+const hasSubmodelType = taxonomyTypeMatcher('Submodel')
+const hasSubmodelName = textMatcher(wordPattern('SM'), 'Submodel')
+function isSubmodel (asset: any): boolean {
+  return hasSubmodelType(asset) || hasSubmodelName(asset)
+}
 const isAssetAdministrationShell = textMatcher('AAS', 'Asset Administration Shell')
 const hasDigitalTwinRegistryType = taxonomyTypeMatcher('DigitalTwinRegistry')
 const isDigitalTwinRegistry = textMatcher('dt-registry', /digital[ -]?twin[ -]?registry/i)
-// Push assets receive data, e.g. an AAS or Submodel posted to their data plane
-export const isPushAsset = textMatcher('push')
+// Push assets receive data, e.g. an AAS or Submodel posted to their data plane. Push is matched as a whole word only,
+// so a "Pushbutton assembly" is no push asset.
+export const isPushAsset = textMatcher(wordPattern('push'))
 // Data of all other assets can be fetched from their data plane, services and registries are queried by their own API
 export function isFetchAsset (asset: any): boolean {
   return !isPushAsset(asset) && !isService(asset) && !hasDigitalTwinRegistryType(asset) && !isDigitalTwinRegistry(asset)
