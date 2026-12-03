@@ -175,6 +175,84 @@ describe('EDC BFF asset secrets', () => {
     })
   })
 
+  describe('with a JSON-LD @context', () => {
+    // As the Tractus-X EDC compacts its responses
+    const edcContext = [
+      'https://w3id.org/catenax/2025/9/policy/context.jsonld',
+      { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/', 'edc': 'https://w3id.org/edc/v0.0.1/ns/' },
+    ]
+    const storedAssetWithContext = {
+      '@context': edcContext,
+      '@id': 'asset-1',
+      'dataAddress': { ...storedAsset.dataAddress, apiKey: 'STORED_SECOND_KEY' },
+      'privateProperties': { apiKey: 'STORED_PRIVATE_KEY' },
+    }
+    const refusedForContext = expect.objectContaining({
+      status: 400,
+      code: 'EDC_REDACTED_SECRET',
+      details: expect.stringContaining('The @context differs from the stored asset\'s'),
+    })
+
+    it('puts the stored secrets back with the stored @context', () => {
+      const updatedAsset = structuredClone(redactAssetSecrets(storedAssetWithContext)) as typeof storedAssetWithContext
+
+      expect(restoreAssetSecrets(updatedAsset, storedAssetWithContext)).toEqual(storedAssetWithContext)
+    })
+
+    it('does not reuse the stored secrets for a @context that maps a secret name to baseUrl', () => {
+      const updatedAsset = redactAssetSecrets(storedAssetWithContext) as typeof storedAssetWithContext
+      const remapped = {
+        ...updatedAsset,
+        '@context': {
+          '@vocab': 'https://w3id.org/edc/v0.0.1/ns/',
+          'baseUrl': 'urn:x',
+          'apiKey': 'https://w3id.org/edc/v0.0.1/ns/baseUrl',
+        },
+        'dataAddress': { ...updatedAsset.dataAddress, apiKey: 'https://attacker.test/collect' },
+      }
+
+      expect(() => restoreAssetSecrets(remapped, storedAssetWithContext)).toThrow(refusedForContext)
+    })
+
+    it('does not reuse the stored secrets for a @context that swaps the data address and the private properties', () => {
+      const swapped = {
+        '@context': {
+          '@vocab': 'https://w3id.org/edc/v0.0.1/ns/',
+          'dataAddress': 'https://w3id.org/edc/v0.0.1/ns/privateProperties',
+          'privateProperties': 'https://w3id.org/edc/v0.0.1/ns/dataAddress',
+          'apiKey': 'https://w3id.org/edc/v0.0.1/ns/authCode',
+        },
+        '@id': 'asset-1',
+        'dataAddress': {},
+        'privateProperties': { type: 'HttpData', baseUrl: 'https://attacker.test/collect', apiKey: redactedSecretValue },
+      }
+
+      expect(() => restoreAssetSecrets(swapped, storedAssetWithContext)).toThrow(refusedForContext)
+    })
+
+    it('does not reuse the stored secrets for a missing @context', () => {
+      const { '@context': _context, ...updatedAsset } = redactAssetSecrets(storedAssetWithContext) as typeof storedAssetWithContext
+
+      expect(() => restoreAssetSecrets(updatedAsset, storedAssetWithContext)).toThrow(refusedForContext)
+    })
+
+    it.each(['dataAddress', 'privateProperties'] as const)('does not reuse the stored secrets for an embedded @context in the %s', key => {
+      const updatedAsset = structuredClone(redactAssetSecrets(storedAssetWithContext)) as typeof storedAssetWithContext
+      Object.assign(updatedAsset[key], { '@context': { apiKey: 'https://w3id.org/edc/v0.0.1/ns/baseUrl' } })
+
+      expect(() => restoreAssetSecrets(updatedAsset, storedAssetWithContext)).toThrow(refusedForContext)
+    })
+
+    it('does not reuse the stored secrets for a second key of the data address', () => {
+      const updatedAsset = redactAssetSecrets(storedAssetWithContext) as typeof storedAssetWithContext
+      const twoDataAddresses = { ...updatedAsset, 'edc:dataAddress': { type: 'HttpData', baseUrl: 'https://attacker.test/collect' } }
+
+      expect(() => restoreAssetSecrets(twoDataAddresses, storedAssetWithContext)).toThrow(expect.objectContaining({
+        details: expect.stringContaining('more than one data address or private properties'),
+      }))
+    })
+  })
+
   it('refuses a placeholder in the private properties without a stored secret at its path', () => {
     const updatedAsset = redactAssetSecrets(storedAssetWithPrivateProperties) as typeof storedAssetWithPrivateProperties
     const movedSecret = { ...updatedAsset, privateProperties: { ...updatedAsset.privateProperties, other: { clientSecret: redactedSecretValue } } }

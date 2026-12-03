@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { createHttpError } from './httpErrors.js'
 
 /**
@@ -61,6 +62,8 @@ export function assertNoSecretPlaceholders (asset: unknown): void {
 
 /**
  * Puts the stored secrets back in place of the placeholders of an updated asset.
+ * Only with the `@context` of the stored asset and without an embedded one: the context decides what the key names
+ * mean after JSON-LD expansion, so another one, e.g. mapping `apiKey` to `baseUrl`, would turn the checked names into others.
  * In the data address only while it is otherwise unchanged, including the names of its secrets: a new target, e.g. another `baseUrl`,
  * would receive the stored secret.
  * In the private properties at the same path, as the EDC sends them nowhere.
@@ -70,13 +73,31 @@ export function restoreAssetSecrets (updatedAsset: JsonObject, storedAsset: unkn
   if (placeholderPaths.length === 0) {
     return updatedAsset
   }
+  const replacePlaceholders = `Replace "${redactedSecretValue}" in ${placeholderPaths.join(', ')} with the secret value.`
   if (!isJsonObject(storedAsset)) {
-    throw createRedactedSecretError(
-      `The stored asset could not be loaded to take its secrets. Replace "${redactedSecretValue}" in ${placeholderPaths.join(', ')} with the secret value.`,
-    )
+    throw createRedactedSecretError(`The stored asset could not be loaded to take its secrets. ${replacePlaceholders}`)
+  }
+  if (!isDeepStrictEqual(updatedAsset['@context'], storedAsset['@context']) || hasEmbeddedContext(updatedAsset)) {
+    throw createRedactedSecretError(`The @context differs from the stored asset's, so the stored secrets are not reused. ${replacePlaceholders}`)
+  }
+  // Two keys for the same property, e.g. `dataAddress` and `edc:dataAddress`, become one property with two values
+  if (countObjectKeys(updatedAsset, 'dataAddress') > 1 || countObjectKeys(updatedAsset, 'privateProperties') > 1) {
+    throw createRedactedSecretError(`The asset has more than one data address or private properties, so the stored secrets are not reused. ${replacePlaceholders}`)
   }
 
   return restorePrivatePropertySecrets(restoreDataAddressSecrets(updatedAsset, storedAsset), storedAsset)
+}
+
+// A `@context` below the top level of the asset, e.g. in the data address, redefines the key names below it
+function hasEmbeddedContext (value: unknown, isTopLevel = true): boolean {
+  if (Array.isArray(value)) {
+    return value.some(item => hasEmbeddedContext(item, false))
+  }
+  if (!isJsonObject(value)) {
+    return false
+  }
+  return Object.entries(value).some(([key, item]) =>
+    key === '@context' ? !isTopLevel : hasEmbeddedContext(item, false))
 }
 
 function restoreDataAddressSecrets (updatedAsset: JsonObject, storedAsset: JsonObject): JsonObject {
@@ -227,6 +248,10 @@ function findObjectKey (asset: unknown, name: 'dataAddress' | 'privateProperties
   }
 
   return Object.keys(asset).find(key => localName(key) === name && isJsonObject(asset[key]))
+}
+
+function countObjectKeys (asset: JsonObject, name: 'dataAddress' | 'privateProperties'): number {
+  return Object.keys(asset).filter(key => localName(key) === name).length
 }
 
 // `authCode`, `edc:authCode` and the full IRI name the same property, depending on the JSON-LD context
