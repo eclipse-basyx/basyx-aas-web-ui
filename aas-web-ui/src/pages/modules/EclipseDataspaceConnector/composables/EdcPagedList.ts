@@ -24,7 +24,14 @@ export function useEdcPagedList<T> (options: {
   const requestFailed = ref(false)
   const reloadGeneration = useLoadGeneration() // A reload replaced by a newer one or by `clear` reports that it is outdated
 
-  const { isLoadingInitialPage, pageLoading, initialize, invalidatePaginationGeneration, unbindVirtualScrollListener } = useAASListPagination<T>({
+  const {
+    isLoadingInitialPage,
+    pageLoading,
+    paginationGeneration,
+    initialize,
+    invalidatePaginationGeneration,
+    unbindVirtualScrollListener,
+  } = useAASListPagination<T>({
     virtualScrollRef: options.virtualScrollRef,
     itemHeight: EDC_LIST_ITEM_HEIGHT,
     minPageLimit: 50,
@@ -34,8 +41,13 @@ export function useEdcPagedList<T> (options: {
     scrollLoadDebounceMs: 200,
     minPageLoadIntervalMs: 350,
     fetchPage: async ({ limit, cursor }) => {
+      const generation = paginationGeneration.value
       const offset = Number(cursor ?? 0)
       const result = await options.queryPage({ offset, limit })
+      // A reload or `clear` replaced this list in the meantime: neither its pages nor its failure count
+      if (generation !== paginationGeneration.value) {
+        return { items: [], hasMore: false }
+      }
       if (!result.success) {
         requestFailed.value = true
         options.onFailure(result)
