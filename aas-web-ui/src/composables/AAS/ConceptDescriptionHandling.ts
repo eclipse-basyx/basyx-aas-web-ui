@@ -172,7 +172,10 @@ export function useConceptDescriptionHandling () {
 
     const combinedSemanticIdsToFetch = [...semanticIdsToFetch, ...supplementalSemanticIdsToFetch]
 
-    const semanticIdsUniqueToFetch = Array.from(new Set(combinedSemanticIdsToFetch))
+    // Trimmed like in fetchCdById, so whitespace variants share one cache entry and request
+    const semanticIdsUniqueToFetch = Array.from(
+      new Set(combinedSemanticIdsToFetch.map((semanticId: string) => semanticId?.trim())),
+    )
 
     const cdPromises = semanticIdsUniqueToFetch.map((semanticId: string) => {
       if (!cdCache) {

@@ -21,7 +21,7 @@ function property (idShort: string, semanticId: string): any {
   return { modelType: 'Property', idShort, semanticId: { keys: [{ value: semanticId }] } }
 }
 
-// 3 x 100 properties sharing 2 known CDs and 1 CD the repository does not know
+// 3 x 100 properties sharing 2 known CDs and 1 CD the repository does not know; Entity IDs are padded with whitespace
 function largeSubmodel (): any {
   const shared = ['cd-a', 'cd-b', 'cd-missing']
   return {
@@ -42,7 +42,7 @@ function largeSubmodel (): any {
       {
         modelType: 'Entity',
         idShort: 'Entity',
-        statements: Array.from({ length: 100 }, (_, i) => property(`s${i}`, shared[i % 3])),
+        statements: Array.from({ length: 100 }, (_, i) => property(`s${i}`, ` ${shared[i % 3]} `)),
       },
     ],
   }
