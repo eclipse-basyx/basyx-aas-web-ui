@@ -7,6 +7,7 @@
       :headers="headers"
       item-value="smId"
       :items="submodelIds"
+      :loading="loading"
       show-select
       style="overflow-y: auto; max-height: 300px"
     >
@@ -35,6 +36,7 @@
   const props = defineProps<{
     selected: string[]
     submodelIds: any[]
+    loading?: boolean
   }>()
 
   const selectedSubmodels = ref<string[]>([])

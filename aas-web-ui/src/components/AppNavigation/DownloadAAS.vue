@@ -14,6 +14,7 @@
         <v-label class="mt-5">Submodel Selection</v-label>
 
         <SubmodelSelection
+          :loading="submodelsLoading"
           :selected="selected"
           :submodel-ids="submodelIds"
           @update:selected="updateSelectedSubmodels"
@@ -73,6 +74,7 @@
         <v-btn
           class="text-buttonText"
           color="primary"
+          :disabled="submodelsLoading"
           :loading="downloadLoading"
           rounded="lg"
           text="Download"
@@ -130,6 +132,7 @@
 
   const downloadDialog = ref(false)
   const downloadLoading = ref(false)
+  const submodelsLoading = ref(false)
 
   const selected = ref<string[]>([])
   const submodelIds = ref<SubmodelSelectionItem[]>([])
@@ -145,10 +148,13 @@
     ? getSerializationFormatConfig(downloadFormat.value).backendCompatibilityHint
     : undefined)
   const downloadCDs = ref<boolean>(true)
+  // Incremented per dialog open/close so a stale submodel load cannot write into a newer one
+  let submodelLoadId = 0
 
   watch(
     () => props.modelValue,
     async value => {
+      const loadId = ++submodelLoadId
       downloadDialog.value = value
       selected.value = []
       submodelIds.value = []
@@ -156,20 +162,27 @@
       downloadFormat.value = defaultSerializationFormat
       downloadCDs.value = true
       downloadLoading.value = false
+      submodelsLoading.value = false
 
-      if (!props.aas?.id) return
+      if (!value || !props.aas?.id) return
 
-      const submodelRefs = await getSubmodelRefsById(props.aas.id)
+      submodelsLoading.value = true
+      try {
+        const submodelRefs = await getSubmodelRefsById(props.aas.id)
 
-      for (const submodelRef of submodelRefs) {
-        const submodelId = extractIdFromReference(submodelRef, 'Submodel')
-        if (!submodelId) continue
+        for (const submodelRef of submodelRefs) {
+          const submodelId = extractIdFromReference(submodelRef, 'Submodel')
+          if (!submodelId) continue
 
-        // TODO: Optimize by only using the metadata endpoint once it is implemented in BaSyx Go
-        const submodel = await fetchSmById(submodelId)
-        const smIdShort = typeof submodel?.idShort === 'string' ? submodel.idShort : submodelId
-        submodelIds.value.push({ smId: submodelId, smIdShort, submodel })
-        selected.value.push(submodelId)
+          // TODO: Optimize by only using the metadata endpoint once it is implemented in BaSyx Go
+          const submodel = await fetchSmById(submodelId)
+          if (loadId !== submodelLoadId) return
+          const smIdShort = typeof submodel?.idShort === 'string' ? submodel.idShort : submodelId
+          submodelIds.value.push({ smId: submodelId, smIdShort, submodel })
+          selected.value.push(submodelId)
+        }
+      } finally {
+        if (loadId === submodelLoadId) submodelsLoading.value = false
       }
     },
   )
