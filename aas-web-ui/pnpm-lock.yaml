@@ -236,8 +236,8 @@ importers:
         specifier: ^8.2.1
         version: 8.2.1
       aas-package3-typescript:
-        specifier: ^1.1.0
-        version: 1.1.0
+        specifier: ^1.2.0
+        version: 1.2.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -1565,8 +1565,8 @@ packages:
   '@vueuse/shared@10.11.1':
     resolution: {integrity: sha512-LHpC8711VFZlDaYUXEBbFBCQ7GS3dVU9mjOhhMhXP6txTV4EhYQg/KGnQuvt/sPAtoUKq7VVUnL6mVtFoL42sA==}
 
-  aas-package3-typescript@1.1.0:
-    resolution: {integrity: sha512-ERap/1D/3mwWU+M4LHBTZhcEzPdsXnoFLHqSZtHTPFySQDtDnAUyCQclk25IBBN5p7NjMvCqYOUYOVeN/xOK1Q==}
+  aas-package3-typescript@1.2.0:
+    resolution: {integrity: sha512-hPeN+9bJuMJvqVzpEWPKwth8vpBZc5mqYlCu4HrWk0PnOaShWvksCqivUVhoZZSpJ//Obtz2/PYjjgbfGU/jkw==}
     engines: {node: '>=20'}
 
   abbrev@5.0.0:
@@ -4720,7 +4720,7 @@ snapshots:
       - '@vue/composition-api'
       - vue
 
-  aas-package3-typescript@1.1.0:
+  aas-package3-typescript@1.2.0:
     dependencies:
       fflate: 0.8.3
       xmlsax-typescript: 1.0.0
