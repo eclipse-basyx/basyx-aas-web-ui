@@ -14,6 +14,7 @@
         <v-label class="mt-5">Submodel Selection</v-label>
 
         <SubmodelSelection
+          :loading="submodelsLoading"
           :selected="selected"
           :submodel-ids="submodelIds"
           @update:selected="updateSelectedSubmodels"
@@ -73,6 +74,7 @@
         <v-btn
           class="text-buttonText"
           color="primary"
+          :disabled="submodelsLoading"
           :loading="downloadLoading"
           rounded="lg"
           text="Download"
@@ -85,7 +87,6 @@
 </template>
 
 <script lang="ts" setup>
-  import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useAASXPackaging } from '@/composables/AAS/AASXPackaging'
   import {
     defaultSerializationFormat,
@@ -95,10 +96,9 @@
     type SerializationFormat,
     serializationFormatOptions,
   } from '@/composables/AAS/SerializationFormats'
-  import { useSMHandling } from '@/composables/AAS/SMHandling'
+  import { useSubmodelSelectionLoader } from '@/composables/AAS/SubmodelSelectionLoader'
   import { useIDUtils } from '@/composables/IDUtils'
   import { useNavigationStore } from '@/store/NavigationStore'
-  import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
   import { downloadFile } from '@/utils/generalUtils'
 
   type DownloadAASDescriptor = {
@@ -106,18 +106,11 @@
     idShort?: string
   }
 
-  type SubmodelSelectionItem = {
-    smId: string
-    smIdShort: string
-    submodel: Record<string, unknown>
-  }
-
   const navigationStore = useNavigationStore()
 
-  const { fetchSmById } = useSMHandling()
   const { createClientSerialization, downloadViaBackendSerialization } = useAASXPackaging()
   const { generateUUIDFromString } = useIDUtils()
-  const { getSubmodelRefsById } = useAASHandling()
+  const { submodelIds, selected, submodelsLoading, loadSubmodels, resetSubmodels } = useSubmodelSelectionLoader()
 
   const props = defineProps<{
     modelValue: boolean
@@ -131,8 +124,6 @@
   const downloadDialog = ref(false)
   const downloadLoading = ref(false)
 
-  const selected = ref<string[]>([])
-  const submodelIds = ref<SubmodelSelectionItem[]>([])
   const downloadMode = ref<'client' | 'backend'>('client')
   const downloadModes = [
     { title: 'Client Packaging', value: 'client' },
@@ -150,27 +141,13 @@
     () => props.modelValue,
     async value => {
       downloadDialog.value = value
-      selected.value = []
-      submodelIds.value = []
+      resetSubmodels()
       downloadMode.value = 'client'
       downloadFormat.value = defaultSerializationFormat
       downloadCDs.value = true
       downloadLoading.value = false
 
-      if (!props.aas?.id) return
-
-      const submodelRefs = await getSubmodelRefsById(props.aas.id)
-
-      for (const submodelRef of submodelRefs) {
-        const submodelId = extractIdFromReference(submodelRef, 'Submodel')
-        if (!submodelId) continue
-
-        // TODO: Optimize by only using the metadata endpoint once it is implemented in BaSyx Go
-        const submodel = await fetchSmById(submodelId)
-        const smIdShort = typeof submodel?.idShort === 'string' ? submodel.idShort : submodelId
-        submodelIds.value.push({ smId: submodelId, smIdShort, submodel })
-        selected.value.push(submodelId)
-      }
+      if (value && props.aas?.id) await loadSubmodels(props.aas.id)
     },
   )
 
