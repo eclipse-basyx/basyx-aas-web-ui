@@ -35,7 +35,7 @@
     "test:integration:timeseries": "IT_DISABLE_WEBSERVER=true playwright test --config playwright.config.ts --project=integration-timeseries"
   },
   "dependencies": {
-    "@aas-core-works/aas-core3.1-typescript": "^1.0.1",
+    "@aas-core-works/aas-core3.1-typescript": "^1.1.0",
     "@fontsource/roboto": "^5.3.0",
     "@mdi/font": "^7.4.47",
     "@plantuml/core": "1.2026.10",

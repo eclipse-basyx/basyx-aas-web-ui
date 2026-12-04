@@ -1,3 +1,4 @@
+import type * as AasCore from '@aas-core-works/aas-core3.1-typescript'
 import { jsonization } from '@aas-core-works/aas-core3.1-typescript'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useClipboardUtil } from '@/composables/ClipboardUtil'
@@ -23,6 +24,12 @@ const mockDeps = vi.hoisted(() => ({
   generateIri: vi.fn(() => 'https://example.com/ids/sm/new-id'),
   dispatchSelectedAAS: vi.fn(),
 }))
+
+// The package ships real ESM, whose namespace exports can't be spied on; copy jsonization into a plain object.
+vi.mock('@aas-core-works/aas-core3.1-typescript', async importOriginal => {
+  const actual = await importOriginal<typeof AasCore>()
+  return { ...actual, jsonization: { ...actual.jsonization } }
+})
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: mockState.routeName, query: mockState.routeQuery }),
