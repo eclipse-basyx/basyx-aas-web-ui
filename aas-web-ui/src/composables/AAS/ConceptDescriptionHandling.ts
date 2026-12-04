@@ -123,9 +123,11 @@ export function useConceptDescriptionHandling () {
    * @async
    * @param {string} cdEndpoint - The endpoint URL of the CD to fetch.
    * @param {object} sme - The SME object to fetch all CDs
+   * @param {Map<string, Promise<any>>} [cdCache] - Optional CD-ID-to-promise cache, shared across calls so that
+   * each distinct CD is requested only once (e.g. while walking a Submodel)
    * @returns {Promise<Array<any>>} A promise that resolves to an array of CDs.
    */
-  async function fetchCds (sme: any, endpoint?: string): Promise<Array<any>> {
+  async function fetchCds (sme: any, endpoint?: string, cdCache?: Map<string, Promise<any>>): Promise<Array<any>> {
     const failResponse = [] as Array<any>
 
     if (
@@ -172,8 +174,17 @@ export function useConceptDescriptionHandling () {
 
     const semanticIdsUniqueToFetch = Array.from(new Set(combinedSemanticIdsToFetch))
 
-    const cdPromises = semanticIdsUniqueToFetch.map(async (semanticId: string) => {
-      return await fetchCdById(semanticId, endpoint)
+    const cdPromises = semanticIdsUniqueToFetch.map((semanticId: string) => {
+      if (!cdCache) {
+        return fetchCdById(semanticId, endpoint)
+      }
+      // Cache the promise (failures included) so parallel lookups of the same CD share one request
+      let cdPromise = cdCache.get(semanticId)
+      if (!cdPromise) {
+        cdPromise = fetchCdById(semanticId, endpoint)
+        cdCache.set(semanticId, cdPromise)
+      }
+      return cdPromise
     })
 
     let conceptDescriptions = await Promise.all(cdPromises)

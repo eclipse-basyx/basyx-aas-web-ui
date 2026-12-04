@@ -333,6 +333,8 @@ export function useSMHandling () {
    * @param {string} path - The base path string.
    * @param {boolean} withConceptDescriptions - Flag to specify if `conceptDescriptions` property array should be set with fetched CDs
    * @param {string} timestamp - The timestamp
+   * @param {string} [cdEndpoint] - Optional Concept Description repository endpoint URL
+   * @param {Map<string, Promise<any>>} [cdCache] - CD cache shared by the recursive calls of one walk
    * @returns {Promise<any>} A promise that resolves with the modified SM/SME object.
    */
   async function setData (
@@ -341,6 +343,7 @@ export function useSMHandling () {
     withConceptDescriptions = false,
     timestamp = '',
     cdEndpoint?: string,
+    cdCache = new Map<string, Promise<any>>(),
   ): Promise<any> {
     const failResponse = {}
 
@@ -364,8 +367,12 @@ export function useSMHandling () {
         || !Array.isArray(smOrSme.conceptDescriptions)
         || smOrSme.conceptDescriptions.length === 0)
     ) {
-      smOrSme.conceptDescriptions = await fetchCds(smOrSme, cdEndpoint)
+      smOrSme.conceptDescriptions = await fetchCds(smOrSme, cdEndpoint, cdCache)
     }
+
+    // Children are processed in parallel; the shared cdCache requests each distinct CD only once per walk
+    const setChildData = (element: any, childPath: string): Promise<any> =>
+      setData(element, childPath, withConceptDescriptions, timestamp, cdEndpoint, cdCache)
 
     if (
       smOrSme.modelType == 'Submodel'
@@ -374,9 +381,9 @@ export function useSMHandling () {
       && smOrSme.submodelElements.length > 0
     ) {
       // Submodel
-      for (const sme of smOrSme.submodelElements) {
-        await setData(sme, path + '/submodel-elements/' + sme.idShort, withConceptDescriptions, timestamp)
-      }
+      await Promise.all(
+        smOrSme.submodelElements.map((sme: any) => setChildData(sme, path + '/submodel-elements/' + sme.idShort)),
+      )
     } else if (
       ['SubmodelElementCollection', 'SubmodelElementList'].includes(smOrSme.modelType)
       && smOrSme.value
@@ -386,22 +393,17 @@ export function useSMHandling () {
       switch (smOrSme.modelType) {
         case 'SubmodelElementCollection': {
           // SubmodelElementCollection
-          for (const element of smOrSme.value) {
-            await setData(element, path + '.' + element.idShort, withConceptDescriptions, timestamp)
-          }
+          await Promise.all(smOrSme.value.map((element: any) => setChildData(element, path + '.' + element.idShort)))
           break
         }
 
         case 'SubmodelElementList': {
           // SubmodelElementList
-          for (const [index, element] of smOrSme.value.entries()) {
-            await setData(
-              element,
-              path + encodeURIComponent('[') + index + encodeURIComponent(']'),
-              withConceptDescriptions,
-              timestamp,
-            )
-          }
+          await Promise.all(
+            smOrSme.value.map((element: any, index: number) =>
+              setChildData(element, path + encodeURIComponent('[') + index + encodeURIComponent(']')),
+            ),
+          )
           break
         }
       }
@@ -412,9 +414,7 @@ export function useSMHandling () {
       && smOrSme.statements.length > 0
     ) {
       // Entitiy
-      for (const element of smOrSme.statements) {
-        await setData(element, path + '.' + element.idShort, withConceptDescriptions, timestamp)
-      }
+      await Promise.all(smOrSme.statements.map((element: any) => setChildData(element, path + '.' + element.idShort)))
     }
 
     return smOrSme
@@ -437,7 +437,7 @@ export function useSMHandling () {
    * @param {any} smOrSme - The Submodel or SubmodelElement object to process
    * @param {string} path - The base path string (used for tracking context during traversal)
    * @param {string} [cdEndpoint] - Optional Concept Description repository endpoint URL
-   * @returns {Promise<any>} A promise that resolves to the array of all fetched Concept Descriptions.
+   * @returns {Promise<any>} A promise that resolves to the array of all distinct fetched Concept Descriptions.
    */
   async function fetchAllConceptDescriptions (smOrSme: any, path: string, cdEndpoint?: string): Promise<any> {
     const failResponse = {}
@@ -450,13 +450,15 @@ export function useSMHandling () {
       return failResponse
     }
 
+    const cdCache = new Map<string, Promise<any>>()
+
     // Stack to process elements: [element, path]
     const stack: Array<{ element: any, path: string }> = [{ element: smOrSme, path }]
 
     while (stack.length > 0) {
       const { element, path: currentPath } = stack.pop()!
 
-      conceptDescriptions.push(...(await fetchCds(element, cdEndpoint)))
+      conceptDescriptions.push(...(await fetchCds(element, cdEndpoint, cdCache)))
       // Process child elements based on modelType
       if (
         element.modelType === 'Submodel'
@@ -510,7 +512,8 @@ export function useSMHandling () {
       }
     }
 
-    return conceptDescriptions
+    // Cached lookups return the same CD object, so a Set keeps each distinct CD once
+    return [...new Set(conceptDescriptions)]
   }
 
   async function smIsAvailableById (smId: string): Promise<boolean> {
