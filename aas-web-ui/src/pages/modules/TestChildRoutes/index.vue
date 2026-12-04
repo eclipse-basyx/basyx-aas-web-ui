@@ -8,6 +8,17 @@
       <template #media>
         <v-icon size="64" />
       </template>
+
+      <template #actions>
+        <v-btn
+          v-for="childLink in childLinks"
+          :key="childLink.title"
+          color="primary"
+          :disabled="!childLink.routeLocation"
+          :to="childLink.routeLocation"
+          variant="tonal"
+        >{{ childLink.title }}</v-btn>
+      </template>
     </v-empty-state>
 
     <router-view />
@@ -15,10 +26,21 @@
 </template>
 
 <script lang="ts" setup>
+  import { useModuleHandling } from '@/composables/ModuleHandling'
 
   defineOptions({
     inheritAttrs: false,
+    needsInfrastructureEndpoints: ['AASRepo'],
   })
 
+  // Composables
+  const { getModuleRouteLocation } = useModuleHandling()
+
   const moduleName = ref('TestChildRoutes')
+
+  // Computed Properties
+  const childLinks = computed(() => [
+    { title: 'Inherited', routeLocation: getModuleRouteLocation('TestChildRoutes__Inherited') },
+    { title: 'Full only', routeLocation: getModuleRouteLocation('TestChildRoutes__FullOnly') },
+  ])
 </script>

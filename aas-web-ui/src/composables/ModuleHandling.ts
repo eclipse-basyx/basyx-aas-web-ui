@@ -1,6 +1,6 @@
 import type { ModuleNavigationRoute } from '@/types/Application'
 import type { BaSyxComponentKey } from '@/types/BaSyx'
-import type { LocationQuery, RouteLocationRaw } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
 import { useRoute } from 'vue-router'
 import { useAASStore } from '@/store/AASDataStore'
 import { useEnvStore } from '@/store/EnvironmentStore'
@@ -15,9 +15,6 @@ interface ModuleHandling {
   isModuleVisible: (moduleName: string) => boolean
   getModuleRouteLocation: (moduleName: string) => RouteLocationRaw | undefined
 }
-
-// Query params the router remembers across routes, but does not restore for module routes
-const rememberedQueryParams = new Set(['aas', 'path', 'ignorePreConfAuth'])
 
 export function useModuleHandling (): ModuleHandling {
   // Vue Router
@@ -153,12 +150,6 @@ export function useModuleHandling (): ModuleHandling {
     return undefined
   }
 
-  function pickRememberedQuery (query: LocationQuery): LocationQuery {
-    return Object.fromEntries(
-      Object.entries(query).filter(([paramName]) => rememberedQueryParams.has(paramName)),
-    )
-  }
-
   /**
    * Checks whether all requirements of a module are met in the current state, e.g. before linking to it
    * from another module: device, infrastructure template, selected AAS or node, env variables,
@@ -192,9 +183,7 @@ export function useModuleHandling (): ModuleHandling {
 
   /**
    * Builds the route location for a link to a module.
-   * For modules with preserveRouteQuery, the location carries the current URL query. The router does not
-   * restore `aas`, `path` and `ignorePreConfAuth` for module routes, so they are added from the query the
-   * router remembered if the current route lacks them.
+   * For modules with preserveRouteQuery, the location carries the current URL query, like the module navigation.
    *
    * @param moduleName - Name of the module, i.e. its file or folder name in `src/pages/modules`,
    * or `<ModuleName>__<ChildName>` for a child route of a module
@@ -205,13 +194,9 @@ export function useModuleHandling (): ModuleHandling {
     if (!moduleRoute || !isModuleRouteAvailable(moduleRoute)) {
       return undefined
     }
-    if (moduleRoute.meta?.preserveRouteQuery !== true) {
-      return { path: moduleRoute.path }
-    }
-    return {
-      path: moduleRoute.path,
-      query: { ...pickRememberedQuery(navigationStore.getUrlQuery), ...route.query },
-    }
+    return moduleRoute.meta?.preserveRouteQuery === true
+      ? { path: moduleRoute.path, query: route.query }
+      : { path: moduleRoute.path }
   }
 
   function determineFilteredAndOrderedModuleRoutes () {

@@ -10,8 +10,8 @@
             <thead>
               <tr>
                 <th>Module</th>
-                <th />
-                <th />
+                <th>Availability</th>
+                <th>Visibility</th>
                 <th class="text-right">Link</th>
               </tr>
             </thead>
@@ -97,6 +97,7 @@
     inheritAttrs: false,
     moduleTitle: 'Module Check',
     isMobileModule: true,
+    preserveRouteQuery: true,
   })
 
   const checkedModuleNamePrefix = 'Test'

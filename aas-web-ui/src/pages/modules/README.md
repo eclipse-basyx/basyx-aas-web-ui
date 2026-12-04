@@ -30,8 +30,7 @@ Before a module offers a link to another module, it can check that module with `
   as available, because their route can be opened.
 - `isModuleVisible(moduleName)`: the module is available and listed in the module navigation on the current route.
 - `getModuleRouteLocation(moduleName)`: the route location for a link to the module, or `undefined` if the module is
-  not available. For modules with `preserveRouteQuery`, it carries the current URL query plus the `aas` and `path`
-  the router remembered, which the router does not restore for module routes.
+  not available. For modules with `preserveRouteQuery`, it carries the current URL query, like the module navigation.
 
 `moduleName` is the module's file or folder name in this directory, or `<ModuleName>__<ChildName>` for one of its
 nested routes (see below). Wrap the calls in `computed` to keep them up to date:

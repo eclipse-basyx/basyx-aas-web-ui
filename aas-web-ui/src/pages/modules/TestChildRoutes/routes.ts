@@ -1,7 +1,7 @@
 export default {
   children: [
     {
-      // Inherits all requirements of the TestChildRoutes module
+      // Inherits all requirements of the TestChildRoutes module, e.g. its infrastructure endpoints
       path: 'inherited',
       name: 'Inherited',
       component: () => import('@/pages/modules/TestChildRoutes/Child.vue'),

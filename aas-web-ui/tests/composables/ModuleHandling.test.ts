@@ -1,6 +1,7 @@
 import type { ModuleNavigationRoute } from '@/types/Application'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, reactive, ref } from 'vue'
+import { buildModuleRouteMeta, buildValidatedModuleChildRoutes } from '@/utils/ModuleRouteUtils'
 
 function createModuleRoute (route: {
   path: string
@@ -26,6 +27,7 @@ const mockState = {
   setEnvVariables: ref<Array<string>>([]),
   setInfrastructureEndpoints: ref<Array<string>>([]),
   hasAuthenticationCredentials: ref(false),
+  resourceAccessComponents: ref<Array<string>>([]),
 }
 
 async function importUseModuleHandling () {
@@ -71,6 +73,7 @@ async function importUseModuleHandling () {
       get getHasAuthenticationCredentials () {
         return mockState.hasAuthenticationCredentials.value
       },
+      supportsResourceAccess: (componentKey: string) => mockState.resourceAccessComponents.value.includes(componentKey),
     }),
   }))
 
@@ -98,6 +101,7 @@ describe('ModuleHandling.ts', () => {
     mockState.setEnvVariables.value = []
     mockState.setInfrastructureEndpoints.value = []
     mockState.hasAuthenticationCredentials.value = false
+    mockState.resourceAccessComponents.value = []
     mockState.moduleRoutes.value = [
       createModuleRoute({
         path: '/modules/test-module',
@@ -503,6 +507,32 @@ describe('ModuleHandling.ts', () => {
       expect(isModuleVisible('TargetModule')).toBe(false)
     })
 
+    it.each([
+      ['/modules/resourceaccess', [], false],
+      ['/modules/resourceaccess', ['AASRepo'], true],
+      ['/modules/resourceaccess/rules', [], false],
+      ['/modules/resourceaccess/rules', ['AASRepo'], true],
+      ['/modules/resourceaccessfoo', [], true],
+    ])('checks resource access for %s with components %j', async (path, resourceAccessComponents, expected) => {
+      mockState.resourceAccessComponents.value = resourceAccessComponents
+      mockState.moduleRoutes.value = [
+        createModuleRoute({
+          path,
+          name: 'TargetModule',
+          meta: {
+            isDesktopModule: true,
+            isMobileModule: true,
+            isVisibleModule: true,
+          },
+        }),
+      ]
+
+      const { useModuleHandling } = await importUseModuleHandling()
+      const { isModuleAvailable } = useModuleHandling()
+
+      expect(isModuleAvailable('TargetModule')).toBe(expected)
+    })
+
     it('reacts to store changes when wrapped in computed by callers', async () => {
       mockState.moduleRoutes.value = [
         createModuleRoute({
@@ -528,60 +558,72 @@ describe('ModuleHandling.ts', () => {
       expect(canLinkToTargetModule.value).toBe(true)
     })
   })
+
   describe('child routes', () => {
     beforeEach(() => {
+      // Built like the router does, so child routes get the requirements of their module
+      const parentMeta = buildModuleRouteMeta('Parent', { isMobileModule: true, needsAuthentication: true })
+      const component = { template: '<div />' }
+      const children = buildValidatedModuleChildRoutes('Parent', '/modules/parent', parentMeta, {
+        children: [
+          { path: 'inherited', name: 'Inherited', component },
+          { path: 'full-only', name: 'FullOnly', component, meta: { supportedInfrastructureTemplates: ['full'] } },
+          { path: 'with-query', name: 'WithQuery', component, meta: { preserveRouteQuery: true } },
+        ],
+      }) as Array<ModuleNavigationRoute>
+
       mockState.moduleRoutes.value = [
-        createModuleRoute({
-          path: '/modules/parent',
-          name: 'Parent',
-          meta: {
-            isDesktopModule: true,
-            isMobileModule: true,
-            isVisibleModule: true,
-          },
-          children: [
-            {
-              path: 'child',
-              name: 'Parent__Child',
-              meta: {
-                isDesktopModule: true,
-                isMobileModule: true,
-                isVisibleModule: true,
-                needsAuthentication: true,
-              },
-            },
-          ],
-        }),
+        createModuleRoute({ path: '/modules/parent', name: 'Parent', meta: parentMeta, children }),
       ]
     })
 
-    it('finds a child route by its prefixed name and checks its own requirements', async () => {
+    it('checks a child route against the requirements of its module', async () => {
       const { useModuleHandling } = await importUseModuleHandling()
       const { isModuleAvailable, isModuleVisible } = useModuleHandling()
 
-      expect(isModuleAvailable('Parent__Child')).toBe(false)
-      expect(isModuleVisible('Parent__Child')).toBe(false)
+      expect(isModuleAvailable('Parent__Inherited')).toBe(false)
+      expect(isModuleVisible('Parent__Inherited')).toBe(false)
 
       mockState.hasAuthenticationCredentials.value = true
 
-      expect(isModuleAvailable('Parent__Child')).toBe(true)
-      expect(isModuleVisible('Parent__Child')).toBe(true)
+      expect(isModuleAvailable('Parent__Inherited')).toBe(true)
+      expect(isModuleVisible('Parent__Inherited')).toBe(true)
     })
 
-    it('builds the full path of a child route', async () => {
+    it('checks a child route against its own supported infrastructure templates', async () => {
       mockState.hasAuthenticationCredentials.value = true
+
+      const { useModuleHandling } = await importUseModuleHandling()
+      const { isModuleAvailable } = useModuleHandling()
+
+      expect(isModuleAvailable('Parent__FullOnly')).toBe(true)
+
+      mockState.selectedInfrastructure.value = { template: 'catena-x' }
+
+      expect(isModuleAvailable('Parent__FullOnly')).toBe(false)
+      expect(isModuleAvailable('Parent__Inherited')).toBe(true)
+      expect(isModuleAvailable('Parent')).toBe(true)
+    })
+
+    it('builds the full path of a child route and uses its own preserveRouteQuery', async () => {
+      mockState.hasAuthenticationCredentials.value = true
+      mockState.route.query = { aas: 'https://example.com/shells/current' }
 
       const { useModuleHandling } = await importUseModuleHandling()
       const { getModuleRouteLocation } = useModuleHandling()
 
-      expect(getModuleRouteLocation('Parent__Child')).toEqual({ path: '/modules/parent/child' })
+      expect(getModuleRouteLocation('Parent__Inherited')).toEqual({ path: '/modules/parent/inherited' })
+      expect(getModuleRouteLocation('Parent__WithQuery')).toEqual({
+        path: '/modules/parent/with-query',
+        query: { aas: 'https://example.com/shells/current' },
+      })
     })
 
     it('does not find a child route by its unprefixed name', async () => {
       const { useModuleHandling } = await importUseModuleHandling()
       const { isModuleAvailable } = useModuleHandling()
 
-      expect(isModuleAvailable('Child')).toBe(false)
+      expect(isModuleAvailable('Inherited')).toBe(false)
     })
   })
 
@@ -622,14 +664,9 @@ describe('ModuleHandling.ts', () => {
       expect(getModuleRouteLocation('TestModule')).toEqual({ path: '/modules/test-module' })
     })
 
-    it('adds the remembered aas, path and ignorePreConfAuth for modules with preserveRouteQuery', async () => {
+    it('carries the current URL query for modules with preserveRouteQuery', async () => {
       mockState.selectedAas.value = { id: 'aas-1' }
-      mockState.urlQuery.value = {
-        aas: 'https://example.com/shells/remembered',
-        path: 'https://example.com/submodels/sm/submodel-elements/prop',
-        ignorePreConfAuth: 'true',
-        aasSearch: 'pump',
-      }
+      mockState.route.query = { aas: 'https://example.com/shells/current', view: 'table' }
       mockState.moduleRoutes.value = [
         createModuleRoute({
           path: '/modules/with-aas',
@@ -649,17 +686,17 @@ describe('ModuleHandling.ts', () => {
 
       expect(getModuleRouteLocation('WithAasModule')).toEqual({
         path: '/modules/with-aas',
-        query: {
-          aas: 'https://example.com/shells/remembered',
-          path: 'https://example.com/submodels/sm/submodel-elements/prop',
-          ignorePreConfAuth: 'true',
-        },
+        query: { aas: 'https://example.com/shells/current', view: 'table' },
       })
     })
 
-    it('prefers the current URL query over the remembered one', async () => {
-      mockState.route.query = { aas: 'https://example.com/shells/current', view: 'table' }
-      mockState.urlQuery.value = { aas: 'https://example.com/shells/remembered' }
+    it('does not add the aas or path the router remembered from earlier routes', async () => {
+      // e.g. AASViewer?aas=X&path=P, then SMViewer?path=Y: a remembered aas=X would not contain Y
+      mockState.route.query = { path: 'https://example.com/submodels/current' }
+      mockState.urlQuery.value = {
+        aas: 'https://example.com/shells/remembered',
+        path: 'https://example.com/submodels/remembered',
+      }
       mockState.moduleRoutes.value = [
         createModuleRoute({
           path: '/modules/preserve',
@@ -678,7 +715,7 @@ describe('ModuleHandling.ts', () => {
 
       expect(getModuleRouteLocation('PreserveModule')).toEqual({
         path: '/modules/preserve',
-        query: { aas: 'https://example.com/shells/current', view: 'table' },
+        query: { path: 'https://example.com/submodels/current' },
       })
     })
   })
