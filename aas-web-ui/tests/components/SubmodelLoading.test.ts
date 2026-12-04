@@ -188,6 +188,11 @@ const editorFormStubs = {
   SubmodelElementDraftForm: editorFormStub,
 }
 
+// Every shallow mount needs the editor form stubs, otherwise auto-stubs forward parentElement to the DOM.
+function mountShallow (component: any, stubs: Record<string, any> = {}) {
+  return mount(component, { shallow: true, global: { stubs: { ...editorFormStubs, ...stubs } } })
+}
+
 describe('Submodel loading invalidation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -217,7 +222,7 @@ describe('Submodel loading invalidation', () => {
     mocks.fetchAasSmListById.mockReturnValue(new Promise(resolve => {
       resolveLoad = resolve
     }))
-    const wrapper = mount(component, { shallow: true, global: { stubs: editorFormStubs } })
+    const wrapper = mountShallow(component)
     await flushPromises()
 
     expect((wrapper.vm as any)[loadingProperty]).toBe(true)
@@ -243,19 +248,13 @@ describe('Submodel loading invalidation', () => {
     }
     state.routeName.value = 'AASEditor'
     mocks.fetchAasSmListById.mockResolvedValue([template])
-    const wrapper = mount(SubmodelTree, {
-      shallow: true,
-      global: {
-        stubs: {
-          ...editorFormStubs,
-          'Treeview': treeviewStub,
-          'ConvertSubmodelToInstanceDialog': conversionDialogStub,
-          'v-container': slotStub,
-          'v-card': slotStub,
-          'v-card-title': slotStub,
-          'v-card-text': slotStub,
-        },
-      },
+    const wrapper = mountShallow(SubmodelTree, {
+      'Treeview': treeviewStub,
+      'ConvertSubmodelToInstanceDialog': conversionDialogStub,
+      'v-container': slotStub,
+      'v-card': slotStub,
+      'v-card-title': slotStub,
+      'v-card-text': slotStub,
     })
     await flushPromises()
 
@@ -285,7 +284,7 @@ describe('Submodel loading invalidation', () => {
         success: true,
       })
 
-      const wrapper = mount(SubmodelTree, { shallow: true })
+      const wrapper = mountShallow(SubmodelTree)
       await flushPromises()
 
       if (mode === 'quick') {
@@ -317,7 +316,7 @@ describe('Submodel loading invalidation', () => {
     mocks.fetchSmList.mockResolvedValue([createSubmodel('normal-result')])
     mocks.queryPage.mockResolvedValue({ items: [], hasMore: false, success: querySuccess })
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     expect(mocks.fetchSmList).toHaveBeenCalledOnce()
@@ -338,7 +337,7 @@ describe('Submodel loading invalidation', () => {
       }
       mocks.fetchAasSmListById.mockResolvedValue([createSubmodel('containing-submodel', [property])])
 
-      const wrapper = mount(SubmodelTree, { shallow: true })
+      const wrapper = mountShallow(SubmodelTree)
       await flushPromises()
 
       ;(wrapper.vm as any).handleSearchInput(searchValue)
@@ -356,7 +355,7 @@ describe('Submodel loading invalidation', () => {
       createSubmodel('matching-submodel'),
     ])
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     ;(wrapper.vm as any).handleSearchInput('matching')
@@ -376,7 +375,7 @@ describe('Submodel loading invalidation', () => {
     state.selectedNode.value = selectedSubmodel
     mocks.fetchAasSmListById.mockResolvedValue([selectedSubmodel])
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     ;(wrapper.vm as any).handleSearchInput('matching-child')
@@ -398,7 +397,7 @@ describe('Submodel loading invalidation', () => {
       success: true,
     })
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     ;(wrapper.vm as any).handleSearchInput('query-result')
@@ -419,18 +418,12 @@ describe('Submodel loading invalidation', () => {
     mocks.fetchSmList.mockResolvedValue([selectedSubmodel])
     mocks.queryPage.mockResolvedValue({ items: [], hasMore: false, success: true })
 
-    const wrapper = mount(SubmodelTree, {
-      shallow: true,
-      global: {
-        stubs: {
-          ...editorFormStubs,
-          'Treeview': treeviewStub,
-          'v-container': slotStub,
-          'v-card': slotStub,
-          'v-card-title': slotStub,
-          'v-card-text': slotStub,
-        },
-      },
+    const wrapper = mountShallow(SubmodelTree, {
+      'Treeview': treeviewStub,
+      'v-container': slotStub,
+      'v-card': slotStub,
+      'v-card-title': slotStub,
+      'v-card-text': slotStub,
     })
     await flushPromises()
 
@@ -450,7 +443,7 @@ describe('Submodel loading invalidation', () => {
       .mockResolvedValueOnce({ items: [createSubmodel('first-result')], hasMore: false, success: true })
       .mockResolvedValueOnce({ items: [], hasMore: false, success: false })
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     ;(wrapper.vm as any).handleSearchInput('first')
@@ -471,7 +464,7 @@ describe('Submodel loading invalidation', () => {
       resolveQuery = resolve
     }))
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     ;(wrapper.vm as any).handleSearchInput('submitted')
@@ -498,7 +491,7 @@ describe('Submodel loading invalidation', () => {
       }))
       .mockResolvedValueOnce({ items: [createSubmodel('second-result')], hasMore: false, success: true })
 
-    const wrapper = mount(SubmodelTree, { shallow: true })
+    const wrapper = mountShallow(SubmodelTree)
     await flushPromises()
 
     state.routeQuery.value = { smSearch: 'first' }
