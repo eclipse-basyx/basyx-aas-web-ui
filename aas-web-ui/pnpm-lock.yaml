@@ -191,8 +191,8 @@ importers:
   .:
     dependencies:
       '@aas-core-works/aas-core3.1-typescript':
-        specifier: ^1.0.1
-        version: 1.0.1
+        specifier: ^1.1.0
+        version: 1.1.0
       '@fontsource/roboto':
         specifier: ^5.3.0
         version: 5.3.0
@@ -246,7 +246,7 @@ importers:
         version: 8.10.0
       basyx-typescript-sdk:
         specifier: ^2.4.3
-        version: 2.4.3(@aas-core-works/aas-core3.1-typescript@1.0.1)
+        version: 2.4.3(@aas-core-works/aas-core3.1-typescript@1.1.0)
       html5-qrcode:
         specifier: ^2.3.8
         version: 2.3.8
@@ -407,8 +407,8 @@ importers:
 
 packages:
 
-  '@aas-core-works/aas-core3.1-typescript@1.0.1':
-    resolution: {integrity: sha512-77GX4Y8pFP+Rv9o3ZDECDBm4HDHdZOhw0AhNTfzSlm3fWIOIb4KNh7Bt5s9UsqDADPPAi4EF7/nT3JDVtl6SaQ==}
+  '@aas-core-works/aas-core3.1-typescript@1.1.0':
+    resolution: {integrity: sha512-IomsNwApmNObNOaJUP9h5Dt0M5b+FC0RrHYLYaG1L4yttCB+nsi2qlcfg/9vtA4/6CD9tQN1Lh0cCMSoLURVYA==}
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     resolution: {integrity: sha512-60vepv88RwcJtSHrD6MjIL6Ta3SOYbgfnkHb+ppAVK+o9mXprRtulx7VlRl3lN3bbvysAfCS7WMVfhUYemB0IQ==}
@@ -3601,8 +3601,8 @@ packages:
     resolution: {integrity: sha512-ekWO9zwNTxR697YuczP2LRGijmmtilwmTahUPNQtepqw81ACCG45Haq9TRUfLRRaqdIWLTtmdR0HdYk/xD8rFA==}
     engines: {node: '>=20'}
 
-  xmlsax-typescript@1.0.0-rc.2:
-    resolution: {integrity: sha512-6eoT6BVhCsX7F3KI3FFyr0C5aDwSMfyUsw4g5yUIsf4zp7yRZ5kTDWrM+QHRzQkjNUoJpGEGnUbUT/UcKsorXQ==}
+  xmlsax-typescript@1.0.1:
+    resolution: {integrity: sha512-DZjJq8U79aNbKTppcYmasu4eLYqqOMntGDG+kJQOIyWTjM5RAkOQGcj+3j83OII8S9BUoHMsprG1EKfjSgvOUg==}
     engines: {node: '>=20'}
 
   xxhash-wasm@1.1.0:
@@ -3649,9 +3649,9 @@ packages:
 
 snapshots:
 
-  '@aas-core-works/aas-core3.1-typescript@1.0.1':
+  '@aas-core-works/aas-core3.1-typescript@1.1.0':
     dependencies:
-      xmlsax-typescript: 1.0.0-rc.2
+      xmlsax-typescript: 1.0.1
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     dependencies:
@@ -4800,9 +4800,9 @@ snapshots:
 
   baseline-browser-mapping@2.11.36: {}
 
-  basyx-typescript-sdk@2.4.3(@aas-core-works/aas-core3.1-typescript@1.0.1):
+  basyx-typescript-sdk@2.4.3(@aas-core-works/aas-core3.1-typescript@1.1.0):
     dependencies:
-      '@aas-core-works/aas-core3.1-typescript': 1.0.1
+      '@aas-core-works/aas-core3.1-typescript': 1.1.0
       xmlsax-typescript: 1.0.0
 
   bcp-47-match@2.0.3: {}
@@ -6691,7 +6691,7 @@ snapshots:
 
   xmlsax-typescript@1.0.0: {}
 
-  xmlsax-typescript@1.0.0-rc.2: {}
+  xmlsax-typescript@1.0.1: {}
 
   xxhash-wasm@1.1.0: {}
 
