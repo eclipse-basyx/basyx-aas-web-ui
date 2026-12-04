@@ -6,7 +6,7 @@ import { useAASStore } from '@/store/AASDataStore'
 import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
 import { formatDate } from '@/utils/DateUtils'
 
-type FetchSmByIdOptions = {
+export type FetchSmByIdOptions = {
   withConceptDescriptions?: boolean
   setData?: boolean
   aasId?: string

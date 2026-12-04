@@ -87,7 +87,6 @@
 </template>
 
 <script lang="ts" setup>
-  import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useAASXPackaging } from '@/composables/AAS/AASXPackaging'
   import {
     defaultSerializationFormat,
@@ -97,10 +96,9 @@
     type SerializationFormat,
     serializationFormatOptions,
   } from '@/composables/AAS/SerializationFormats'
-  import { useSMHandling } from '@/composables/AAS/SMHandling'
+  import { useSubmodelSelectionLoader } from '@/composables/AAS/SubmodelSelectionLoader'
   import { useIDUtils } from '@/composables/IDUtils'
   import { useNavigationStore } from '@/store/NavigationStore'
-  import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
   import { downloadFile } from '@/utils/generalUtils'
 
   type DownloadAASDescriptor = {
@@ -108,18 +106,11 @@
     idShort?: string
   }
 
-  type SubmodelSelectionItem = {
-    smId: string
-    smIdShort: string
-    submodel: Record<string, unknown>
-  }
-
   const navigationStore = useNavigationStore()
 
-  const { fetchSmById } = useSMHandling()
   const { createClientSerialization, downloadViaBackendSerialization } = useAASXPackaging()
   const { generateUUIDFromString } = useIDUtils()
-  const { getSubmodelRefsById } = useAASHandling()
+  const { submodelIds, selected, submodelsLoading, loadSubmodels, resetSubmodels } = useSubmodelSelectionLoader()
 
   const props = defineProps<{
     modelValue: boolean
@@ -132,10 +123,7 @@
 
   const downloadDialog = ref(false)
   const downloadLoading = ref(false)
-  const submodelsLoading = ref(false)
 
-  const selected = ref<string[]>([])
-  const submodelIds = ref<SubmodelSelectionItem[]>([])
   const downloadMode = ref<'client' | 'backend'>('client')
   const downloadModes = [
     { title: 'Client Packaging', value: 'client' },
@@ -148,42 +136,18 @@
     ? getSerializationFormatConfig(downloadFormat.value).backendCompatibilityHint
     : undefined)
   const downloadCDs = ref<boolean>(true)
-  // Incremented per dialog open/close so a stale submodel load cannot write into a newer one
-  let submodelLoadId = 0
 
   watch(
     () => props.modelValue,
     async value => {
-      const loadId = ++submodelLoadId
       downloadDialog.value = value
-      selected.value = []
-      submodelIds.value = []
+      resetSubmodels()
       downloadMode.value = 'client'
       downloadFormat.value = defaultSerializationFormat
       downloadCDs.value = true
       downloadLoading.value = false
-      submodelsLoading.value = false
 
-      if (!value || !props.aas?.id) return
-
-      submodelsLoading.value = true
-      try {
-        const submodelRefs = await getSubmodelRefsById(props.aas.id)
-
-        for (const submodelRef of submodelRefs) {
-          const submodelId = extractIdFromReference(submodelRef, 'Submodel')
-          if (!submodelId) continue
-
-          // TODO: Optimize by only using the metadata endpoint once it is implemented in BaSyx Go
-          const submodel = await fetchSmById(submodelId)
-          if (loadId !== submodelLoadId) return
-          const smIdShort = typeof submodel?.idShort === 'string' ? submodel.idShort : submodelId
-          submodelIds.value.push({ smId: submodelId, smIdShort, submodel })
-          selected.value.push(submodelId)
-        }
-      } finally {
-        if (loadId === submodelLoadId) submodelsLoading.value = false
-      }
+      if (value && props.aas?.id) await loadSubmodels(props.aas.id)
     },
   )
 
