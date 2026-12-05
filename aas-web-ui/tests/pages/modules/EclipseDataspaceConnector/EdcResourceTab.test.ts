@@ -131,4 +131,24 @@ describe('EdcResourceTab', () => {
     expect(wrapper.find('.update-dialog').exists()).toBe(false)
     expect(wrapper.emitted('proxy-change')).toEqual([['proxy-b']])
   })
+
+  it.each([
+    ['writes are allowed', { managementWritesAllowed: true }, false],
+    ['the status could not be loaded', null, false],
+    ['the BFF allows no writes for this user', { managementWritesAllowed: false }, true],
+  ])('shows the read-only hint only when %s', async (_, status, hintShown) => {
+    mocks.fetchStatus.mockResolvedValue(status)
+    const wrapper = mountTab(vi.fn<QueryPage>(async () => ({ success: true, data: [] })))
+    await flushPromises()
+
+    const hint = wrapper.findAll('v-tooltip-stub').find(tooltip => tooltip.attributes('text')?.startsWith('Read-only'))
+
+    expect(hint !== undefined).toBe(hintShown)
+    if (hint) {
+      expect(hint.attributes('text')).toBe(
+        'Read-only: you may not create, edit or delete Assets through the EDC proxy "proxy-a". '
+        + 'The EDC BFF allows it when allowManagementWrites is set for this proxy and, with JWT auth, you have one of its managementWriteRoles.',
+      )
+    }
+  })
 })

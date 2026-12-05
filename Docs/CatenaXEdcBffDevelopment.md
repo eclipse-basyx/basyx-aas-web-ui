@@ -296,7 +296,7 @@ The flags and the roles are independent: a push is no management write, so neith
 
 With `CX_EDC_BFF_AUTH_MODE=jwt`, the BFF doesn't start when a proxy sets a flag without its roles. With `CX_EDC_BFF_AUTH_MODE=none` there are no users and the flags alone decide, so every client that reaches the BFF can write once a flag is set. Roles that are set are ignored then.
 
-The proxy status reports `managementWritesAllowed` and `dataPushAllowed` for the user who asks: the flag, and with `jwt` one of its roles. The Eclipse Dataspace Connector module reads them: it offers create, edit and delete only when management writes are allowed, and disables Send Data, with the reason as tooltip, when pushing isn't allowed.
+The proxy status reports `managementWritesAllowed` and `dataPushAllowed` for the user who asks: the flag, and with `jwt` one of its roles. The Eclipse Dataspace Connector module reads them: it offers create, edit and delete only when management writes are allowed and shows a lock with the reason otherwise, and it disables Send Data, with the reason as tooltip, when pushing isn't allowed.
 
 Resource IDs containing `/` are refused with `400 EDC_ID_NOT_ADDRESSABLE`, also when creating a resource: Jetty in the EDC refuses an encoded `/` (`%2F`) in the request path, so such a resource could not be deleted (or, for a policy, updated) through the Management API.
 

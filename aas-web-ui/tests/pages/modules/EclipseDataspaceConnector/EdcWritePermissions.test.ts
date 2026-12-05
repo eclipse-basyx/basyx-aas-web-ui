@@ -63,4 +63,23 @@ describe('useEdcWritePermissions', () => {
     expect(managementWritesAllowed.value).toBe(false)
     expect(dataPushAllowed.value).toBe(false)
   })
+
+  it('tells a loaded status from one that is loading or failed', async () => {
+    let resolveStatus: (status: unknown) => void = () => {}
+    mocks.fetchStatus
+      .mockReturnValueOnce(new Promise(resolve => (resolveStatus = resolve)))
+      .mockResolvedValueOnce(null)
+    const proxyId = ref('read-only')
+
+    const { managementWritesAllowed, statusLoaded } = useEdcWritePermissions(proxyId)
+    expect(statusLoaded.value).toBe(false)
+    resolveStatus({ managementWritesAllowed: false })
+    await flushPromises()
+    expect({ managementWritesAllowed: managementWritesAllowed.value, statusLoaded: statusLoaded.value })
+      .toEqual({ managementWritesAllowed: false, statusLoaded: true })
+
+    proxyId.value = 'unreachable'
+    await flushPromises()
+    expect(statusLoaded.value).toBe(false)
+  })
 })

@@ -64,6 +64,19 @@
               </v-list>
             </v-sheet>
           </v-menu>
+
+          <!-- Instead of the menu, when the EDC BFF allows no writes for this user, with the reason as tooltip -->
+          <v-tooltip v-else-if="statusLoaded" location="bottom" open-delay="600" :text="readOnlyText">
+            <template #activator="{ props: tooltipProps }">
+              <v-icon
+                v-bind="tooltipProps"
+                :aria-label="readOnlyText"
+                class="mx-3"
+                icon="mdi-lock-outline"
+                size="small"
+              />
+            </template>
+          </v-tooltip>
         </template>
 
         <!-- Optional filter below the search field, e.g. by asset type -->
@@ -256,9 +269,12 @@
   // The list starts below the search (and filter), so its empty state moves up to the title height of the one on the right
   const emptyStateOffsetClass = computed(() => slots.filter ? 'mt-n9' : 'mt-n3')
   const failedEmptyStateOffsetClass = computed(() => slots.filter ? 'mt-n12' : 'mt-n6') // With icon and text, like the one on the right
+  // The BFF reports the permission of the signed-in user: the proxy's flag and, with JWT auth, one of its roles
+  const readOnlyText = computed(() => `Read-only: you may not create, edit or delete ${props.labelPlural} through the EDC proxy "${edcProxyId.value}". `
+    + 'The EDC BFF allows it when allowManagementWrites is set for this proxy and, with JWT auth, you have one of its managementWriteRoles.')
 
   // Composables that depend on the EDC proxy ID
-  const { managementWritesAllowed } = useEdcWritePermissions(edcProxyId)
+  const { managementWritesAllowed, statusLoaded } = useEdcWritePermissions(edcProxyId)
 
   // Loaded pages, sorted by ID by the EDC
   const {
