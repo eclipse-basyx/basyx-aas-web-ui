@@ -145,7 +145,7 @@
 
   // Computed properties
   const contentType = computed(() => (props.report.file?.contentType ?? '').toLowerCase())
-  const isPdf = computed(() => contentType.value.includes('pdf') || /\.pdf$/i.test(props.report.file?.value ?? ''))
+  const isPdf = computed(() => contentType.value.includes('pdf'))
   const isImage = computed(() => contentType.value.startsWith('image/'))
   const canPreview = computed(() => isPdf.value || isImage.value)
 
