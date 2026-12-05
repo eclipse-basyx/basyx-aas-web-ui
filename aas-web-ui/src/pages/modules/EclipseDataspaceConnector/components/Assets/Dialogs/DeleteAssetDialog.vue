@@ -19,14 +19,14 @@
     </v-alert>
 
     <v-alert
-      v-else-if="referencingContracts.length > 0"
+      v-if="contractsToDelete.length > 0"
       border="start"
       class="mt-3"
       color="warning"
       variant="tonal"
     >
       <div class="font-weight-bold mb-1">
-        The following contract{{ referencingContracts.length > 1 ? 's' : '' }} reference this asset and will be deleted first:
+        {{ contractsToDelete.length > 1 ? 'The following contracts reference' : 'The following contract references' }} this asset and will be deleted after it:
       </div>
 
       <v-list
@@ -34,7 +34,7 @@
         density="compact"
       >
         <v-list-item
-          v-for="contract in referencingContracts"
+          v-for="contract in contractsToDelete"
           :key="contract['@id']"
           class="pa-0"
         >
@@ -42,16 +42,49 @@
         </v-list-item>
       </v-list>
     </v-alert>
+
+    <v-alert
+      v-if="contractsToUpdate.length > 0"
+      border="start"
+      class="mt-3"
+      color="info"
+      variant="tonal"
+    >
+      <div class="font-weight-bold mb-1">
+        The asset will be removed from the following contract{{ contractsToUpdate.length > 1 ? 's' : '' }}, which also name other assets:
+      </div>
+
+      <v-list
+        class="bg-transparent pa-0"
+        density="compact"
+      >
+        <v-list-item
+          v-for="{ contract, otherAssetIds } in contractsToUpdate"
+          :key="contract['@id']"
+          class="pa-0"
+        >
+          <span class="font-weight-bold text-primary">{{ contract['@id'] }}</span>
+          <span> keeps {{ otherAssetIds.join(', ') }}</span>
+        </v-list-item>
+      </v-list>
+    </v-alert>
   </DeleteEdcResourceDialog>
 </template>
 
 <script lang="ts" setup>
-  import { type CatenaXEdcFailure, type CatenaXEdcResult, useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
+  import { type CatenaXEdcResult, useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
   import { DEFAULT_EDC_PROXY_ID } from '@/composables/SelectedEdcConfig'
   import DeleteEdcResourceDialog from '@/pages/modules/EclipseDataspaceConnector/components/Shared/DeleteEdcResourceDialog.vue'
-  import { namesAnyAsset } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetsSelector'
+  import {
+    namesAnyAsset,
+    otherNamedAssetIds,
+    withoutAsset,
+  } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetsSelector'
   import { queryAllEdcPages } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
-  import { edcRequestFailureText } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
+  import {
+    edcRequestFailureText,
+    useEdcRequestFailureMessage,
+  } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
 
   const props = withDefaults(defineProps<{
     asset: any
@@ -67,12 +100,21 @@
   const deleteDialog = defineModel<boolean>({ required: true })
 
   // Composables
-  const { deleteAsset, queryContractDefinitions, deleteContractDefinition } = useCatenaXEdcClient()
+  const { deleteAsset, queryContractDefinitions, updateContractDefinition, deleteContractDefinition } = useCatenaXEdcClient()
+  const { showFailureMessage } = useEdcRequestFailureMessage()
 
   // Data
   const referencingContracts = ref<any[]>([])
   const referencingContractsLoading = ref(false)
   const referencingContractsFailed = ref(false)
+
+  // Computed
+  // A contract naming other assets too keeps offering them, see otherNamedAssetIds
+  const contractsToUpdate = computed(() => referencingContracts.value
+    .map(contract => ({ contract, otherAssetIds: otherNamedAssetIds(contract, props.asset['@id']) }))
+    .filter(({ otherAssetIds }) => otherAssetIds.length > 0))
+  const contractsToDelete = computed(() => referencingContracts.value
+    .filter(contract => otherNamedAssetIds(contract, props.asset['@id']).length === 0))
 
   // Watchers
   watch(
@@ -108,32 +150,28 @@
   }
 
   async function deleteAssetAndContracts (proxyId: string, assetId: string): Promise<CatenaXEdcResult> {
-    // Delete all referencing contracts first, keep the asset if one of them cannot be deleted
-    const deletedContractIds: Array<string> = []
-    for (const contract of referencingContracts.value) {
-      const contractResult = await deleteContractDefinition(proxyId, contract['@id'])
-      if (!contractResult.success) {
-        const contractFailure = edcRequestFailureText(contractResult, 'Contract', 'delete')
-        return keptAssetFailure(
-          `The asset was kept, as the Contract ${contract['@id']} could not be deleted:\n${contractFailure}`,
-          deletedContractIds,
-        )
-      }
-      deletedContractIds.push(contract['@id'])
-    }
-
-    // Delete the asset via EDC API, e.g. an asset of a contract agreement cannot be deleted (409)
+    // Delete the asset first: the EDC keeps an asset of a contract agreement (409), and then all contracts are kept too
     const result = await deleteAsset(proxyId, assetId)
-    return result.success ? result : keptAssetFailure(edcRequestFailureText(result, 'Asset', 'delete'), deletedContractIds)
-  }
+    if (!result.success) return result
 
-  // Shows the contracts still referencing the kept asset and names the already deleted ones in the details
-  async function keptAssetFailure (details: string, deletedContractIds: Array<string>): Promise<CatenaXEdcFailure> {
-    await loadReferencingContracts()
-    const deletedContracts = deletedContractIds.length > 0
-      ? `\n\nAlready deleted Contracts:\n${deletedContractIds.join('\n')}`
-      : ''
-    // Without a status, the dialog shows the details as they are
-    return { success: false, details: `${details}${deletedContracts}` }
+    // A contract left over still names the deleted asset, which no catalog offers anymore, so it is only reported.
+    // A contract deleted meanwhile (404) is no longer left over.
+    const leftOverContracts: Array<string> = []
+    for (const contract of contractsToDelete.value) {
+      const contractResult = await deleteContractDefinition(proxyId, contract['@id'])
+      if (!contractResult.success && contractResult.status !== 404) {
+        leftOverContracts.push(`${contract['@id']}: ${edcRequestFailureText(contractResult, 'Contract', 'delete')}`)
+      }
+    }
+    for (const { contract } of contractsToUpdate.value) {
+      const contractResult = await updateContractDefinition(proxyId, contract['@id'], withoutAsset(contract, assetId))
+      if (!contractResult.success && contractResult.status !== 404) {
+        leftOverContracts.push(`${contract['@id']}: ${edcRequestFailureText(contractResult, 'Contract', 'update')}`)
+      }
+    }
+    if (leftOverContracts.length > 0) {
+      showFailureMessage('The Asset was deleted, but the following Contracts still reference it.', leftOverContracts.join('\n'), 'warning')
+    }
+    return { success: true }
   }
 </script>

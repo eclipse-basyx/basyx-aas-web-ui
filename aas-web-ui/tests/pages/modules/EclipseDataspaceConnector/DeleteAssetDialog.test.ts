@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   deleteContractDefinition: vi.fn(),
   dispatchSnackbar: vi.fn(),
   queryContractDefinitions: vi.fn(),
+  updateContractDefinition: vi.fn(),
 }))
 
 vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
@@ -14,6 +15,7 @@ vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
     deleteAsset: mocks.deleteAsset,
     deleteContractDefinition: mocks.deleteContractDefinition,
     queryContractDefinitions: mocks.queryContractDefinitions,
+    updateContractDefinition: mocks.updateContractDefinition,
   }),
 }))
 
@@ -72,10 +74,11 @@ describe('DeleteAssetDialog', () => {
     vi.clearAllMocks()
     mocks.queryContractDefinitions.mockResolvedValue({ success: true, data: [contractOf('contract-1'), contractOf('contract-2', 'other-asset')] })
     mocks.deleteContractDefinition.mockResolvedValue({ success: true })
+    mocks.updateContractDefinition.mockResolvedValue({ success: true })
     mocks.deleteAsset.mockResolvedValue({ success: true })
   })
 
-  it('deletes the referencing contracts before the asset', async () => {
+  it('deletes the referencing contracts after the asset', async () => {
     const wrapper = await openDialog()
 
     await clickDelete(wrapper)
@@ -83,6 +86,7 @@ describe('DeleteAssetDialog', () => {
     expect(mocks.deleteContractDefinition).toHaveBeenCalledTimes(1)
     expect(mocks.deleteContractDefinition).toHaveBeenCalledWith('default', 'contract-1')
     expect(mocks.deleteAsset).toHaveBeenCalledWith('default', 'asset-1')
+    expect(mocks.deleteAsset.mock.invocationCallOrder[0]).toBeLessThan(mocks.deleteContractDefinition.mock.invocationCallOrder[0]!)
     expect(wrapper.emitted('deleted')).toHaveLength(1)
     expect(mocks.dispatchSnackbar).not.toHaveBeenCalled()
   })
@@ -94,7 +98,7 @@ describe('DeleteAssetDialog', () => {
       .mockResolvedValueOnce({
         success: true,
         data: [
-          { '@id': 'contract-in', 'assetsSelector': { operandLeft: 'id', operator: 'in', operandRight: ['asset-0', 'asset-1'] } },
+          { '@id': 'contract-in', 'assetsSelector': { operandLeft: 'id', operator: 'in', operandRight: ['asset-1'] } },
           { '@id': 'contract-combined', 'assetsSelector': [
             { operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: '=', operandRight: 'asset-1' },
             { operandLeft: 'type', operator: '=', operandRight: 'data' },
@@ -111,7 +115,39 @@ describe('DeleteAssetDialog', () => {
     })
     // A contract with an empty selector selects all assets and is kept
     expect(mocks.deleteContractDefinition.mock.calls.map(([, contractId]) => contractId)).toEqual(['contract-in', 'contract-combined'])
+    expect(mocks.updateContractDefinition).not.toHaveBeenCalled()
     expect(mocks.deleteAsset).toHaveBeenCalledWith('default', 'asset-1')
+  })
+
+  it('removes the asset from contracts naming other assets too, and lists those assets', async () => {
+    const contractIn = {
+      '@context': { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/' },
+      '@id': 'contract-in',
+      'accessPolicyId': 'access',
+      'contractPolicyId': 'usage',
+      'assetsSelector': [
+        { operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: 'in', operandRight: ['asset-0', 'asset-1', 'asset-2'] },
+        { operandLeft: 'type', operator: '=', operandRight: 'data' },
+      ],
+    }
+    mocks.queryContractDefinitions.mockResolvedValue({ success: true, data: [contractIn, contractOf('contract-1')] })
+    const wrapper = await openDialog()
+
+    expect(wrapper.text()).toContain('contract-in keeps asset-0, asset-2')
+
+    await clickDelete(wrapper)
+
+    expect(mocks.deleteContractDefinition).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteContractDefinition).toHaveBeenCalledWith('default', 'contract-1')
+    // The other criteria are kept, dropping them would widen the selector
+    expect(mocks.updateContractDefinition).toHaveBeenCalledWith('default', 'contract-in', {
+      ...contractIn,
+      assetsSelector: [
+        { operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: 'in', operandRight: ['asset-0', 'asset-2'] },
+        { operandLeft: 'type', operator: '=', operandRight: 'data' },
+      ],
+    })
+    expect(wrapper.emitted('deleted')).toHaveLength(1)
   })
 
   it('waits for the referencing contracts before deleting', async () => {
@@ -140,40 +176,39 @@ describe('DeleteAssetDialog', () => {
     expect(mocks.deleteAsset).toHaveBeenCalledWith('default', 'asset-1')
   })
 
-  it('names the already deleted contracts if an agreement keeps the asset', async () => {
+  it('keeps all contracts if an agreement keeps the asset', async () => {
     mocks.deleteAsset.mockResolvedValue({ success: false, status: 409, details: agreementConflict })
     const wrapper = await openDialog()
-    mocks.queryContractDefinitions.mockResolvedValue({ success: true, data: [] })
 
     await clickDelete(wrapper)
 
+    expect(mocks.deleteContractDefinition).not.toHaveBeenCalled()
+    expect(mocks.updateContractDefinition).not.toHaveBeenCalled()
     expect(mocks.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
       color: 'error',
       baseError: 'Failed to delete Asset.',
-      extendedError: `${agreementConflict}\n\nAlready deleted Contracts:\ncontract-1`,
+      extendedError: agreementConflict,
     }))
     expect(wrapper.emitted('deleted')).toBeUndefined()
-    // The dialog shows the contracts still referencing the asset
-    expect(mocks.queryContractDefinitions).toHaveBeenCalledTimes(2)
-    expect(wrapper.text()).not.toContain('contract-1')
   })
 
-  it('keeps the asset if a referencing contract cannot be deleted', async () => {
-    mocks.queryContractDefinitions.mockResolvedValue({ success: true, data: [contractOf('contract-1'), contractOf('contract-3')] })
+  it('warns about the contracts left over after the asset was deleted', async () => {
+    mocks.queryContractDefinitions.mockResolvedValue({ success: true, data: [contractOf('contract-1'), contractOf('contract-3'), contractOf('contract-4')] })
     mocks.deleteContractDefinition
       .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false, status: 502 })
+      // Deleted meanwhile, so not left over
       .mockResolvedValueOnce({ success: false, status: 404 })
     const wrapper = await openDialog()
 
     await clickDelete(wrapper)
 
-    expect(mocks.deleteAsset).not.toHaveBeenCalled()
+    expect(mocks.deleteContractDefinition).toHaveBeenCalledTimes(3)
     expect(mocks.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
-      baseError: 'Failed to delete Asset.',
-      extendedError: 'The asset was kept, as the Contract contract-3 could not be deleted:\n'
-        + 'The Contract does not exist (anymore).'
-        + '\n\nAlready deleted Contracts:\ncontract-1',
+      color: 'warning',
+      baseError: 'The Asset was deleted, but the following Contracts still reference it.',
+      extendedError: 'contract-3: The EDC responded with HTTP 502.',
     }))
-    expect(wrapper.emitted('deleted')).toBeUndefined()
+    expect(wrapper.emitted('deleted')).toHaveLength(1)
   })
 })
