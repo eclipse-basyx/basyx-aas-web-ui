@@ -1146,7 +1146,7 @@ describe('EDC BFF server', () => {
   it('stops a data push when the client closes the connection while the EDR is polled', async () => {
     let upstreamPort = 0
     let edrRequests = 0
-    const upstream = await startUpstreamServer(({ url }) => {
+    const upstream = await startUpstreamServer(({ url, body }) => {
       switch (url) {
         case '/management/v3/catalog/request': {
           return {
@@ -1158,6 +1158,9 @@ describe('EDC BFF server', () => {
           return { '@id': 'push-negotiation-1' }
         }
         case '/management/v3/edrs/request': {
+          if (JSON.stringify(body).includes('"operandLeft":"assetId"')) {
+            return [] // No cached EDR of the asset
+          }
           // The EDR shows up late, after the client is gone
           edrRequests++
           return edrRequests === 1 ? [] : [{ transferProcessId: 'push-transfer-1' }]

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
 import { assetTypeFilterPreset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import {
+  buildCachedEdrQueryBody,
   buildCatalogRequestBody,
   buildConnectorDiscoveryRequestBody,
   buildDigitalTwinRegistryQuerySpec,
@@ -39,6 +40,11 @@ function createProxyConfig (): EdcProxyConfig {
     edrPollingAttempts: 30,
     edrPollingIntervalMs: 2000,
   }
+}
+
+/** True for the lookup of a cached EDR of an asset, false for the polling of the EDR of a contract negotiation */
+function isCachedEdrLookup (init?: RequestInit): boolean {
+  return String(init?.body).includes('"operandLeft":"assetId"')
 }
 
 describe('EDC BFF request helpers', () => {
@@ -698,6 +704,9 @@ describe('EDC BFF request helpers', () => {
       }
 
       if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
         return Response.json([{ transferProcessId: 'push-transfer-1', agreementId: 'push-agreement-1' }])
       }
 
@@ -742,14 +751,16 @@ describe('EDC BFF request helpers', () => {
   })
 
   it.each([
-    ['while polling the EDR', '/management/v3/edrs/request'],
-    ['after the data address lookup', '/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true'],
-  ])('stops a data push when the client is gone %s', async (_when, abortAfterUrl) => {
+    ['while looking up a cached EDR', 'cached EDR lookup', 0],
+    ['while polling the EDR', 'EDR polling', 1],
+    ['after the data address lookup', 'data address lookup', 1],
+  ])('stops a data push when the client is gone %s', async (_when, abortAfterStep, expectedEdrPolls) => {
     const clientGone = new AbortController()
-    let edrRequests = 0
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+    let edrPolls = 0
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const urlString = String(url)
       let response = Response.json({ error: 'unexpected request' }, { status: 500 })
+      let step = ''
 
       if (urlString.endsWith('/management/v3/catalog/request')) {
         response = Response.json({
@@ -758,17 +769,22 @@ describe('EDC BFF request helpers', () => {
         })
       } else if (urlString.endsWith('/management/v3/edrs')) {
         response = Response.json({ '@id': 'push-negotiation-1' })
+      } else if (urlString.endsWith('/management/v3/edrs/request') && isCachedEdrLookup(init)) {
+        step = 'cached EDR lookup'
+        response = Response.json([])
       } else if (urlString.endsWith('/management/v3/edrs/request')) {
-        edrRequests++
+        step = 'EDR polling'
+        edrPolls++
         // The EDR shows up late: without the abort, the second attempt would find it and push
-        response = Response.json(edrRequests === 1 && abortAfterUrl.endsWith('/edrs/request') ? [] : [{ transferProcessId: 'push-transfer-1' }])
+        response = Response.json(edrPolls === 1 && abortAfterStep === step ? [] : [{ transferProcessId: 'push-transfer-1' }])
       } else if (urlString.endsWith('/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true')) {
+        step = 'data address lookup'
         response = Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_PUSH_AUTHORIZATION' })
       } else if (urlString === 'https://data-plane.test/api/public') {
         response = Response.json({ received: true })
       }
 
-      if (urlString.endsWith(abortAfterUrl)) {
+      if (step === abortAfterStep) {
         clientGone.abort(new DOMException('client gone', 'AbortError'))
       }
       return response
@@ -785,7 +801,7 @@ describe('EDC BFF request helpers', () => {
       signal: clientGone.signal,
     })).rejects.toMatchObject({ name: 'AbortError' })
 
-    expect(edrRequests).toBe(1)
+    expect(edrPolls).toBe(expectedEdrPolls)
     expect(fetchMock).not.toHaveBeenCalledWith('https://data-plane.test/api/public', expect.anything())
   })
 
@@ -801,7 +817,7 @@ describe('EDC BFF request helpers', () => {
     await expect(pushData(proxy, { ...request, assetId: ' ' })).rejects.toThrow('assetId is required for EDC data push')
     await expect(pushData(proxy, { ...request, data: undefined })).rejects.toThrow('data is required for EDC data push')
 
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const urlString = String(url)
       if (urlString.endsWith('/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true')) {
         return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_PUSH_AUTHORIZATION' })
@@ -816,6 +832,9 @@ describe('EDC BFF request helpers', () => {
         return Response.json({ '@id': 'push-negotiation-1' })
       }
       if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
         return Response.json([{ transferProcessId: 'push-transfer-1' }])
       }
       return Response.json({ error: 'rejected' }, { status: 400 })
@@ -845,6 +864,9 @@ describe('EDC BFF request helpers', () => {
         return Response.json({ '@id': 'data-negotiation-1' })
       }
       if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
         return Response.json([{ transferProcessId: 'data-transfer-1' }])
       }
       if (urlString.endsWith('/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true')) {
@@ -888,6 +910,9 @@ describe('EDC BFF request helpers', () => {
         return Response.json({ '@id': 'data-negotiation-1' })
       }
       if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
         return Response.json([{ transferProcessId: 'data-transfer-1' }])
       }
       if (urlString.endsWith('/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true')) {
@@ -974,6 +999,111 @@ describe('EDC BFF request helpers', () => {
       dataRequest,
       { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
     )).rejects.toMatchObject({ name: 'AbortError' })
+  })
+  it.each([
+    ['fetch', 'GET'],
+    ['push', 'POST'],
+  ] as const)('reuses the newest refreshable EDR of the asset for a data %s instead of negotiating', async (transfer, method) => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        expect(JSON.parse(String(init?.body))).toEqual(buildCachedEdrQueryBody('data-asset', 'TEST_PARTICIPANT_ID'))
+        return Response.json([
+          { transferProcessId: 'expired-transfer' },
+          {
+            transferProcessId: 'cached-transfer',
+            assetId: 'data-asset',
+            providerId: 'TEST_PARTICIPANT_ID',
+            agreementId: 'cached-agreement',
+            contractNegotiationId: 'cached-negotiation',
+          },
+        ])
+      }
+      if (urlString.endsWith('/management/v3/edrs/expired-transfer/dataaddress?auto_refresh=true')) {
+        return Response.json([{ message: 'Token refresh failed' }], { status: 400 })
+      }
+      if (urlString.endsWith('/management/v3/edrs/cached-transfer/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_CACHED_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        expect(init).toMatchObject({ method, headers: { Authorization: 'TEST_CACHED_AUTHORIZATION' } })
+        return Response.json({ received: true })
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+    const options = { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }
+
+    const result = transfer === 'fetch'
+      ? await fetchData(createProxyConfig(), dataRequest, options)
+      : await pushData(createProxyConfig(), { ...dataRequest, data: { id: 'submodel' } }, options)
+
+    expect(result.data).toEqual({ received: true })
+    expect(result.metadata).toEqual({
+      assetId: 'data-asset',
+      providerId: 'TEST_PARTICIPANT_ID',
+      agreementId: 'cached-agreement',
+      contractNegotiationId: 'cached-negotiation',
+      transferProcessId: 'cached-transfer',
+    })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/v3\/(catalog\/request|edrs)$/), expect.anything())
+  })
+
+  it('negotiates the asset when no cached EDR can be refreshed anymore', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'data-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        return Response.json([{ transferProcessId: isCachedEdrLookup(init) ? 'terminated-transfer' : 'data-transfer-1' }])
+      }
+      if (urlString.endsWith('/management/v3/edrs/terminated-transfer/dataaddress?auto_refresh=true')) {
+        return Response.json([{ message: 'Transfer process terminated-transfer is TERMINATED' }], { status: 409 })
+      }
+      if (urlString.endsWith('/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_DATA_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        return Response.json({ temperature: 42 })
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.data).toEqual({ temperature: 42 })
+    expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
+  })
+
+  it('reports a failed lookup of cached EDRs instead of negotiating', async () => {
+    const fetchMock = vi.fn(async () => Response.json([{ message: 'Invalid query' }], { status: 400 }))
+
+    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch }))
+      .rejects
+      .toMatchObject({ status: 502, message: 'EDC EDR lookup failed (400)', details: 'Invalid query' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks the partner of a data transfer before looking up a cached EDR', async () => {
+    const fetchMock = vi.fn(async () => Response.json([{ transferProcessId: 'cached-transfer' }]))
+    const options = { fetchFn: fetchMock as typeof fetch }
+
+    await expect(fetchData(createProxyConfig(), { ...dataRequest, counterPartyAddress: 'https://other-dsp.test/api/v1/dsp' }, options))
+      .rejects
+      .toMatchObject({ status: 403, message: 'counterPartyAddress is not allowed by the EDC proxy allowlist' })
+    await expect(fetchData(createProxyConfig(), { ...dataRequest, counterPartyId: ' ' }, options))
+      .rejects
+      .toThrow('counterPartyId is required for EDC data fetch')
+    await expect(pushData(createProxyConfig(), { ...dataRequest, counterPartyAddress: '', data: { id: 'submodel' } }, options))
+      .rejects
+      .toThrow('counterPartyAddress is required for EDC data push')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 

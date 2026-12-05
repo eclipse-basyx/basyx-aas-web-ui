@@ -545,6 +545,25 @@ export function buildEdrRequestQueryBody (contractNegotiationId: string): Record
   }
 }
 
+/**
+ * Query of the EDRs the EDC holds for the asset of the provider, newest first. More than one exist e.g. after the asset was
+ * negotiated again, and a few of them are enough to find one that can still be refreshed.
+ */
+export function buildCachedEdrQueryBody (assetId: string, providerId: string): Record<string, unknown> {
+  return {
+    '@context': contractContext,
+    '@type': 'QuerySpec',
+    'offset': 0,
+    'limit': 5,
+    'sortField': 'createdAt',
+    'sortOrder': 'DESC',
+    'filterExpression': [
+      { operandLeft: 'assetId', operator: '=', operandRight: assetId },
+      { operandLeft: 'providerId', operator: '=', operandRight: providerId },
+    ],
+  }
+}
+
 export async function fetchDtrShellDescriptors (
   proxy: EdcProxyConfig,
   request: EdcDtrDescriptorRequest,
@@ -601,14 +620,14 @@ export async function fetchSubmodel (
 }
 
 /**
- * Negotiates the asset of the counterparty and fetches its data from the data plane.
+ * Fetches the data of an asset of the counterparty from its data plane, with a cached EDR of the asset or a new negotiation.
  */
 export async function fetchData (
   proxy: EdcProxyConfig,
   request: EdcDataFetchRequest,
   options: EdcTransferOptions = {},
 ): Promise<EdcTransferResult> {
-  const access = await negotiateAsset(proxy, request, 'fetch', options)
+  const access = await ensureAssetAccess(proxy, request, 'fetch', options)
   return requestEdrData(
     proxy,
     access,
@@ -620,7 +639,8 @@ export async function fetchData (
 }
 
 /**
- * Negotiates the push asset of the counterparty and posts the given data (e.g. an AAS or Submodel) to its data plane.
+ * Posts the given data (e.g. an AAS or Submodel) to the data plane of a push asset of the counterparty, with a cached EDR of
+ * the asset or a new negotiation.
  */
 export async function pushData (
   proxy: EdcProxyConfig,
@@ -631,7 +651,7 @@ export async function pushData (
     throw createHttpError('data is required for EDC data push', 400)
   }
 
-  const access = await negotiateAsset(proxy, request, 'push', options)
+  const access = await ensureAssetAccess(proxy, request, 'push', options)
   return requestEdrData(
     proxy,
     access,
@@ -740,7 +760,8 @@ export async function forwardToEdc (
 }
 
 function isAbortError (error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError'
+  // By name only: a DOMException, e.g. the reason of an aborted transfer, is no Error in every environment (jsdom)
+  return (error as { name?: unknown } | null | undefined)?.name === 'AbortError'
 }
 
 function describeFetchError (error: unknown): string {
@@ -860,25 +881,42 @@ async function negotiateCatalogOffer (
 }
 
 /**
- * Negotiates the asset with the given ID in the catalog of the counterparty, e.g. to fetch data from or push data to it.
+ * Returns the access to the asset with the given ID in the catalog of the counterparty, e.g. to fetch data from or push data
+ * to it. An EDR the EDC already holds for the asset is reused, and only without one the asset is negotiated: every
+ * negotiation adds a contract agreement on both connectors, and on the provider side each one keeps the asset from being deleted.
  */
-async function negotiateAsset (
+async function ensureAssetAccess (
   proxy: EdcProxyConfig,
   request: EdcDataFetchRequest,
   transfer: 'fetch' | 'push',
   options: EdcTransferOptions,
 ): Promise<EdcTransferAccess> {
   const assetId = trimString(request.assetId)
+  const counterPartyId = trimString(request.counterPartyId)
+  const counterPartyAddress = trimString(request.counterPartyAddress)
   if (!assetId) {
     throw createHttpError(`assetId is required for EDC data ${transfer}`, 400)
+  }
+  if (!counterPartyId) {
+    throw createHttpError(`counterPartyId is required for EDC data ${transfer}`, 400)
+  }
+  if (!counterPartyAddress) {
+    throw createHttpError(`counterPartyAddress is required for EDC data ${transfer}`, 400)
+  }
+  // Checked before the lookup as well: a reused EDR skips the catalog request, which checks it otherwise
+  assertCounterPartyAddressAllowed(proxy, counterPartyAddress)
+
+  const cachedAccess = await findCachedEdrAccess(proxy, assetId, counterPartyId, transferFetch(options))
+  if (cachedAccess) {
+    return cachedAccess
   }
 
   const assetLabel = transfer === 'push' ? 'push asset' : 'asset'
   return negotiateCatalogOffer(
     proxy,
     {
-      counterPartyId: request.counterPartyId,
-      counterPartyAddress: request.counterPartyAddress,
+      counterPartyId,
+      counterPartyAddress,
       assetId,
     },
     catalog => extractCatalogDatasetOffer(catalog, {
@@ -889,6 +927,63 @@ async function negotiateAsset (
     }),
     options,
   )
+}
+
+/**
+ * Returns the access of the newest EDR the EDC holds for the asset of the provider whose data address can still be
+ * refreshed, or undefined if there is none, e.g. as its transfer process was terminated or its contract has expired.
+ * The EDR names the provider by its participant ID only, not by its DSP address: if several connectors of one participant
+ * offer the same asset ID, the EDR of another one of them may be reused.
+ */
+async function findCachedEdrAccess (
+  proxy: EdcProxyConfig,
+  assetId: string,
+  providerId: string,
+  fetchFn: typeof fetch,
+): Promise<EdcTransferAccess | undefined> {
+  const edrResponse = await forwardToEdc(
+    proxy,
+    'POST',
+    '/v3/edrs/request',
+    buildCachedEdrQueryBody(assetId, providerId),
+    fetchFn,
+  )
+  assertSuccessfulEdcResponse(edrResponse, 'EDC EDR lookup failed')
+
+  for (const edrEntry of asArray<Record<string, unknown>>(edrResponse.data)) {
+    const transferProcessId = edrTransferProcessId(edrEntry)
+    if (!transferProcessId) {
+      continue
+    }
+
+    let dataAddress: Record<string, unknown>
+    try {
+      dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error
+      }
+      continue // Can't be refreshed anymore: try the next one, then negotiate
+    }
+
+    return {
+      dataAddress,
+      metadata: {
+        assetId: trimString(edrEntry.assetId) || assetId,
+        providerId: trimString(edrEntry.providerId) || providerId,
+        agreementId: trimString(edrEntry.agreementId) || undefined,
+        contractNegotiationId: trimString(edrEntry.contractNegotiationId) || undefined,
+        transferProcessId,
+      },
+    }
+  }
+
+  return undefined
+}
+
+/** The transfer process of an EDR entry: the EDC names it in `transferProcessId`, and uses it as the `@id` of the entry */
+function edrTransferProcessId (edrEntry: Record<string, unknown>): string {
+  return trimString(edrEntry.transferProcessId) || trimString(edrEntry['@id'])
 }
 
 async function negotiateEdrAccess (
@@ -913,7 +1008,7 @@ async function negotiateEdrAccess (
     options.pollingIntervalMs ?? proxy.edrPollingIntervalMs,
     options.signal,
   )
-  const normalizedTransferProcessId = trimString(edrEntry.transferProcessId) || trimString(edrEntry['@id'])
+  const normalizedTransferProcessId = edrTransferProcessId(edrEntry)
   if (!normalizedTransferProcessId) {
     throw createHttpError('EDC EDR entry did not include a transfer process ID', 502)
   }
