@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { removeImportSpecifiers } from './import-fixes.js'
+import { normalizeTemplateName } from './template-names.js'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceRoot = resolve(projectRoot, 'src')
@@ -39,10 +40,6 @@ function resolveComponentImport (source, filename) {
 
   const candidates = [importPath, `${importPath}.vue`, resolve(importPath, 'index.vue')]
   return candidates.find(candidate => existsSync(candidate)) ?? importPath
-}
-
-function normalizeComponentName (name) {
-  return name.replaceAll('-', '').toLowerCase()
 }
 
 const noRedundantAutoImportedComponent = {
@@ -100,7 +97,7 @@ const noRedundantAutoImportedComponent = {
 
     function reportRedundantImports () {
       for (const [name, candidate] of candidates) {
-        if (!staticTemplateTags.has(normalizeComponentName(name))) {
+        if (!staticTemplateTags.has(normalizeTemplateName(name))) {
           continue
         }
         if (templateExpressionReferences.has(name) || hasScriptReference(name, candidate)) {
@@ -128,7 +125,7 @@ const noRedundantAutoImportedComponent = {
 
     const templateVisitor = {
       VElement (node) {
-        staticTemplateTags.add(normalizeComponentName(node.rawName))
+        staticTemplateTags.add(normalizeTemplateName(node.rawName))
       },
       Identifier (node) {
         templateExpressionReferences.add(node.name)

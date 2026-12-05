@@ -1,18 +1,16 @@
-const OPEN_DELAY = '600'
+import { normalizeTemplateName } from './template-names.js'
 
-function normalizeName (name) {
-  return name.replaceAll('-', '').toLowerCase()
-}
+const OPEN_DELAY = '600'
 
 function findOpenDelayAttribute (startTag) {
   return startTag.attributes.find(attribute => {
     if (!attribute.directive) {
-      return normalizeName(attribute.key.rawName) === 'opendelay'
+      return normalizeTemplateName(attribute.key.rawName) === 'opendelay'
     }
 
     return attribute.key.name.name === 'bind'
       && attribute.key.argument?.type === 'VIdentifier'
-      && normalizeName(attribute.key.argument.rawName) === 'opendelay'
+      && normalizeTemplateName(attribute.key.argument.rawName) === 'opendelay'
   })
 }
 
@@ -64,7 +62,7 @@ const tooltipOpenDelay = {
 
     return sourceCode.parserServices.defineTemplateBodyVisitor({
       VElement (node) {
-        if (normalizeName(node.rawName) !== 'vtooltip') {
+        if (normalizeTemplateName(node.rawName) !== 'vtooltip') {
           return
         }
 
