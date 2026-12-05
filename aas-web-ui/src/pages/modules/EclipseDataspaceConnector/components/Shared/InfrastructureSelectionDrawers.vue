@@ -96,6 +96,7 @@
   import { useAuth } from '@/composables/Auth/useAuth'
   import InfrastructureAasList from '@/pages/modules/EclipseDataspaceConnector/components/Shared/InfrastructureAasList.vue'
   import InfrastructureSubmodelList from '@/pages/modules/EclipseDataspaceConnector/components/Shared/InfrastructureSubmodelList.vue'
+  import { useEdcDialogLogins } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogLogins'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { getInfrastructureTemplateDefinition, isAasSourceInfrastructure } from '@/utils/InfrastructureUtils'
 
@@ -116,6 +117,7 @@
   // Composables
   const { nameToDisplay } = useReferableUtils()
   const { clearInfrastructureToken, loginToInfrastructure } = useAuth()
+  const { isDialogLogin, setDialogLogin } = useEdcDialogLogins()
 
   // Data
   const loggingIn = ref(false)
@@ -147,11 +149,11 @@
   // Watchers
   watch(
     () => selectedInfrastructureId.value,
-    (infrastructureId, previousInfrastructureId) => {
-      // Log out of the previously selected secured infrastructure when switching to another one or closing the dialog.
-      // The infrastructure selected in the app keeps its login, the app uses it as well.
+    (_infrastructureId, previousInfrastructureId) => {
+      // Log out of the previously selected infrastructure when switching to another one or closing the dialog,
+      // only if it was logged in to from a dialog: a login from the app stays.
       const previousInfrastructure = selectableInfrastructures.value.find(infrastructure => infrastructure.id === previousInfrastructureId)
-      if (previousInfrastructure && previousInfrastructure.id !== infrastructureStore.getSelectedInfrastructureId) {
+      if (previousInfrastructure && isDialogLogin(previousInfrastructure.id)) {
         logout(previousInfrastructure)
       }
     },
@@ -163,15 +165,24 @@
   }
 
   async function login (): Promise<void> {
+    const infrastructure = selectedInfrastructure.value
+    if (!infrastructure) return
+
+    // Remembered before the authorization code flow redirects to the identity provider and back to the current page
+    setDialogLogin(infrastructure.id, true)
     loggingIn.value = true
-    // The authorization code flow redirects to the identity provider and back to the current page
-    await loginToInfrastructure(selectedInfrastructure.value)
+    await loginToInfrastructure(infrastructure)
     loggingIn.value = false
-    if (loggedIn.value) aasListKey.value++
+    if (loggedIn.value) {
+      aasListKey.value++
+    } else {
+      setDialogLogin(infrastructure.id, false)
+    }
   }
 
   // Only discards the token, the session at the identity provider is kept
   function logout (infrastructure: InfrastructureConfig): void {
+    setDialogLogin(infrastructure.id, false)
     if (!isOAuth2Secured(infrastructure) || !infrastructure.token?.accessToken) return
 
     clearInfrastructureToken(infrastructure)
