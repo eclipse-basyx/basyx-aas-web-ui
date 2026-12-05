@@ -118,6 +118,9 @@ describe('RailwayFireProtection_v1_0', () => {
 
       const dialog = document.body.querySelector('.rfp-details')
       expect(dialog).not.toBeNull()
+      // Styled like the other dialogs: bordered card, title bar on the card header background with the close button
+      expect(dialog?.classList.contains('v-card--border')).toBe(true)
+      expect(dialog?.querySelector('.v-card-title.bg-cardHeader [aria-label="Close"]')).not.toBeNull()
       const text = dialog?.textContent ?? ''
       expect(text).toContain('R23 requirement for hazard level HL3 according to EN 45545-2')
       expect(text).toContain('Compliant: Hazard Level 3')

@@ -1,32 +1,18 @@
 <template>
-  <v-card class="rfp-details">
-    <v-card-item class="py-3">
-      <template #prepend>
-        <v-avatar :color="meta.color" rounded variant="tonal">
-          <v-icon :icon="meta.icon" />
-        </v-avatar>
-      </template>
+  <v-card border class="rfp-details" rounded="lg">
+    <v-card-title class="d-flex align-center ga-2 bg-cardHeader">
+      <span class="text-wrap text-break">{{ requirementsSet.name }}</span>
+      <RailwayFireProtectionHazardBadge :code="meta.code" />
+      <v-spacer />
 
-      <v-card-title class="text-title-large text-wrap">
-        {{ requirementsSet.name }}
-      </v-card-title>
-
-      <v-card-subtitle class="text-wrap">Requirement set</v-card-subtitle>
-
-      <template #append>
-        <div class="d-flex align-center ga-2">
-          <RailwayFireProtectionHazardBadge :code="meta.code" />
-
-          <v-btn
-            aria-label="Close"
-            icon="mdi-close"
-            size="small"
-            variant="text"
-            @click="emit('close')"
-          />
-        </div>
-      </template>
-    </v-card-item>
+      <v-btn
+        aria-label="Close"
+        icon="mdi-close"
+        size="small"
+        variant="text"
+        @click="emit('close')"
+      />
+    </v-card-title>
 
     <v-divider />
 
