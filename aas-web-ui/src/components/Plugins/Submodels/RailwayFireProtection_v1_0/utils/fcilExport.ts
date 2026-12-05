@@ -1,5 +1,11 @@
 import type { FireReport, FireTest, HazardLevel, RailwayFireProtectionData } from '../types'
-import { type FcilCatalogue, productCategoryCandidates, readFcilCatalogue } from './fcilClassification'
+import {
+  type FcilCatalogue,
+  productCategoryCandidates,
+  readFcilCatalogue,
+  testMethods,
+  testMethodsByStandard,
+} from './fcilClassification'
 import { hazardLevelMeta } from './hazardLevel'
 import { characteristicsLabel, parseDecimal, requirementsSetReports, sortRequirementsSets } from './presentation'
 import {
@@ -28,8 +34,9 @@ import {
  * Only the input cells of the template (yellow) are filled in. The grey columns, such as the requirement
  * set and the test reference numbers, are looked up by the template from the product category; until
  * they are filled, the requirement set and the test procedures are listed under "Comments / Remarks".
- * The product category (AK) is filled in if the tests leave exactly one, see fcilClassification;
- * otherwise "Comments / Remarks" lists the candidates, or says why there are none.
+ * The product category (AK) is filled in if the test methods the procedures name leave exactly one, see
+ * fcilClassification; otherwise "Comments / Remarks" lists the candidates, or says why there are none,
+ * and adds the candidates by test standard number for procedures that name no test method.
  */
 
 /** Cells to fill in, by column name (e.g. "AP") */
@@ -104,12 +111,13 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
       ...new Set(set.reportLinks.filter(link => link.status === 'repaired' && link.note)
         .map(link => `Report reference repaired: ${link.note}`)),
     ]
-    const categories = productCategoryCandidates(
-      catalogue,
-      set.name,
-      hazardLevelMeta(set.hazardLevel.code).level,
-      tests.map(({ test }) => test.procedure),
-    )
+    const procedures = tests.map(({ test }) => test.procedure)
+    const level = hazardLevelMeta(set.hazardLevel.code).level
+    const categories = productCategoryCandidates(catalogue, set.name, level, procedures.map(procedure => testMethods(procedure)))
+    // The test standards are not checked against EN 45545-2: their candidates go to the remarks only
+    const categoriesByStandard = procedures.some(procedure => testMethods(procedure).length === 0)
+      ? productCategoryCandidates(catalogue, set.name, level, procedures.map(procedure => testMethodsByStandard(procedure)))
+      : null
 
     const chunks: TestOfReport[][] = []
     for (let start = 0; start < Math.max(tests.length, 1); start += TESTS_PER_ROW) {
@@ -124,7 +132,7 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
           : `Requirement set ${set.name}, tests ${first}–${first + chunk.length - 1}, continued from the row above`,
         ...chunk.map(({ test }, position) => `Test method ${position + 1}: ${test.procedure}`),
         ...(index === 0
-          ? [...categoryRemarks(categories, tests.length > 0), ...hazardLevelRemarks(set.hazardLevel), ...reportRemarks]
+          ? [...categoryRemarks(categories, categoriesByStandard, tests.length > 0), ...hazardLevelRemarks(set.hazardLevel), ...reportRemarks]
           : []),
       ]
       return {
@@ -208,18 +216,27 @@ function openFcilTemplate (template: Uint8Array): XlsxPackage {
   throw wrongFile
 }
 
-/** Candidates for the product category if the tests do not leave exactly one, or why there are none */
-function categoryRemarks (categories: string[] | null, tested: boolean): string[] {
-  if (categories === null) {
-    return tested ? ['Product category (column AK): none of the test procedures names a known EN 45545-2 test method'] : []
-  }
-  if (categories.length === 1) {
+/**
+ * Candidates for the product category if the named test methods do not leave exactly one, or why there are none,
+ * followed by the candidates by test standard number, if any procedure names no test method
+ */
+function categoryRemarks (categories: string[] | null, categoriesByStandard: string[] | null, tested: boolean): string[] {
+  if (!tested || categories?.length === 1) {
     return []
   }
-  if (categories.length === 0) {
-    return ['Product category (column AK): none of the template fits these tests']
+  const remarks = [categories === null
+    ? 'Product category (column AK): none of the test procedures names an EN 45545-2 test method (e.g. T04)'
+    : candidatesRemark('by the tests', categories)]
+  if (categoriesByStandard !== null) {
+    remarks.push(candidatesRemark('by test standard number, not checked against EN 45545-2', categoriesByStandard))
   }
-  return [`Product category (column AK), candidates by the tests: ${categories.map(name => name.trim()).join('; ')}`]
+  return remarks
+}
+
+function candidatesRemark (source: string, categories: string[]): string {
+  return categories.length === 0
+    ? `Product category (column AK) ${source}: none of the template fits these tests`
+    : `Product category (column AK), candidates ${source}: ${categories.map(name => name.trim()).join('; ')}`
 }
 
 /** The stored value of a hazard level that is no IDTA 02102 value, and so no entry of the template's list in BY */

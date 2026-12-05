@@ -4,6 +4,8 @@ import { columnName, columnNumber, sheetTexts, worksheet, type XlsxPackage } fro
  * Product category of an FCIL row (column AK), derived from the tests of a requirement set:
  * test procedure → EN 45545-2 test method (e.g. T04) → requirement sets whose methods the tests
  * cover → the product categories the template assigns to those requirement sets.
+ * Only the test methods a procedure names may fill in AK; the methods of its test standard
+ * (`testMethodsByStandard`) are not checked against EN 45545-2 and only suggest candidates.
  *
  * The requirement sets and product categories are read from the template ("Requirements" and
  * "EN45545 classifications"); only the test standard of each test method is not part of it.
@@ -33,8 +35,8 @@ export interface FcilCatalogue {
 
 /**
  * Test standards of the test methods (EN 45545-2:2020 Table 4), by standard number. The template does not
- * contain them; they were compiled from memory and have not been checked against EN 45545-2 yet.
- * EN 45545-2:2013 Annex B (T06) has no number to match.
+ * contain them; they were compiled from memory and have not been checked against EN 45545-2 yet, so they
+ * never decide the product category (AK). EN 45545-2:2013 Annex B (T06) has no number to match.
  */
 const TEST_METHOD_STANDARDS: Array<[standardNumber: string, methods: string[]]> = [
   ['4589-2', ['T01']],
@@ -61,14 +63,19 @@ const METHOD_CODE = /\bT\d{2}(?:\.\d{2})?\b/g
 /** A requirement without a limit, e.g. "CITG: -", "TSP ≤ -" or "Transmis.\n-" */
 const NO_LIMIT = /(?:^|[:≤\n])\s*-\s*(?:$|\n)/
 
-/**
- * Test methods a test procedure can stand for: the code if the procedure names one
- * (e.g. "DIN EN ISO 5659-2; T10.03"), otherwise all methods of its test standard
- */
+/** Test methods a test procedure names, e.g. ["T10.03"] for "DIN EN ISO 5659-2; T10.03" */
 export function testMethods (procedure: string): string[] {
-  const codes = procedure.match(METHOD_CODE)
-  if (codes) {
-    return [...new Set(codes)]
+  return [...new Set(procedure.match(METHOD_CODE))]
+}
+
+/**
+ * Test methods a test procedure can stand for: the ones it names, otherwise all methods of its test standard,
+ * by the unchecked list `TEST_METHOD_STANDARDS`
+ */
+export function testMethodsByStandard (procedure: string): string[] {
+  const named = testMethods(procedure)
+  if (named.length > 0) {
+    return named
   }
   return [...new Set(TEST_METHOD_STANDARDS
     .filter(([standardNumber]) => new RegExp(String.raw`(?<![\w-])${standardNumber}(?!\d)`, 'i').test(procedure))
@@ -125,17 +132,18 @@ export function readFcilCatalogue (xlsx: XlsxPackage): FcilCatalogue {
 }
 
 /**
- * Product categories that fit the tests: their requirement set requires no method without a test,
- * and each test belongs to it. Tests of an unknown method are left out; `null` if no test is left.
+ * Product categories that fit the tests, each given by the test methods it can stand for
+ * (`testMethods` or `testMethodsByStandard`): their requirement set requires no method without a test,
+ * and each test belongs to it. Tests without a method are left out; `null` if no test is left.
  * The requirement set named in the submodel narrows the result if the template knows it.
  */
 export function productCategoryCandidates (
   catalogue: FcilCatalogue,
   requirementSet: string,
   hazardLevel: number,
-  procedures: string[],
+  testsMethods: string[][],
 ): string[] | null {
-  const tests = procedures.map(procedure => testMethods(procedure)).filter(methods => methods.length > 0)
+  const tests = testsMethods.filter(methods => methods.length > 0)
   if (tests.length === 0) {
     return null
   }

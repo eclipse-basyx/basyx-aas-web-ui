@@ -10,6 +10,7 @@ import {
   productCategoryCandidates,
   readFcilCatalogue,
   testMethods,
+  testMethodsByStandard,
 } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/fcilClassification'
 import {
   fcilFileName,
@@ -99,7 +100,7 @@ function sampleData (): RailwayFireProtectionData {
     reports: [
       report(0, [test('EN ISO 4589-2', '33')], 'R24 fulfilled'),
       report(1, manyTests),
-      report(2, [test('EN 60695-2-11', '960')]),
+      report(2, [test('EN 60695-2-11; T16', '960')]),
     ],
   }
 }
@@ -150,12 +151,17 @@ describe('xlsxTemplate', () => {
 })
 
 describe('fcilClassification', () => {
-  it('takes the test method from the procedure, or from its test standard', () => {
+  it('takes the test method the procedure names', () => {
     expect(testMethods('DIN EN ISO 5659-2; T10.03')).toEqual(['T10.03'])
-    expect(testMethods('EN ISO 9239-1')).toEqual(['T04'])
-    expect(testMethods('EN 17084')).toEqual(['T11.01', 'T11.02', 'T12'])
-    expect(testMethods('EN 60695-11-10')).toEqual(['T17'])
-    expect(testMethods('ISO 15659-2')).toEqual([])
+    expect(testMethods('EN ISO 9239-1')).toEqual([])
+  })
+
+  it('takes the test methods of the test standard if the procedure names none', () => {
+    expect(testMethodsByStandard('DIN EN ISO 5659-2; T10.03')).toEqual(['T10.03'])
+    expect(testMethodsByStandard('EN ISO 9239-1')).toEqual(['T04'])
+    expect(testMethodsByStandard('EN 17084')).toEqual(['T11.01', 'T11.02', 'T12'])
+    expect(testMethodsByStandard('EN 60695-11-10')).toEqual(['T17'])
+    expect(testMethodsByStandard('ISO 15659-2')).toEqual([])
   })
 
   it.skipIf(!catalogue)('reads required, conditional and alternative test methods from the template', () => {
@@ -167,23 +173,23 @@ describe('fcilClassification', () => {
   })
 
   it.skipIf(!catalogue)('finds the product categories that fit the tests of the IDTA 02102 example', () => {
-    const floor = ['EN ISO 9239-1', 'EN ISO 5659-2', 'EN 17084']
+    const floor = ['EN ISO 9239-1', 'EN ISO 5659-2', 'EN 17084'].map(procedure => testMethodsByStandard(procedure))
     expect(productCategoryCandidates(catalogue!, 'R10', 3, floor)).toEqual([
       'IN1C - Interior horizontal upwards facing surfaces',
       'IN15 - Floor composites',
     ])
     // Without the requirement set of the submodel, R28 fits the same tests
     expect(productCategoryCandidates(catalogue!, '', 3, floor)).toHaveLength(4)
-    expect(productCategoryCandidates(catalogue!, 'R26', 2, ['EN 60695-11-10'])).toEqual([
+    expect(productCategoryCandidates(catalogue!, 'R26', 2, [['T17']])).toEqual([
       'EL9 - Printed circuit boards (R26) [EN 45545-2:2020]',
       'EL10 - Small electrotechnical products',
     ])
-    expect(productCategoryCandidates(catalogue!, 'R25', 1, ['EN 60695-2-11'])).toEqual(['EL9 - Printed circuit boards (R25)'])
+    expect(productCategoryCandidates(catalogue!, 'R25', 1, [['T16']])).toEqual(['EL9 - Printed circuit boards (R25)'])
   })
 
   it.skipIf(!catalogue)('finds none if a required test is missing, and has no result without a known test', () => {
-    expect(productCategoryCandidates(catalogue!, 'R10', 3, ['EN ISO 9239-1'])).toEqual([])
-    expect(productCategoryCandidates(catalogue!, 'R10', 3, ['Customer test 42'])).toBeNull()
+    expect(productCategoryCandidates(catalogue!, 'R10', 3, [['T04']])).toEqual([])
+    expect(productCategoryCandidates(catalogue!, 'R10', 3, [[]])).toBeNull()
   })
 })
 
@@ -236,7 +242,8 @@ describe.skipIf(!catalogue)('fcilRows', () => {
       CA: [
         'Requirement set R24',
         'Test method 1: EN ISO 4589-2',
-        'Product category (column AK), candidates by the tests: EL9 - Printed circuit boards (R24); Grouping Rule 2',
+        'Product category (column AK): none of the test procedures names an EN 45545-2 test method (e.g. T04)',
+        'Product category (column AK), candidates by test standard number, not checked against EN 45545-2: EL9 - Printed circuit boards (R24); Grouping Rule 2',
         'R24 fulfilled',
       ].join('\n'),
     })
@@ -260,14 +267,23 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows.map(row => row.BY).filter(value => value !== '' && !entries.includes(String(value)))).toEqual([])
   })
 
-  it('says why the product category is missing if no test procedure names a known test method', () => {
+  it('says why the product category is missing if no test procedure names a test method', () => {
     expect(rows[1]!.AK).toBeUndefined()
-    expect(rows[1]!.CA).toContain('Product category (column AK): none of the test procedures names a known EN 45545-2 test method')
+    expect(rows[1]!.CA).toContain('Product category (column AK): none of the test procedures names an EN 45545-2 test method (e.g. T04)')
+    expect(rows[1]!.CA).not.toContain('by test standard number')
   })
 
-  it('fills in the product category only if the tests leave exactly one', () => {
-    expect(rows[4]).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: 'Requirement set R25\nTest method 1: EN 60695-2-11' })
+  it('fills in the product category only if the named test methods leave exactly one', () => {
+    expect(rows[4]).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: 'Requirement set R25\nTest method 1: EN 60695-2-11; T16' })
     expect(rows.filter(row => 'AK' in row)).toHaveLength(1)
+  })
+
+  it('leaves a product category matched only by test standard number to the remarks', () => {
+    const data = sampleData()
+    data.reports[2]!.tests = [test('EN 60695-2-11', '960')]
+    const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
+    expect(r25?.AK).toBeUndefined()
+    expect(r25?.CA).toContain('Product category (column AK), candidates by test standard number, not checked against EN 45545-2: EL9 - Printed circuit boards (R25)')
   })
 
   it('lists the note of a repaired report reference under remarks', () => {
