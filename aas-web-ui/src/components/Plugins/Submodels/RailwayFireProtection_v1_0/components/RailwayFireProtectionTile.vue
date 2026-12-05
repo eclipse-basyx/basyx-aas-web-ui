@@ -22,16 +22,23 @@
         <div class="d-flex flex-wrap align-center ga-2">
           <RailwayFireProtectionHazardBadge :code="meta.code" />
 
-          <div v-if="meta.level > 0" aria-hidden="true" class="rfp-meter d-inline-flex">
-            <span
-              v-for="segment in 3"
-              :key="segment"
-              class="rfp-meter__segment rounded-sm"
-              :class="segment <= meta.level ? `bg-${meta.color}` : 'rfp-meter__segment--empty'"
-            />
-
-            <v-tooltip activator="parent" location="top" open-delay="600" :text="`Hazard level ${meta.level} of 3`" />
-          </div>
+          <v-tooltip v-if="meta.level > 0" location="top" open-delay="600" :text="`Hazard level ${meta.level} of 3`">
+            <template #activator="{ props: tooltipProps }">
+              <v-progress-linear
+                v-bind="tooltipProps"
+                aria-hidden="true"
+                chunk-count="3"
+                chunk-gap="3"
+                class="flex-0-0"
+                :color="meta.color"
+                height="8"
+                max="3"
+                :model-value="meta.level"
+                rounded
+                style="width: 48px"
+              />
+            </template>
+          </v-tooltip>
 
           <span class="text-body-small text-medium-emphasis">{{ statusText }}</span>
         </div>
@@ -168,18 +175,5 @@
 
   .rfp-tile__card {
     grid-area: 1 / 1;
-  }
-
-  .rfp-meter {
-    gap: 3px;
-  }
-
-  .rfp-meter__segment {
-    width: 14px;
-    height: 8px;
-  }
-
-  .rfp-meter__segment--empty {
-    background-color: rgba(var(--v-border-color), var(--v-border-opacity));
   }
 </style>
