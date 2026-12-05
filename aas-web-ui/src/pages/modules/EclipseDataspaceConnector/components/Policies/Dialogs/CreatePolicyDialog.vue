@@ -120,13 +120,10 @@
   import EdcTemplateSelect from '@/pages/modules/EclipseDataspaceConnector/components/Shared/EdcTemplateSelect.vue'
   import { type EdcTemplate, useEdcTemplateForm } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcTemplateForm'
   import { fillTemplatePlaceholders } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcTemplatePlaceholders'
+  import { usagePolicyTemplate } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcUsagePolicyTemplate'
   import AccessPolicy from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_access.json'
   import AccessPolicyBpn from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_access_bpn.json'
   import UsagePolicy from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_usage.json'
-  import UsagePolicyDtr from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_usage_digitaltwin_registry.json'
-  import UsagePolicyDppDbp from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_usage_dpp_dbp.json'
-  import UsagePolicyPcf from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_usage_pcf.json'
-  import UsagePolicySmService from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_policy_usage_sm_service.json'
 
   const props = withDefaults(defineProps<{
     proxyId?: string
@@ -177,25 +174,25 @@
       value: 'usageCxPcf',
       name: 'Usage Policy for PCF Use Case (Catena-X)',
       description: 'Policy with permissions for the PCF Use Case (Catena-X)',
-      template: UsagePolicyPcf,
+      template: usagePolicyTemplate(['cx.pcf.base:1']),
     },
     {
       value: 'usageCxDppDbp',
-      name: 'Usage Policy for PCF DPP/DBP Use Case (Catena-X)',
+      name: 'Usage Policy for DPP/DBP Use Case (Catena-X)',
       description: 'Policy with permissions for the DPP/DBP Use Case (Catena-X)',
-      template: UsagePolicyDppDbp,
+      template: usagePolicyTemplate(['cx.circular.dpp:1']),
     },
     {
       value: 'usageCxDtr',
       name: 'Usage Policy for Digital Twin Registry (Catena-X)',
       description: 'Policy with permissions for the Digital Twin Registry usage (Catena-X)',
-      template: UsagePolicyDtr,
+      template: usagePolicyTemplate(['cx.core.digitalTwinRegistry:1']),
     },
     {
       value: 'usageCxSmService',
       name: 'Usage Policy for Submodel Service (Catena-X)',
       description: 'Policy with permissions for the Submodel Service usage (Catena-X)',
-      template: UsagePolicySmService,
+      template: usagePolicyTemplate(['cx.core.industrycore:1']),
     },
     {
       value: 'bpn',
