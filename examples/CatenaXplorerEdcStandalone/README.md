@@ -246,6 +246,12 @@ In the browser:
 3. Select the configured partner or choose **Use another partner…** and enter an allowed runtime partner.
 4. Select **Load descriptors**.
 
+With sign-in (`.env.jwt.example`), check the roles as well:
+
+1. Sign in as a user with `catena-xplorer` only. Loading descriptors works. In the Eclipse Dataspace Connector module, the Assets, Policies and Contracts tabs show a lock instead of the create menu; its tooltip says why.
+2. Sign in as a user with `catena-xplorer` and `edc-admin`. The tabs show the create menu, and each item can be edited and deleted.
+3. To see what the backend allows the signed-in user, open the developer tools of the browser, tab **Network**, and select the request to `/api/catena-x/edc/default/status`. Its answer shows `managementWritesAllowed` and `dataPushAllowed` for this user.
+
 ## Troubleshooting
 
 The [error table of the BFF guide](../../Docs/CatenaXEdcBffDevelopment.md#8-troubleshooting) lists every error code with its cause and fix. The most common ones in this example:

@@ -4,7 +4,14 @@ This guide explains how to run the Catena-X EDC backend-for-frontend (BFF) local
 
 The important security rule is: the browser only knows an EDC `proxyId`. The EDC Management API URL and `x-api-key` stay in the BFF process.
 
-Local BFF development requires Node.js 24 LTS. Native environment proxy support is disabled by default. Enable it explicitly only when outgoing EDC requests must use an `HTTP_PROXY` or `HTTPS_PROXY`.
+## Terms
+
+- **EDC** (Eclipse Dataspace Connector): the connector through which a company exchanges data in Catena-X. The UI works with your own EDC, the consumer; partners run theirs, the providers.
+- **Management API**: the API of your EDC for assets, policies and contracts, and for starting contract negotiations and transfers. Its API key gives full access, so only the BFF knows it.
+- **BFF** (backend for frontend): this server. It holds the API keys, checks every request of the UI and calls the EDC for it.
+- **EDC proxy**: an entry in the BFF configuration for one EDC, with its Management API URL, API key, allowlists and roles. The UI selects it by its `proxyId`. It is no HTTP proxy; for those, see [Opt in to an environment proxy](#opt-in-to-an-environment-proxy).
+- **DSP endpoint**: the address of a partner's EDC for catalog and contract requests, in the Dataspace Protocol.
+- **EDR and data plane**: after a contract negotiation, the EDC returns an Endpoint Data Reference (EDR). It names the partner's data plane, which serves the actual data, and the token for it.
 
 ## Choose a Setup
 
@@ -12,12 +19,12 @@ Start from the setup that matches what you want to do. Each one links to a compl
 
 | You want to … | Auth mode | Writes and data push | Start from |
 | --- | --- | --- | --- |
-| Develop locally against a test EDC, with all features | `none` | allowed for everyone | [2. Run the BFF](#2-run-the-bff) |
+| Develop locally against a test EDC, with all features | `none` | allowed for everyone | Sections [1.](#1-configure-a-catena-x-infrastructure) to [3.](#3-run-the-ui-dev-server) |
 | Run the CatenaXplorer inside a trusted network, browsing only | `none` | off | [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md), with the default `.env.example` |
 | Let users sign in: everyone browses, only some write | `jwt` | per role | [CatenaXplorer EDC Standalone, Optional User Authentication](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication), with `.env.jwt.example` |
-| Serve several EDCs, e.g. one per tenant: each user reaches only the proxies of their roles | `jwt` | per proxy and role | [Multiple proxies](#multiple-proxies) |
+| Serve several EDCs, e.g. one per tenant: each user reaches only the proxies of their roles | `jwt` | per proxy and role | [Example: two tenants](#example-two-tenants) |
 
-How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting).
+Sections 1 to 4 are for local development; sections 5 to 8 apply to every deployment. How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting).
 
 ## 1. Configure a Catena-X Infrastructure
 
@@ -48,7 +55,7 @@ Only `proxyId` and optional UI defaults belong in this file. Do not add the EDC 
 
 ## 2. Run the BFF
 
-From `aas-web-ui`, build the BFF once:
+Local BFF development requires Node.js 24 LTS. From `aas-web-ui`, build the BFF once:
 
 ```bash
 pnpm bff:build
@@ -369,32 +376,113 @@ The variables set the value for every proxy; a JSON field of a proxy overrides i
 
 ### Multiple proxies
 
-For multiple proxy IDs, use `CX_EDC_PROXY_CONFIG_JSON` or `CX_EDC_PROXY_CONFIG_FILE`:
+For more than one EDC, or to separate tenants, configure the proxies as JSON: in a file named by `CX_EDC_PROXY_CONFIG_FILE`, or inline in `CX_EDC_PROXY_CONFIG_JSON`. Each entry takes the JSON fields of the tables above, and the infrastructure's `catenaX.edc.proxyId` selects one of them.
+
+The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the entry `default`, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`. Without an entry `default`, they create one together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
+
+#### Example: two tenants
+
+Two tenants, each with their own EDC. Every user reaches only the EDC of their tenant, and in tenant A some users may also create, update and delete assets, policies and contracts.
+
+`edc-proxies.json`:
 
 ```json
 {
   "proxies": {
-    "default": {
-      "managementUrl": "http://localhost:8182/management",
-      "apiKey": "<EDC_MANAGEMENT_API_KEY>",
-      "allowedCounterPartyAddresses": ["https://counterparty-dsp.test/api/v1/dsp"],
-      "allowedDataPlaneAddresses": ["https://counterparty-dataplane.test/api/public"],
+    "tenant-a": {
+      "managementUrl": "https://edc-a.example.test/management",
+      "apiKey": "<TENANT_A_MANAGEMENT_API_KEY>",
+      "participantId": "<TENANT_A_PARTICIPANT_ID>",
+      "allowedCounterPartyAddresses": ["https://partner-a.example.test/api/v1/dsp"],
+      "allowedDataPlaneAddresses": ["https://partner-a-dataplane.example.test/api/public"],
+      "readRoles": ["tenant-a"],
       "allowManagementWrites": true,
-      "managementWriteRoles": ["edc-admin"],
-      "allowDataPush": true,
-      "dataPushRoles": ["edc-admin", "edc-push"]
+      "managementWriteRoles": ["tenant-a-admin"]
     },
-    "partner-test": {
-      "managementUrl": "https://consumer-test.example/management",
-      "apiKey": "<EDC_MANAGEMENT_API_KEY>",
-      "participantId": "TEST_PARTICIPANT_ID",
-      "readRoles": ["edc-partner-test"]
+    "tenant-b": {
+      "managementUrl": "https://edc-b.example.test/management",
+      "apiKey": "<TENANT_B_MANAGEMENT_API_KEY>",
+      "participantId": "<TENANT_B_PARTICIPANT_ID>",
+      "allowedCounterPartyAddresses": ["https://partner-b.example.test/api/v1/dsp"],
+      "allowedDataPlaneAddresses": ["https://partner-b-dataplane.example.test/api/public"],
+      "readRoles": ["tenant-b"]
     }
   }
 }
 ```
 
-The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy entries. In this example, every user of the BFF may use `default`, but only users with `edc-partner-test` may use `partner-test`. A proxy without `readRoles` serves every user, see [How a request is checked](#how-a-request-is-checked). The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the `default` entry, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`; without a `default` entry they create one only together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
+Environment of the BFF:
+
+```bash
+CX_EDC_BFF_AUTH_MODE=jwt
+CX_EDC_BFF_AUTH_JWKS_URL=https://identity.example.test/realms/catena-x/protocol/openid-connect/certs
+CX_EDC_BFF_AUTH_ISSUER=https://identity.example.test/realms/catena-x
+CX_EDC_BFF_AUTH_AUDIENCE=basyx-aas-web-ui
+CX_EDC_PROXY_CONFIG_FILE=/config/edc-proxies.json
+```
+
+Leave out the `CX_EDC_DEFAULT_*` variables: `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY` would add a proxy `default` without `readRoles`, which every user could use. Leave out `CX_EDC_ALLOWED_*` as well, as they would add their addresses to both tenants.
+
+`basyx-infra.yml`, one infrastructure per tenant, both with sign-in:
+
+```yaml
+infrastructures:
+  default: tenant-a
+
+  tenant-a:
+    name: Tenant A
+    template: catena-x
+    components: {}
+    catenaX:
+      accessMode: edc
+      edc:
+        proxyId: tenant-a
+    security:
+      type: oauth2
+      config:
+        flow: auth_code
+        issuer: "https://identity.example.test/realms/catena-x"
+        clientId: "basyx-aas-web-ui"
+        scope: "openid profile email"
+
+  tenant-b:
+    name: Tenant B
+    template: catena-x
+    components: {}
+    catenaX:
+      accessMode: edc
+      edc:
+        proxyId: tenant-b
+    security:
+      type: oauth2
+      config:
+        flow: auth_code
+        issuer: "https://identity.example.test/realms/catena-x"
+        clientId: "basyx-aas-web-ui"
+        scope: "openid profile email"
+```
+
+With these files:
+
+| User's roles | Tenant A | Tenant B |
+| --- | --- | --- |
+| `tenant-a` | browse | `403 EDC_PROXY_READ_ROLE_MISSING` |
+| `tenant-a`, `tenant-a-admin` | browse, create, update and delete | `403 EDC_PROXY_READ_ROLE_MISSING` |
+| `tenant-b` | `403 EDC_PROXY_READ_ROLE_MISSING` | browse |
+| `tenant-a-admin` only | `403 EDC_PROXY_READ_ROLE_MISSING`: a write role doesn't replace the read role | `403 EDC_PROXY_READ_ROLE_MISSING` |
+
+Every user sees both infrastructures in the UI; the BFF refuses the one of the other tenant. `CX_EDC_BFF_REQUIRED_ROLES` isn't needed here, as the read roles already decide who may use which EDC.
+
+To run this with the [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md) example, mount the JSON file into the container and replace the `CX_EDC_DEFAULT_*` and `CX_EDC_ALLOWED_*` lines of its `docker-compose.yml`, which it requires, with `CX_EDC_PROXY_CONFIG_FILE`:
+
+```yaml
+    volumes:
+      - ./basyx-infra.yml:/basyx-infra.yml:ro
+      - ./edc-proxies.json:/config/edc-proxies.json:ro
+    environment:
+      # … the other variables of the example, without CX_EDC_DEFAULT_* and CX_EDC_ALLOWED_*
+      CX_EDC_PROXY_CONFIG_FILE: /config/edc-proxies.json
+```
 
 ## 7. Secrets in Assets
 
