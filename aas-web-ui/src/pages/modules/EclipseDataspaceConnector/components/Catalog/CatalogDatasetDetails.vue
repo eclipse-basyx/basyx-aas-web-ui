@@ -175,8 +175,9 @@
 
   // Computed properties
   const datasetSelected = computed(() => !!props.dataset)
-  const dataPushDisabledText = computed(() => `Sending data is disabled for the EDC proxy "${props.proxyId}". `
-    + 'To allow it, set allowDataPush to true for this proxy in the EDC BFF configuration.')
+  // The BFF reports the permission of the signed-in user: the proxy's flag and, with JWT auth, one of its roles
+  const dataPushDisabledText = computed(() => `You may not send data through the EDC proxy "${props.proxyId}". `
+    + 'The EDC BFF allows it when allowDataPush is set for this proxy and, with JWT auth, you have one of its dataPushRoles.')
   const dataFetched = computed(() => fetchedData.value !== undefined)
   const fetchedDataTypeInfo = computed(() => fetchedDataType(fetchedData.value)) // AAS or Submodel, if the fetched data is one
   const fetchedSubmodel = computed(() => {

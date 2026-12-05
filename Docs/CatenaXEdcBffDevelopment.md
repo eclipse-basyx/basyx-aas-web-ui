@@ -225,7 +225,7 @@ CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES=true
 | `CX_EDC_BFF_AUTH_JWKS_URL` | Required when `CX_EDC_BFF_AUTH_MODE=jwt`. |
 | `CX_EDC_BFF_AUTH_ISSUER` | Optional JWT issuer check. |
 | `CX_EDC_BFF_AUTH_AUDIENCE` | Optional JWT audience check. |
-| `CX_EDC_BFF_REQUIRED_ROLES` | Comma-separated required roles/scopes. |
+| `CX_EDC_BFF_REQUIRED_ROLES` | Comma-separated roles/scopes: every request, to every proxy, needs one of them. Writes need a role per proxy as well, see [Writes](#writes). |
 | `CX_EDC_DEFAULT_MANAGEMENT_URL` | Server-side consumer EDC Management API URL. |
 | `CX_EDC_DEFAULT_API_KEY` | Server-side EDC Management API key. |
 | `CX_EDC_DEFAULT_API_KEY_HEADER` | API key header, default `X-Api-Key`. |
@@ -236,7 +236,9 @@ CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES=true
 | `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES` | Comma-separated provider data plane endpoint prefixes or `*`. No default: without it, no data plane is reached. |
 | `CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES` | Allows `http://` counterparty and data plane addresses for local testing. |
 | `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES` | Set to `true` to allow creating, updating and deleting assets, policies and contracts through the default proxy. Default `false`, in every auth mode. |
+| `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES` | Comma-separated roles/scopes, one of which a user needs for management writes through the default proxy. Required with `CX_EDC_BFF_AUTH_MODE=jwt` when management writes are allowed. |
 | `CX_EDC_DEFAULT_ALLOW_DATA_PUSH` | Set to `true` to allow sending data to the push assets of partner connectors through the default proxy. Default `false`, in every auth mode. |
+| `CX_EDC_DEFAULT_DATA_PUSH_ROLES` | Comma-separated roles/scopes, one of which a user needs to send data through the default proxy. Required with `CX_EDC_BFF_AUTH_MODE=jwt` when data push is allowed. |
 | `CX_EDC_REQUEST_TIMEOUT_MS` | Upstream EDC request timeout, default `30000`. |
 | `CX_EDC_EDR_POLLING_ATTEMPTS` | EDR polling attempts, default `30`. |
 | `CX_EDC_EDR_POLLING_INTERVAL_MS` | Delay between EDR polling attempts in milliseconds, default `2000`. |
@@ -253,7 +255,9 @@ For multiple proxy IDs, use `CX_EDC_PROXY_CONFIG_JSON` or `CX_EDC_PROXY_CONFIG_F
       "allowedCounterPartyAddresses": ["https://counterparty-dsp.test/api/v1/dsp"],
       "allowedDataPlaneAddresses": ["https://counterparty-dataplane.test/api/public"],
       "allowManagementWrites": true,
-      "allowDataPush": true
+      "managementWriteRoles": ["edc-admin"],
+      "allowDataPush": true,
+      "dataPushRoles": ["edc-admin"]
     },
     "partner-test": {
       "managementUrl": "https://consumer-test.example/management",
@@ -268,14 +272,18 @@ The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy 
 
 ### Writes
 
-Reading the catalog, the DTR and Submodels and fetching data works with every configured proxy. Two kinds of writes are disabled by default, in every auth mode, and are allowed per proxy:
+Reading the catalog, the DTR and Submodels and fetching data works with every configured proxy. Two kinds of writes are disabled by default, in every auth mode, and are allowed per proxy. With `CX_EDC_BFF_AUTH_MODE=jwt`, a write also needs one of the proxy's roles for it:
 
-| Write | Flag (variable for the default proxy) | Refused with | Why it needs an opt-in |
-| --- | --- | --- | --- |
-| Creating, updating and deleting assets, policies and contracts | `allowManagementWrites` (`CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`) | `403 EDC_MANAGEMENT_WRITES_DISABLED` | The BFF sends these requests with its own Management API key. |
-| Sending data to a partner's push asset (`data/push`, up to 16 MB) | `allowDataPush` (`CX_EDC_DEFAULT_ALLOW_DATA_PUSH`) | `403 EDC_DATA_PUSH_DISABLED` | The data goes to the partner's system in the name of this connector. |
+| Write | Flag (variable for the default proxy) | Roles with `jwt` (variable for the default proxy) | Refused with | Why it needs an opt-in |
+| --- | --- | --- | --- | --- |
+| Creating, updating and deleting assets, policies and contracts | `allowManagementWrites` (`CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`) | `managementWriteRoles` (`CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES`) | `403 EDC_MANAGEMENT_WRITES_DISABLED`, without the role `403 EDC_MANAGEMENT_WRITE_ROLE_MISSING` | The BFF sends these requests with its own Management API key. |
+| Sending data to a partner's push asset (`data/push`, up to 16 MB) | `allowDataPush` (`CX_EDC_DEFAULT_ALLOW_DATA_PUSH`) | `dataPushRoles` (`CX_EDC_DEFAULT_DATA_PUSH_ROLES`) | `403 EDC_DATA_PUSH_DISABLED`, without the role `403 EDC_DATA_PUSH_ROLE_MISSING` | The data goes to the partner's system in the name of this connector. |
 
-The flags are independent: a push is no management write, so `allowManagementWrites` doesn't allow it. A push is refused before the BFF reads the body or negotiates a contract. With `CX_EDC_BFF_AUTH_MODE=jwt`, every user with a valid token (and one of `CX_EDC_BFF_REQUIRED_ROLES`, if set) can write once a flag is set. To keep browsing users read-only, give them a separate proxy without the flags. The Eclipse Dataspace Connector module reads `managementWritesAllowed` and `dataPushAllowed` from the proxy status: it offers create, edit and delete only when management writes are allowed, and disables Send Data, with the reason as tooltip, when pushing isn't allowed.
+The flags and the roles are independent: a push is no management write, so neither `allowManagementWrites` nor a management write role allows it. A push is refused before the BFF reads the body or negotiates a contract.
+
+The roles are checked against the proxy in the request path. A user chooses the proxy ID in the browser, so a separate proxy without the flags doesn't keep a user read-only: only the roles do. Like `CX_EDC_BFF_REQUIRED_ROLES`, they match the `roles`, `realm_access.roles` and `resource_access.*.roles` claims and the `scope` of the token. With `CX_EDC_BFF_AUTH_MODE=jwt`, the BFF doesn't start when a proxy sets a flag without its roles. With `CX_EDC_BFF_AUTH_MODE=none` there are no users and the flags alone decide, so every client that reaches the BFF can write once a flag is set. Roles that are set are ignored then. For a complete `jwt` setup with write roles, see [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication).
+
+The proxy status reports `managementWritesAllowed` and `dataPushAllowed` for the user who asks: the flag, and with `jwt` one of its roles. The Eclipse Dataspace Connector module reads them: it offers create, edit and delete only when management writes are allowed, and disables Send Data, with the reason as tooltip, when pushing isn't allowed.
 
 Resource IDs containing `/` are refused with `400 EDC_ID_NOT_ADDRESSABLE`, also when creating a resource: Jetty in the EDC refuses an encoded `/` (`%2F`) in the request path, so such a resource could not be deleted (or, for a policy, updated) through the Management API.
 

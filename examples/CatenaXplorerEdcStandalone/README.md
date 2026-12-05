@@ -10,6 +10,7 @@ The default setup does not require a separate user identity provider for the UI.
 - The UI starts directly on the CatenaXplorer page.
 - The same container serves the browser application and runs an internal server-side EDC backend.
 - The browser can request AAS descriptors from partner DTR assets through EDC.
+- Optionally, the Eclipse Dataspace Connector module can create, update and delete assets, policies and contracts, and send data to partner connectors. Both are off by default.
 - EDC Management API URL, EDC API key, EDR tokens, and provider data-plane authorization stay server-side inside the container.
 - No DTR or Submodel Service endpoint is exposed directly to the browser in EDC mode.
 
@@ -62,6 +63,8 @@ Important rules:
 
 The default example sets `CX_EDC_BFF_AUTH_MODE=none`. That means the internal backend trusts requests that reach the UI container. This is appropriate only when access to the UI itself is controlled by the deployment environment.
 
+The default example allows no writes. With `CX_EDC_BFF_AUTH_MODE=none`, a write flag set to `true` allows that write to every user who reaches the UI: there are no users and no roles to check. To allow writes only to some users, use `jwt` with roles, see [Optional User Authentication](#optional-user-authentication).
+
 ## Files
 
 - `docker-compose.yml`: one-container BaSyx UI deployment with the integrated EDC backend enabled.
@@ -87,6 +90,9 @@ UI:
 Internal backend:
 
 - `CX_EDC_BFF_AUTH_MODE`: default `none` for internal deployments without a UI identity provider.
+- `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`: `true` to allow creating, updating and deleting assets, policies and contracts. Default `false`.
+- `CX_EDC_DEFAULT_ALLOW_DATA_PUSH`: `true` to allow sending data to the push assets of partner connectors. Default `false`.
+- `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES`, `CX_EDC_DEFAULT_DATA_PUSH_ROLES`: comma-separated roles for these writes. Required with `jwt` when the matching flag is `true`, ignored with `none`.
 
 Consumer EDC:
 
@@ -155,7 +161,27 @@ CX_EDC_BFF_AUTH_JWKS_URL=https://identity.example.test/realms/catena-x/protocol/
 CX_EDC_BFF_AUTH_ISSUER=https://identity.example.test/realms/catena-x
 CX_EDC_BFF_AUTH_AUDIENCE=basyx-aas-web-ui
 CX_EDC_BFF_REQUIRED_ROLES=catena-xplorer
+
+# Optional: writes, each only for users with one of its roles
+CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES=true
+CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES=edc-admin
+CX_EDC_DEFAULT_ALLOW_DATA_PUSH=true
+CX_EDC_DEFAULT_DATA_PUSH_ROLES=edc-admin,edc-push
 ```
+
+With these values:
+
+| User's roles | Browse partners and load descriptors | Create, update and delete assets, policies and contracts | Send data to partner connectors |
+| --- | --- | --- | --- |
+| `catena-xplorer` | yes | no | no |
+| `catena-xplorer`, `edc-push` | yes | no | yes |
+| `catena-xplorer`, `edc-admin` | yes | yes | yes |
+| `edc-admin` only | no, every request needs `catena-xplorer` | no | no |
+
+- Every request needs one of `CX_EDC_BFF_REQUIRED_ROLES`. A write needs one of its own roles as well.
+- The backend reads the roles from the `roles`, `realm_access.roles` and `resource_access.*.roles` claims and the `scope` of the access token. In Keycloak, assign them as realm or client roles.
+- If a write flag is `true` without its roles, the backend doesn't start, and `docker compose logs aas-web-ui` names the missing variable. Leave out the write lines to keep the UI read-only for everyone.
+- The Eclipse Dataspace Connector module offers create, edit and delete, and enables **Send Data**, only to users who may do so.
 
 In `basyx-infra.yml`:
 
@@ -216,6 +242,17 @@ In the browser:
 - The browser token is missing, expired, or not accepted by the backend.
 - Check `security.config.issuer` and `security.config.clientId` in `basyx-infra.yml`.
 - Check `CX_EDC_BFF_AUTH_JWKS_URL`, `CX_EDC_BFF_AUTH_ISSUER`, `CX_EDC_BFF_AUTH_AUDIENCE`, and required roles in `.env`.
+
+`403` from `/api/catena-x/edc/...`:
+
+- `JWT role missing`: the token has none of `CX_EDC_BFF_REQUIRED_ROLES`.
+- `EDC_MANAGEMENT_WRITES_DISABLED` or `EDC_DATA_PUSH_DISABLED`: the write is not allowed. Set `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES` or `CX_EDC_DEFAULT_ALLOW_DATA_PUSH` to `true`.
+- `EDC_MANAGEMENT_WRITE_ROLE_MISSING` or `EDC_DATA_PUSH_ROLE_MISSING`: the write is allowed, but the user has none of `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES` or `CX_EDC_DEFAULT_DATA_PUSH_ROLES`.
+
+Container restarts after switching to `jwt`:
+
+- A write flag is `true` without its roles. `docker compose logs aas-web-ui` shows e.g. `EDC proxy "default" sets allowManagementWrites without managementWriteRoles, which CX_EDC_BFF_AUTH_MODE=jwt requires`.
+- Set `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES` or `CX_EDC_DEFAULT_DATA_PUSH_ROLES`, or set the flag to `false`.
 
 Allowlist error:
 

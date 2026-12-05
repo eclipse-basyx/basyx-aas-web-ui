@@ -12,7 +12,11 @@ export interface EdcProxyConfig {
   allowedDataPlaneAddresses: string[]
   allowInsecureCounterPartyAddresses: boolean
   allowManagementWrites: boolean
+  /** With auth mode `jwt`, a management write needs one of these roles in addition to `allowManagementWrites` */
+  managementWriteRoles: string[]
   allowDataPush: boolean
+  /** With auth mode `jwt`, a push needs one of these roles in addition to `allowDataPush` */
+  dataPushRoles: string[]
   requestTimeoutMs: number
   edrPollingAttempts: number
   edrPollingIntervalMs: number
@@ -39,6 +43,11 @@ export interface EdcBffAuthConfig {
   audience?: string
   jwksUrl?: string
   requiredRoles: string[]
+}
+
+/** The roles of the user who sent a request, from the JWT. Auth mode `none` has no user and no principal. */
+export interface EdcBffPrincipal {
+  roles: Set<string>
 }
 
 export interface EdcBffRuntimeConfig {

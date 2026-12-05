@@ -1,6 +1,7 @@
 import type { EdcBffAuthConfig } from '../../../server/edc-bff/types'
+import type { IncomingMessage } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
-import { validateJwt } from '../../../server/edc-bff/auth'
+import { authorizeRequest, hasAnyRole, validateJwt } from '../../../server/edc-bff/auth'
 import { createJwt, createTestKeyPair } from '../../helpers/jwt'
 
 describe('EDC BFF auth', () => {
@@ -61,5 +62,37 @@ describe('EDC BFF auth', () => {
     await expect(validateJwt(token, authConfig, fetchMock as typeof fetch))
       .rejects
       .toMatchObject({ status: 500, message: 'Could not parse JWKS' })
+  })
+
+  it('returns the roles of the token from all role claims, for the checks per proxy', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-roles',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, {
+      roles: ['plain-role'],
+      realm_access: { roles: ['realm-role'] },
+      resource_access: { 'basyx-aas-web-ui': { roles: ['client-role'] } },
+      scope: 'openid edc-scope',
+    })
+    const request = { headers: { authorization: `Bearer ${token}` } } as IncomingMessage
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    const principal = await authorizeRequest(request, authConfig, fetchMock as typeof fetch)
+
+    expect([...principal!.roles].toSorted()).toEqual(['client-role', 'edc-scope', 'openid', 'plain-role', 'realm-role'])
+    expect(hasAnyRole(principal, ['other-role', 'client-role'])).toBe(true)
+    expect(hasAnyRole(principal, ['other-role'])).toBe(false)
+    // A proxy without roles allows no user in JWT auth mode
+    expect(hasAnyRole(principal, [])).toBe(false)
+  })
+
+  it('returns no principal in auth mode none, where only the flags of a proxy decide', async () => {
+    const principal = await authorizeRequest({ headers: {} } as IncomingMessage, { mode: 'none', requiredRoles: [] })
+
+    expect(principal).toBeUndefined()
+    expect(hasAnyRole(principal, [])).toBe(true)
   })
 })

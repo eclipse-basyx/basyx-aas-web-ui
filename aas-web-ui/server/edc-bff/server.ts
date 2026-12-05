@@ -1,5 +1,6 @@
 import type { EdcTransferResult } from './edcRequests.js'
 import type {
+  EdcBffPrincipal,
   EdcBffRuntimeConfig,
   EdcCatalogRequest,
   EdcDiscoveryRequest,
@@ -15,7 +16,7 @@ import {
   restoreAssetSecrets,
 } from './assetSecrets.js'
 import { authorizeRequest, createAuthError } from './auth.js'
-import { loadRuntimeConfig, redactProxyConfig } from './config.js'
+import { isDataPushAllowed, isManagementWriteAllowed, loadRuntimeConfig, redactProxyConfig } from './config.js'
 import {
   buildCatalogRequestBody,
   buildConnectorDiscoveryRequestBody,
@@ -144,19 +145,20 @@ async function handleRequest (
   }
 
   const route = parseRoute(request)
-  await authorizeRequest(request, config.auth)
+  // The proxy ID comes from the browser: the write permissions are checked per proxy, against these roles
+  const principal = await authorizeRequest(request, config.auth)
 
   const proxy = config.proxies.get(route.proxyId)
   if (!proxy) {
     writeJsonResponse(response, 404, {
       status: 404,
-      ...redactProxyConfig(undefined, route.proxyId),
+      ...redactProxyConfig(undefined, route.proxyId, principal),
     })
     return
   }
 
   if (route.action === 'status' && request.method === 'GET') {
-    writeJsonResponse(response, 200, redactProxyConfig(proxy, route.proxyId))
+    writeJsonResponse(response, 200, redactProxyConfig(proxy, route.proxyId, principal))
     return
   }
 
@@ -171,7 +173,7 @@ async function handleRequest (
   }
 
   for (const resource of Object.keys(managementResources) as EdcManagementResource[]) {
-    if (await handleManagementResourceRoute(request, response, proxy, route.action, resource)) {
+    if (await handleManagementResourceRoute(request, response, proxy, principal, route.action, resource)) {
       return
     }
   }
@@ -197,7 +199,7 @@ async function handleRequest (
   }
 
   if (route.action === 'data/push' && request.method === 'POST') {
-    assertDataPushAllowed(proxy) // Before reading the body, which may be large
+    assertDataPushAllowed(proxy, principal) // Before reading the body, which may be large
     await handleTransferRequest(request, response, proxy, pushData, maxPushBodyBytes)
     return
   }
@@ -209,6 +211,7 @@ async function handleManagementResourceRoute (
   request: IncomingMessage,
   response: ServerResponse,
   proxy: EdcProxyConfig,
+  principal: EdcBffPrincipal | undefined,
   action: string,
   resource: EdcManagementResource,
 ): Promise<boolean> {
@@ -219,7 +222,7 @@ async function handleManagementResourceRoute (
       return true
     }
     if (action === resource) {
-      assertManagementWritesAllowed(proxy)
+      assertManagementWritesAllowed(proxy, principal)
       const prepareBody = async (body: Record<string, unknown>) => {
         if (typeof body['@id'] === 'string') {
           assertIdAddressable(body['@id'], 'It could not be updated or deleted later.')
@@ -239,12 +242,12 @@ async function handleManagementResourceRoute (
   }
 
   if (request.method === 'PUT') {
-    assertManagementWritesAllowed(proxy)
+    assertManagementWritesAllowed(proxy, principal)
     await handleUpdateRequest(request, response, proxy, action, resource)
     return true
   }
   if (request.method === 'DELETE') {
-    assertManagementWritesAllowed(proxy)
+    assertManagementWritesAllowed(proxy, principal)
     await handleDeleteRequest(response, proxy, action, resource)
     return true
   }
@@ -252,8 +255,11 @@ async function handleManagementResourceRoute (
   return false
 }
 
-/** Writes use the server's Management API key, so they need an explicit opt-in per proxy, also in auth mode `none`. */
-function assertManagementWritesAllowed (proxy: EdcProxyConfig): void {
+/**
+ * Writes use the server's Management API key, so they need an explicit opt-in per proxy, also in auth mode `none`,
+ * and in auth mode `jwt` one of the proxy's `managementWriteRoles`.
+ */
+function assertManagementWritesAllowed (proxy: EdcProxyConfig, principal: EdcBffPrincipal | undefined): void {
   if (!proxy.allowManagementWrites) {
     throw createHttpError(
       'EDC management writes are disabled for this proxy',
@@ -262,16 +268,35 @@ function assertManagementWritesAllowed (proxy: EdcProxyConfig): void {
       'EDC_MANAGEMENT_WRITES_DISABLED',
     )
   }
+  if (!isManagementWriteAllowed(proxy, principal)) {
+    throw createHttpError(
+      'EDC management write role missing',
+      403,
+      `Creating, updating and deleting assets, policies and contracts through the EDC proxy "${proxy.id}" needs one of its managementWriteRoles.`,
+      'EDC_MANAGEMENT_WRITE_ROLE_MISSING',
+    )
+  }
 }
 
-/** A push writes to the partner's system in this connector's name, so it needs an explicit opt-in per proxy, also in auth mode `none`. */
-function assertDataPushAllowed (proxy: EdcProxyConfig): void {
+/**
+ * A push writes to the partner's system in this connector's name, so it needs an explicit opt-in per proxy,
+ * also in auth mode `none`, and in auth mode `jwt` one of the proxy's `dataPushRoles`.
+ */
+function assertDataPushAllowed (proxy: EdcProxyConfig, principal: EdcBffPrincipal | undefined): void {
   if (!proxy.allowDataPush) {
     throw createHttpError(
       'EDC data push is disabled for this proxy',
       403,
       `Set allowDataPush to true for the EDC proxy "${proxy.id}" to send data to partner connectors.`,
       'EDC_DATA_PUSH_DISABLED',
+    )
+  }
+  if (!isDataPushAllowed(proxy, principal)) {
+    throw createHttpError(
+      'EDC data push role missing',
+      403,
+      `Sending data to partner connectors through the EDC proxy "${proxy.id}" needs one of its dataPushRoles.`,
+      'EDC_DATA_PUSH_ROLE_MISSING',
     )
   }
 }

@@ -297,7 +297,8 @@ describe('Catalog', () => {
 
     expect(wrapper.find('button[data-text="Send Data"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('.tooltip').text()).toBe(
-      'Sending data is disabled for the EDC proxy "proxy-a". To allow it, set allowDataPush to true for this proxy in the EDC BFF configuration.',
+      'You may not send data through the EDC proxy "proxy-a". '
+      + 'The EDC BFF allows it when allowDataPush is set for this proxy and, with JWT auth, you have one of its dataPushRoles.',
     )
   })
 })

@@ -1,4 +1,4 @@
-import type { EdcBffRuntimeConfig } from '../../../server/edc-bff/types'
+import type { EdcBffRuntimeConfig, EdcProxyConfig } from '../../../server/edc-bff/types'
 import type { Server } from 'node:http'
 import { createServer as createHttpServer } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -55,36 +55,44 @@ async function startUpstreamServer (
   }
 }
 
+function createTestProxy (id: string, upstreamPort: number, overrides: Partial<EdcProxyConfig> = {}): EdcProxyConfig {
+  const allowedDataPlaneAddresses = overrides.allowedDataPlaneAddresses ?? []
+  return {
+    id,
+    managementUrl: `http://127.0.0.1:${upstreamPort}/management`,
+    apiKey: 'TEST_API_KEY',
+    apiKeyHeader: 'X-Api-Key',
+    allowedCounterPartyAddresses: [],
+    allowedDataPlaneAddresses,
+    // The mock data plane listens on http://127.0.0.1
+    allowInsecureCounterPartyAddresses: allowedDataPlaneAddresses.length > 0,
+    allowManagementWrites: false,
+    managementWriteRoles: [],
+    allowDataPush: false,
+    dataPushRoles: [],
+    requestTimeoutMs: 30_000,
+    edrPollingAttempts: 30,
+    edrPollingIntervalMs: 2000,
+    ...overrides,
+  }
+}
+
+/** Starts the BFF with the proxy `default` and returns its base URL; `otherProxies` are reached by replacing `/default`. */
 async function startBffServer (
   upstreamPort: number,
   allowedCounterPartyAddresses: string[] = [],
-  { allowManagementWrites = false, allowDataPush = false, auth = { mode: 'none', requiredRoles: [] }, allowedDataPlaneAddresses = [] }: {
-    allowManagementWrites?: boolean
-    allowDataPush?: boolean
+  { auth = { mode: 'none', requiredRoles: [] }, otherProxies = [], ...proxyOverrides }: Partial<EdcProxyConfig> & {
     auth?: EdcBffRuntimeConfig['auth']
-    allowedDataPlaneAddresses?: string[]
+    otherProxies?: EdcProxyConfig[]
   } = {},
 ): Promise<string> {
   const config: EdcBffRuntimeConfig = {
     port: 0,
     auth,
     proxies: new Map([
-      ['default', {
-        id: 'default',
-        managementUrl: `http://127.0.0.1:${upstreamPort}/management`,
-        apiKey: 'TEST_API_KEY',
-        apiKeyHeader: 'X-Api-Key',
-        allowedCounterPartyAddresses,
-        allowedDataPlaneAddresses,
-        // The mock data plane listens on http://127.0.0.1
-        allowInsecureCounterPartyAddresses: allowedDataPlaneAddresses.length > 0,
-        allowManagementWrites,
-        allowDataPush,
-        requestTimeoutMs: 30_000,
-        edrPollingAttempts: 30,
-        edrPollingIntervalMs: 2000,
-      }],
-    ]),
+      createTestProxy('default', upstreamPort, { allowedCounterPartyAddresses, ...proxyOverrides }),
+      ...otherProxies,
+    ].map(proxy => [proxy.id, proxy])),
   }
 
   server = createEdcBffServer(config)
@@ -158,7 +166,9 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
           allowManagementWrites: false,
+          managementWriteRoles: [],
           allowDataPush: false,
+          dataPushRoles: [],
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -203,7 +213,9 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
           allowManagementWrites: false,
+          managementWriteRoles: [],
           allowDataPush: false,
+          dataPushRoles: [],
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -275,7 +287,9 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
           allowManagementWrites: false,
+          managementWriteRoles: [],
           allowDataPush: false,
+          dataPushRoles: [],
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -634,6 +648,7 @@ describe('EDC BFF server', () => {
     const upstream = await startUpstreamServer(record => record.url === '/certs' ? { keys: [signingKey.jwk] } : undefined)
     const baseUrl = await startBffServer(upstream.port, [], {
       allowManagementWrites: true,
+      managementWriteRoles: ['edc-admin'],
       auth: { mode: 'jwt', jwksUrl: `http://127.0.0.1:${upstream.port}/certs`, requiredRoles: ['edc-admin'] },
     })
     const deleteAsset = async (claims: Record<string, unknown>) => fetch(`${baseUrl}/assets/asset-1`, {
@@ -649,6 +664,40 @@ describe('EDC BFF server', () => {
     expect(withRoleResponse.status).toBe(204)
     expect(upstream.requests.filter(request => request.url !== '/certs')).toMatchObject([
       { method: 'DELETE', url: '/management/v3/assets/asset-1' },
+    ])
+  })
+
+  it('checks management writes against the roles of the proxy in the URL, so a user can\'t write through another proxy', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
+    const upstream = await startUpstreamServer(record => record.url === '/certs' ? { keys: [signingKey.jwk] } : undefined)
+    const baseUrl = await startBffServer(upstream.port, [], {
+      auth: { mode: 'jwt', jwksUrl: `http://127.0.0.1:${upstream.port}/certs`, requiredRoles: ['edc-user'] },
+      otherProxies: [createTestProxy('admin', upstream.port, { allowManagementWrites: true, managementWriteRoles: ['edc-admin'] })],
+    })
+    const adminProxyUrl = baseUrl.replace(/\/default$/, '/admin')
+    const userToken = await createJwt(signingKey, { realm_access: { roles: ['edc-user'] } })
+    const adminToken = await createJwt(signingKey, { realm_access: { roles: ['edc-user', 'edc-admin'] } })
+    const send = (url: string, token: string, method = 'GET') => fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}` },
+    })
+
+    const readOnlyProxyDelete = await send(`${baseUrl}/assets/a1`, userToken, 'DELETE')
+    const userDelete = await send(`${adminProxyUrl}/assets/a1`, userToken, 'DELETE')
+    const userStatus = await (await send(`${adminProxyUrl}/status`, userToken)).json()
+    const adminStatus = await (await send(`${adminProxyUrl}/status`, adminToken)).json()
+    const adminDelete = await send(`${adminProxyUrl}/assets/a1`, adminToken, 'DELETE')
+
+    expect(readOnlyProxyDelete.status).toBe(403)
+    await expect(readOnlyProxyDelete.json()).resolves.toMatchObject({ code: 'EDC_MANAGEMENT_WRITES_DISABLED' })
+    expect(userDelete.status).toBe(403)
+    await expect(userDelete.json()).resolves.toMatchObject({ code: 'EDC_MANAGEMENT_WRITE_ROLE_MISSING' })
+    // The status tells each user what they may do, so the UI offers writes only to users with the role
+    expect(userStatus).toMatchObject({ id: 'admin', managementWritesAllowed: false })
+    expect(adminStatus).toMatchObject({ id: 'admin', managementWritesAllowed: true })
+    expect(adminDelete.status).toBe(204)
+    expect(upstream.requests.filter(request => request.url !== '/certs')).toMatchObject([
+      { method: 'DELETE', url: '/management/v3/assets/a1' },
     ])
   })
 
@@ -723,7 +772,9 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
           allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
           allowManagementWrites: false,
+          managementWriteRoles: [],
           allowDataPush: false,
+          dataPushRoles: [],
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -835,7 +886,9 @@ describe('EDC BFF server', () => {
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
           allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
           allowManagementWrites: false,
+          managementWriteRoles: [],
           allowDataPush: false,
+          dataPushRoles: [],
           requestTimeoutMs: 30_000,
           edrPollingAttempts: 30,
           edrPollingIntervalMs: 2000,
@@ -1058,5 +1111,41 @@ describe('EDC BFF server', () => {
       status: 403,
     })
     expect(upstream.requests).toEqual([])
+  })
+
+  it('refuses to push data without one of the proxy\'s push roles in JWT auth mode, before negotiating', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
+    const upstream = await startUpstreamServer(record => record.url === '/certs'
+      ? { keys: [signingKey.jwk] }
+      : { error: 'unexpected request' })
+    const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'], {
+      auth: { mode: 'jwt', jwksUrl: `http://127.0.0.1:${upstream.port}/certs`, requiredRoles: [] },
+      allowDataPush: true,
+      dataPushRoles: ['edc-push'],
+      allowManagementWrites: true,
+      managementWriteRoles: ['edc-admin'], // A management write role doesn't include pushing
+      allowedDataPlaneAddresses: [`http://127.0.0.1:${upstream.port}`],
+    })
+
+    const response = await fetch(`${baseUrl}/data/push`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${await createJwt(signingKey, { realm_access: { roles: ['edc-admin'] } })}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        counterPartyId: 'TEST_PARTICIPANT_ID',
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        assetId: 'push-asset',
+        data: { id: 'urn:example:submodel:1' },
+      }),
+    })
+
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'EDC_DATA_PUSH_ROLE_MISSING',
+      status: 403,
+    })
+    expect(upstream.requests.map(request => request.url)).toEqual(['/certs'])
   })
 })
