@@ -1,7 +1,7 @@
 import type { EdcBffRuntimeConfig, EdcProxyConfig } from '../../../server/edc-bff/types'
 import type { Server } from 'node:http'
 import { createServer as createHttpServer } from 'node:http'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEdcBffServer } from '../../../server/edc-bff/server'
 import { createJwt, createTestKeyPair } from '../../helpers/jwt'
 
@@ -1141,6 +1141,68 @@ describe('EDC BFF server', () => {
     })
     expect(upstream.requests.find(request => request.url === '/api/public')?.body).toEqual(data)
     expect(JSON.stringify(payload)).not.toContain('TEST_PUSH_AUTHORIZATION')
+  })
+
+  it('stops a data push when the client closes the connection while the EDR is polled', async () => {
+    let upstreamPort = 0
+    let edrRequests = 0
+    const upstream = await startUpstreamServer(({ url }) => {
+      switch (url) {
+        case '/management/v3/catalog/request': {
+          return {
+            'dspace:participantId': 'TEST_PARTICIPANT_ID',
+            'dcat:dataset': { '@id': 'push-asset', 'odrl:hasPolicy': { '@id': 'offer-push' } },
+          }
+        }
+        case '/management/v3/edrs': {
+          return { '@id': 'push-negotiation-1' }
+        }
+        case '/management/v3/edrs/request': {
+          // The EDR shows up late, after the client is gone
+          edrRequests++
+          return edrRequests === 1 ? [] : [{ transferProcessId: 'push-transfer-1' }]
+        }
+        case '/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true': {
+          return { endpoint: `http://127.0.0.1:${upstreamPort}/api/public`, authorization: 'TEST_PUSH_AUTHORIZATION' }
+        }
+        case '/api/public': {
+          return { received: true }
+        }
+        default: {
+          return { error: 'unexpected request' }
+        }
+      }
+    })
+    upstreamPort = upstream.port
+    const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'], {
+      allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
+      allowDataPush: true,
+      edrPollingIntervalMs: 300,
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const client = new AbortController()
+
+    const push = fetch(`${baseUrl}/data/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        counterPartyId: 'TEST_PARTICIPANT_ID',
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        assetId: 'push-asset',
+        data: { id: 'urn:example:submodel:1' },
+      }),
+      signal: client.signal,
+    })
+    await vi.waitFor(() => expect(edrRequests).toBe(1))
+    client.abort()
+    await expect(push).rejects.toMatchObject({ name: 'AbortError' })
+
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('the client closed the connection')))
+    // Longer than the polling interval: the EDR is not polled again, and nothing is pushed
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(edrRequests).toBe(1)
+    expect(upstream.requests.map(request => request.url)).not.toContain('/api/public')
+    warn.mockRestore()
   })
 
   it('refuses to push data unless allowed for the proxy, before negotiating', async () => {

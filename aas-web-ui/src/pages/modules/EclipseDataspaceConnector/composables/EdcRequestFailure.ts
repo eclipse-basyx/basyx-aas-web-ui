@@ -31,6 +31,17 @@ export function edcBffFailureText (failure: CatenaXEdcFailure): string {
   return failure.status ? `The EDC BFF responded with HTTP ${failure.status}.` : 'The EDC BFF could not be reached.'
 }
 
+/**
+ * Describes why the EDC BFF did not push data. After a timeout (504) the data may still have reached the partner:
+ * the BFF stops a push when the client is gone, but not one already posted to the data plane.
+ */
+export function edcBffPushFailureText (failure: CatenaXEdcFailure): string {
+  const text = edcBffFailureText(failure)
+  return failure.status === 504
+    ? `${text} The data may still have reached the partner, so check with them before sending it again.`
+    : text
+}
+
 export function useEdcRequestFailureMessage () {
   // Stores
   const navigationStore = useNavigationStore()

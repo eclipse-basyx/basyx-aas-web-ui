@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  edcBffPushFailureText,
   edcRequestFailureText,
   useEdcRequestFailureMessage,
 } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
@@ -52,6 +53,12 @@ describe('EdcRequestFailure', () => {
       .toBe('mandatory value is missing')
     expect(edcRequestFailureText({ success: false, status: 405 }, 'Policy', 'update')).toBe('The EDC responded with HTTP 405.')
     expect(edcRequestFailureText({ success: false }, 'Policy', 'create')).toBe('The EDC could not be reached.')
+  })
+
+  it('says that a push without an answer in time may still have reached the partner', () => {
+    expect(edcBffPushFailureText({ success: false, status: 504 }))
+      .toBe('The EDC BFF responded with HTTP 504. The data may still have reached the partner, so check with them before sending it again.')
+    expect(edcBffPushFailureText({ success: false, status: 403, details: 'Data push is disabled' })).toBe('Data push is disabled')
   })
 
   it('shows the failure with its details', () => {

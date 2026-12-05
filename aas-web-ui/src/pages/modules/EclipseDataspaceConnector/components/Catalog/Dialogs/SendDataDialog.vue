@@ -95,7 +95,7 @@
   import JsonPreviewTabs from '@/pages/modules/EclipseDataspaceConnector/components/Shared/JsonPreviewTabs.vue'
   import SelectAasEmptyState from '@/pages/modules/EclipseDataspaceConnector/components/Shared/SelectAasEmptyState.vue'
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
-  import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
+  import { edcBffPushFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
   import { withoutRuntimeFields } from '@/utils/AAS/RuntimeFields'
@@ -178,7 +178,7 @@
     sendingData.value = null
 
     if (!result.success) {
-      showFailureMessage(`Failed to send the ${title}.`, edcBffFailureText(result))
+      showFailureMessage(`Failed to send the ${title}.`, edcBffPushFailureText(result))
       return
     }
 

@@ -364,6 +364,16 @@ The variables set the value for every proxy; a JSON field of a proxy overrides i
 | `CX_EDC_EDR_POLLING_ATTEMPTS` | `edrPollingAttempts` | `30` | EDR polling attempts, 1 to 120. |
 | `CX_EDC_EDR_POLLING_INTERVAL_MS` | `edrPollingIntervalMs` | `2000` | Delay between EDR polling attempts in milliseconds, 250 to 30000. |
 
+The BFF answers a data transfer (`data/fetch`, `data/push`, DTR and Submodel requests) only once the contract
+negotiation, the EDR polling and the data plane request are done: with the defaults, the EDR polling alone can take
+about a minute. The BFF location in the web UI's `nginx.conf` therefore sets `proxy_read_timeout 300s`. If you raise
+the polling or the request timeout, or run the BFF behind another proxy or ingress, set its read timeout above the
+longest transfer as well.
+
+When the client closes the connection before the answer, e.g. because a proxy timed out, the BFF stops the transfer:
+it polls no more and sends nothing more to the EDC or the data plane. A push that was already posted to the data plane
+may still reach the partner, so the UI says so when a push gets no answer.
+
 ### Server and network
 
 | Variable | Default | Purpose |

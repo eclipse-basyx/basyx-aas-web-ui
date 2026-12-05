@@ -9,6 +9,7 @@ import type {
   EdcQuerySpecRequest,
   EdcSubmodelFetchRequest,
 } from './types.js'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { isCounterPartyAddressAllowed, isDataPlaneAddressAllowed, joinManagementUrl } from './config.js'
 import { createHttpError } from './httpErrors.js'
 
@@ -248,6 +249,8 @@ export interface EdcTransferOptions {
   fetchFn?: typeof fetch
   pollingAttempts?: number
   pollingIntervalMs?: number
+  /** Aborted when the client is gone: stops the polling and every further EDC and data plane request */
+  signal?: AbortSignal
 }
 
 export interface SubmodelEndpointInfo {
@@ -564,7 +567,7 @@ export async function fetchDtrShellDescriptors (
     }
   }
 
-  return fetchDtrData(proxy, access, '/shell-descriptors', queryParams, options.fetchFn ?? fetch)
+  return fetchDtrData(proxy, access, '/shell-descriptors', queryParams, transferFetch(options))
 }
 
 export async function fetchDtrShellDescriptorById (
@@ -583,7 +586,7 @@ export async function fetchDtrShellDescriptorById (
     access,
     `/shell-descriptors/${base64UrlEncode(descriptorId)}`,
     new URLSearchParams(),
-    options.fetchFn ?? fetch,
+    transferFetch(options),
   )
 }
 
@@ -594,7 +597,7 @@ export async function fetchSubmodel (
 ): Promise<EdcTransferResult> {
   const endpoint = extractSubmodelEndpointInfo(request)
   const access = await ensureSubmodelAccess(proxy, request, endpoint, options)
-  return fetchSubmodelData(proxy, access, endpoint.href, options.fetchFn ?? fetch)
+  return fetchSubmodelData(proxy, access, endpoint.href, transferFetch(options))
 }
 
 /**
@@ -612,7 +615,7 @@ export async function fetchData (
     trimString(access.dataAddress.endpoint),
     { method: 'GET' },
     'Data plane fetch failed',
-    options.fetchFn ?? fetch,
+    transferFetch(options),
   )
 }
 
@@ -635,7 +638,7 @@ export async function pushData (
     trimString(access.dataAddress.endpoint),
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.data) },
     'Data plane push failed',
-    options.fetchFn ?? fetch,
+    transferFetch(options),
   )
 }
 
@@ -759,7 +762,7 @@ async function ensureDtrAccess (
   options: EdcTransferOptions,
 ): Promise<EdcTransferAccess> {
   const transferProcessId = trimString(request.transferProcessId)
-  const fetchFn = options.fetchFn ?? fetch
+  const fetchFn = transferFetch(options)
 
   if (transferProcessId) {
     const dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
@@ -797,7 +800,7 @@ async function ensureSubmodelAccess (
   options: EdcTransferOptions,
 ): Promise<EdcTransferAccess> {
   const transferProcessId = trimString(request.transferProcessId)
-  const fetchFn = options.fetchFn ?? fetch
+  const fetchFn = transferFetch(options)
 
   if (transferProcessId) {
     const dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
@@ -835,7 +838,7 @@ async function negotiateCatalogOffer (
   extractOffer: (catalog: unknown) => EdcAssetOffer,
   options: EdcTransferOptions,
 ): Promise<EdcTransferAccess> {
-  const fetchFn = options.fetchFn ?? fetch
+  const fetchFn = transferFetch(options)
   const catalogResponse = await forwardToEdc(
     proxy,
     'POST',
@@ -908,6 +911,7 @@ async function negotiateEdrAccess (
     fetchFn,
     options.pollingAttempts ?? proxy.edrPollingAttempts,
     options.pollingIntervalMs ?? proxy.edrPollingIntervalMs,
+    options.signal,
   )
   const normalizedTransferProcessId = trimString(edrEntry.transferProcessId) || trimString(edrEntry['@id'])
   if (!normalizedTransferProcessId) {
@@ -954,6 +958,7 @@ async function pollEdrEntry (
   fetchFn: typeof fetch,
   attempts: number,
   intervalMs: number,
+  signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const maxAttempts = Math.max(1, attempts)
 
@@ -973,7 +978,7 @@ async function pollEdrEntry (
     }
 
     if (attempt < maxAttempts - 1) {
-      await delay(intervalMs)
+      await delay(intervalMs, signal)
     }
   }
 
@@ -1259,8 +1264,25 @@ function base64UrlEncode (value: string): string {
   return Buffer.from(value.trim(), 'utf8').toString('base64url')
 }
 
-function delay (durationMs: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, Math.max(0, durationMs)))
+function delay (durationMs: number, signal?: AbortSignal): Promise<void> {
+  return sleep(Math.max(0, durationMs), undefined, { signal })
+}
+
+/**
+ * The fetch of a data transfer. Once the signal of the transfer is aborted, it sends nothing more, e.g. no push
+ * to the data plane after the client is gone, and it aborts the requests still running.
+ */
+function transferFetch (options: EdcTransferOptions): typeof fetch {
+  const fetchFn = options.fetchFn ?? fetch
+  const { signal } = options
+  if (!signal) {
+    return fetchFn
+  }
+
+  return (input, init) => {
+    signal.throwIfAborted()
+    return fetchFn(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal })
+  }
 }
 
 async function parseResponseBody (response: Response): Promise<unknown> {

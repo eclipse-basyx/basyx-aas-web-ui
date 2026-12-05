@@ -1,4 +1,4 @@
-import type { EdcTransferResult } from './edcRequests.js'
+import type { EdcTransferOptions, EdcTransferResult } from './edcRequests.js'
 import type {
   EdcBffPrincipal,
   EdcBffRuntimeConfig,
@@ -115,9 +115,14 @@ type EdcManagementResource = keyof typeof managementResources
 
 export function createEdcBffServer (config: EdcBffRuntimeConfig) {
   return createServer(async (request, response) => {
+    const clientGone = abortWhenClientGone(response)
     try {
-      await handleRequest(request, response, config)
+      await handleRequest(request, response, config, clientGone)
     } catch (error) {
+      if (clientGone.aborted) {
+        console.warn(`${request.method ?? 'UNKNOWN'} ${getRequestPath(request)}: the client closed the connection before the answer, so the BFF stopped the request`)
+        return
+      }
       handleError(response, request, error)
     }
   })
@@ -135,10 +140,25 @@ export function startEdcBffServer (config = loadRuntimeConfig()): void {
   })
 }
 
+/**
+ * Aborts when the client closes the connection before the answer, e.g. when nginx gives up after its
+ * `proxy_read_timeout`. A data transfer then stops, so a push that looks failed doesn't reach the partner later.
+ */
+function abortWhenClientGone (response: ServerResponse): AbortSignal {
+  const controller = new AbortController()
+  response.once('close', () => {
+    if (!response.writableFinished) {
+      controller.abort(new DOMException('The client closed the connection before the EDC BFF answered', 'AbortError'))
+    }
+  })
+  return controller.signal
+}
+
 async function handleRequest (
   request: IncomingMessage,
   response: ServerResponse,
   config: EdcBffRuntimeConfig,
+  clientGone: AbortSignal,
 ): Promise<void> {
   if (request.method === 'OPTIONS') {
     writeJsonResponse(response, 204, {})
@@ -187,28 +207,28 @@ async function handleRequest (
   }
 
   if (route.action === 'dtr/shell-descriptors' && request.method === 'POST') {
-    await handleTransferRequest(request, response, proxy, fetchDtrShellDescriptors)
+    await handleTransferRequest(request, response, proxy, clientGone, fetchDtrShellDescriptors)
     return
   }
 
   if (route.action === 'dtr/shell-descriptors/by-id' && request.method === 'POST') {
-    await handleTransferRequest(request, response, proxy, fetchDtrShellDescriptorById)
+    await handleTransferRequest(request, response, proxy, clientGone, fetchDtrShellDescriptorById)
     return
   }
 
   if (route.action === 'submodels/fetch' && request.method === 'POST') {
-    await handleTransferRequest(request, response, proxy, fetchSubmodel)
+    await handleTransferRequest(request, response, proxy, clientGone, fetchSubmodel)
     return
   }
 
   if (route.action === 'data/fetch' && request.method === 'POST') {
-    await handleTransferRequest(request, response, proxy, fetchData)
+    await handleTransferRequest(request, response, proxy, clientGone, fetchData)
     return
   }
 
   if (route.action === 'data/push' && request.method === 'POST') {
     assertDataPushAllowed(proxy, principal) // Before reading the body, which may be large
-    await handleTransferRequest(request, response, proxy, pushData, maxPushBodyBytes)
+    await handleTransferRequest(request, response, proxy, clientGone, pushData, maxPushBodyBytes)
     return
   }
 
@@ -519,17 +539,21 @@ async function handleDeleteRequest (
   writeJsonResponse(response, edcResponse.status, edcResponse.data)
 }
 
-/** Runs a data transfer, e.g. fetching a Submodel, with the JSON body of a POST and answers with its data and EDC metadata */
+/**
+ * Runs a data transfer, e.g. fetching a Submodel, with the JSON body of a POST and answers with its data and EDC metadata.
+ * The transfer stops when the client is gone (`clientGone`).
+ */
 async function handleTransferRequest<TBody> (
   request: IncomingMessage,
   response: ServerResponse,
   proxy: EdcProxyConfig,
-  runEdcRequest: (proxy: EdcProxyConfig, body: TBody) => Promise<EdcTransferResult>,
+  clientGone: AbortSignal,
+  runEdcRequest: (proxy: EdcProxyConfig, body: TBody, options: EdcTransferOptions) => Promise<EdcTransferResult>,
   maxBytes = maxBodyBytes,
 ): Promise<void> {
   assertProxyConfigured(proxy)
   const body = await readJsonBody<TBody>(request, maxBytes)
-  const result = await runEdcRequest(proxy, body)
+  const result = await runEdcRequest(proxy, body, { signal: clientGone })
   writeJsonResponse(response, 200, {
     data: result.data,
     edc: result.metadata,

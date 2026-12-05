@@ -741,6 +741,54 @@ describe('EDC BFF request helpers', () => {
     })
   })
 
+  it.each([
+    ['while polling the EDR', '/management/v3/edrs/request'],
+    ['after the data address lookup', '/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true'],
+  ])('stops a data push when the client is gone %s', async (_when, abortAfterUrl) => {
+    const clientGone = new AbortController()
+    let edrRequests = 0
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const urlString = String(url)
+      let response = Response.json({ error: 'unexpected request' }, { status: 500 })
+
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        response = Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'push-asset', 'odrl:hasPolicy': { '@id': 'offer-push' } },
+        })
+      } else if (urlString.endsWith('/management/v3/edrs')) {
+        response = Response.json({ '@id': 'push-negotiation-1' })
+      } else if (urlString.endsWith('/management/v3/edrs/request')) {
+        edrRequests++
+        // The EDR shows up late: without the abort, the second attempt would find it and push
+        response = Response.json(edrRequests === 1 && abortAfterUrl.endsWith('/edrs/request') ? [] : [{ transferProcessId: 'push-transfer-1' }])
+      } else if (urlString.endsWith('/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true')) {
+        response = Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_PUSH_AUTHORIZATION' })
+      } else if (urlString === 'https://data-plane.test/api/public') {
+        response = Response.json({ received: true })
+      }
+
+      if (urlString.endsWith(abortAfterUrl)) {
+        clientGone.abort(new DOMException('client gone', 'AbortError'))
+      }
+      return response
+    })
+
+    await expect(pushData(createProxyConfig(), {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      assetId: 'push-asset',
+      data: { id: 'urn:example:submodel:1' },
+    }, {
+      fetchFn: fetchMock as typeof fetch,
+      pollingIntervalMs: 60_000, // The aborted delay ends at once
+      signal: clientGone.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' })
+
+    expect(edrRequests).toBe(1)
+    expect(fetchMock).not.toHaveBeenCalledWith('https://data-plane.test/api/public', expect.anything())
+  })
+
   it('rejects data pushes without asset ID or data and reports failures of the data plane', async () => {
     const proxy = createProxyConfig()
     const request = {
