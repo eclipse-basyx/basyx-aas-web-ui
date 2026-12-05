@@ -177,11 +177,15 @@ export function useAASRepositoryClient () {
     const disableMessage = false
 
     try {
-      const aasRepoResponse = options.infrastructure
-        ? await getRequest(aasRepoPath, aasRepoContext, disableMessage, new Headers(), undefined, 'auto', {
-            infrastructure: options.infrastructure,
-          })
-        : await getRequest(aasRepoPath, aasRepoContext, disableMessage)
+      const aasRepoResponse = await getRequest(
+        aasRepoPath,
+        aasRepoContext,
+        disableMessage,
+        new Headers(),
+        undefined,
+        'auto',
+        options.infrastructure ? { infrastructure: options.infrastructure } : undefined,
+      )
       if (aasRepoResponse?.success === false && !aasRepoResponse.aborted) {
         return { ...failResponse, failure: { status: aasRepoResponse.status } }
       }

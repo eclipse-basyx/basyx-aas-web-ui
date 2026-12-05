@@ -195,9 +195,15 @@ export function useSMRepositoryClient () {
     const smRepoContext = 'retrieving SM'
     const disableMessage = true
     try {
-      const smRepoResponse = infrastructure
-        ? await getRequest(smRepoPath, smRepoContext, disableMessage, new Headers(), undefined, 'auto', { infrastructure })
-        : await getRequest(smRepoPath, smRepoContext, disableMessage)
+      const smRepoResponse = await getRequest(
+        smRepoPath,
+        smRepoContext,
+        disableMessage,
+        new Headers(),
+        undefined,
+        'auto',
+        infrastructure ? { infrastructure } : undefined,
+      )
       if (smRepoResponse.blocked) {
         return failResponse
       }

@@ -97,7 +97,15 @@ describe('SMRepositoryClient.ts', () => {
     const { useSMRepositoryClient } = await import('@/composables/Client/SMRepositoryClient')
     await useSMRepositoryClient().fetchSmById('urn:sm')
 
-    expect(mockDeps.getRequest).toHaveBeenCalledWith('https://selected.test/submodels/dXJuOnNt', 'retrieving SM', true)
+    expect(mockDeps.getRequest).toHaveBeenCalledWith(
+      'https://selected.test/submodels/dXJuOnNt',
+      'retrieving SM',
+      true,
+      expect.any(Headers),
+      undefined,
+      'auto',
+      undefined,
+    )
   })
 
   it('posts the SM to the Submodel Repository of the given infrastructure with its credentials', async () => {

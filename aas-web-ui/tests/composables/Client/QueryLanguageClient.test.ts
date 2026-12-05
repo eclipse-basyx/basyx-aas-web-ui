@@ -43,6 +43,9 @@ describe('QueryLanguageClient', () => {
       expect.any(Headers),
       'executing Query Language search',
       false,
+      false,
+      undefined,
+      undefined,
     )
   })
 

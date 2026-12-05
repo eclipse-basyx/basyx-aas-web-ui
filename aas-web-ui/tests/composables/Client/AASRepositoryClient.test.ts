@@ -123,6 +123,10 @@ describe('AASRepositoryClient.ts', () => {
       'https://example.test/shells?limit=100&cursor=cursor-1',
       'retrieving AAS page',
       false,
+      expect.any(Headers),
+      undefined,
+      'auto',
+      undefined,
     )
     expect(result.items).toEqual([{ id: 'aas-1' }])
     expect(result.nextCursor).toBe('cursor-2')

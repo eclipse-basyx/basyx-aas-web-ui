@@ -37,16 +37,16 @@ export function useQueryLanguageClient () {
     }
 
     const headers = new Headers({ 'Content-Type': 'application/json' })
-    const requestArgs = [
+    const response = await postRequest(
       appendQueryParams(endpoint, queryParams),
       JSON.stringify(query),
       headers,
       'executing Query Language search',
       false,
-    ] as const
-    const response = options.infrastructure
-      ? await postRequest(...requestArgs, false, undefined, { infrastructure: options.infrastructure })
-      : await postRequest(...requestArgs)
+      false,
+      undefined,
+      options.infrastructure ? { infrastructure: options.infrastructure } : undefined,
+    )
 
     if (!response?.success) {
       return { items: [], hasMore: false, success: false }
