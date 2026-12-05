@@ -1,12 +1,17 @@
 import type {
   EdcCatalogRequest,
+  EdcDataFetchRequest,
+  EdcDataPushRequest,
   EdcDiscoveryRequest,
   EdcDtrDescriptorByIdRequest,
   EdcDtrDescriptorRequest,
   EdcProxyConfig,
+  EdcQuerySpecRequest,
   EdcSubmodelFetchRequest,
 } from './types.js'
-import { isCounterPartyAddressAllowed, joinManagementUrl } from './config.js'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { isCounterPartyAddressAllowed, isDataPlaneAddressAllowed, joinManagementUrl } from './config.js'
+import { createHttpError } from './httpErrors.js'
 
 export interface EdcForwardResult {
   status: number
@@ -14,16 +19,17 @@ export interface EdcForwardResult {
   data: unknown
 }
 
+const edcNamespace = 'https://w3id.org/edc/v0.0.1/ns/'
+
 const jsonLdContext = {
   tx: 'https://w3id.org/tractusx/v0.0.1/ns/',
-  edc: 'https://w3id.org/edc/v0.0.1/ns/',
+  edc: edcNamespace,
 }
 
-const catalogContext = [
-  {
-    '@vocab': 'https://w3id.org/edc/v0.0.1/ns/',
-  },
-]
+// Terms without prefix, e.g. of a catalog request or a query spec, are EDC terms
+const edcVocabContext = {
+  '@vocab': edcNamespace,
+}
 const odrlContextUrl = 'http' + '://www.w3.org/ns/odrl/2/'
 const dctContextUrl = 'http' + '://purl.org/dc/terms/'
 const dcatContextUrl = 'http' + '://www.w3.org/ns/dcat#'
@@ -32,7 +38,7 @@ const xsdContextUrl = 'http' + '://www.w3.org/2001/XMLSchema#'
 const contractContext = {
   'tx': 'https://w3id.org/tractusx/v0.0.1/ns/',
   'tx-auth': 'https://w3id.org/tractusx/auth/',
-  'edc': 'https://w3id.org/edc/v0.0.1/ns/',
+  'edc': edcNamespace,
   'dcat': 'https://www.w3.org/ns/dcat/',
   'odrl': odrlContextUrl,
   'dct': dctContextUrl,
@@ -42,10 +48,15 @@ const contractContext = {
   'cx-policy': 'https://w3id.org/catenax/policy/',
   'cx-taxo': 'https://w3id.org/catenax/taxonomy#',
   'xsd': xsdContextUrl,
-  '@vocab': 'https://w3id.org/edc/v0.0.1/ns/',
+  '@vocab': edcNamespace,
 }
 
-const defaultDtrProtocol = 'dataspace-protocol-http'
+const dsp2025ContextUrl = 'https://w3id.org/dspace/2025/1/context.jsonld'
+const dsp2025OdrlProfileUrl = 'https://w3id.org/dspace/2025/1/odrl-profile.jsonld'
+const dsp2025PathSuffix = '/2025-1'
+
+// Partner connectors have to speak DSP 2025-1, DSP 0.8 isn't supported
+const dspProtocol = 'dataspace-protocol-http:2025-1'
 const dtrTaxonomyId = 'https://w3id.org/catenax/taxonomy#DigitalTwinRegistry'
 const catalogDatasetKeys = [
   'dcat:dataset',
@@ -72,6 +83,140 @@ const datasetPolicyKeys = [
   odrlContextUrl + 'hasPolicy',
 ]
 
+export type EdcQueryResource = 'assets' | 'contractdefinitions' | 'policydefinitions' | 'catalog'
+
+const dctTypeOperand = `'${dctContextUrl}type'.'@id'`
+
+/**
+ * The criteria the UI queries with, as operand → operators: the search by ID (`ilike`) and the asset type filter
+ * (`dct:type`). The EDC can also filter and sort by the secrets in the data address and private properties of an
+ * asset, so any other operand would reveal them one character at a time: in a management query, and in a catalog
+ * request, since the provider filters its assets by the query spec, too, e.g. the own EDC asked as partner.
+ */
+const queryCriteria: Record<EdcQueryResource, Record<string, readonly string[]>> = {
+  assets: { [edcNamespace + 'id']: ['ilike'], [dctTypeOperand]: ['='] },
+  contractdefinitions: { id: ['ilike'] },
+  policydefinitions: { id: ['ilike'] },
+  catalog: { id: ['ilike'], [dctTypeOperand]: ['='] },
+}
+const querySpecKeys = new Set(['@context', '@type', 'offset', 'limit', 'sortField', 'sortOrder', 'filterExpression'])
+const criterionKeys = new Set(['@type', 'operandLeft', 'operator', 'operandRight'])
+
+interface CheckedQuerySpec {
+  offset: number
+  limit?: number
+  sortOrder?: string
+  filterExpression: Array<Record<string, unknown>>
+}
+
+/**
+ * Builds the query spec of a management query from the one of the UI, with a fixed `@context`.
+ * Rejects anything else, since a JSON-LD alias in the request could hide a criterion on a secret.
+ */
+export function buildQuerySpecRequestBody (
+  resource: Exclude<EdcQueryResource, 'catalog'>,
+  request: EdcQuerySpecRequest,
+): Record<string, unknown> {
+  const { offset, limit, sortOrder, filterExpression } = checkQuerySpec(resource, request.querySpec ?? {})
+  return {
+    '@context': edcVocabContext,
+    '@type': 'QuerySpec',
+    offset,
+    ...(limit === undefined ? {} : { limit }),
+    'sortOrder': sortOrder ?? 'ASC',
+    'sortField': 'id',
+    ...(filterExpression.length > 0 ? { filterExpression } : {}),
+  }
+}
+
+/**
+ * Builds the query spec of a catalog request from the one of the UI, like `buildQuerySpecRequestBody`.
+ * The `@context` of the catalog request applies; the provider doesn't sort a catalog.
+ */
+function buildCatalogQuerySpec (querySpec: unknown): Record<string, unknown> {
+  const { offset, limit, filterExpression } = checkQuerySpec('catalog', querySpec)
+  return {
+    '@type': 'QuerySpec',
+    offset,
+    ...(limit === undefined ? {} : { limit }),
+    ...(filterExpression.length > 0 ? { filterExpression } : {}),
+  }
+}
+
+function checkQuerySpec (resource: EdcQueryResource, querySpec: unknown): CheckedQuerySpec {
+  if (!isPlainRecord(querySpec)) {
+    throw createQuerySpecError('querySpec must be an object')
+  }
+  assertOnlyKeys(querySpec, querySpecKeys, 'querySpec')
+  if (querySpec['@context'] !== undefined && !isEdcVocabContext(querySpec['@context'])) {
+    throw createQuerySpecError(`@context must be { "@vocab": "${edcNamespace}" }`)
+  }
+  assertOptionalValue(querySpec['@type'], ['QuerySpec'], '@type')
+  assertOptionalValue(querySpec.sortField, ['id'], 'sortField')
+  assertOptionalValue(querySpec.sortOrder, ['ASC', 'DESC'], 'sortOrder')
+  const offset = querySpec.offset ?? 0
+  if (!isNonNegativeInteger(offset)) {
+    throw createQuerySpecError('offset must be a non-negative integer')
+  }
+  const limit = querySpec.limit
+  if (limit !== undefined && !(isNonNegativeInteger(limit) && limit > 0)) {
+    throw createQuerySpecError('limit must be a positive integer')
+  }
+  return {
+    offset,
+    limit,
+    sortOrder: querySpec.sortOrder as string | undefined,
+    filterExpression: [querySpec.filterExpression ?? []].flat().map(criterion => buildQueryCriterion(resource, criterion)),
+  }
+}
+
+function buildQueryCriterion (resource: EdcQueryResource, criterion: unknown): Record<string, unknown> {
+  if (!isPlainRecord(criterion)) {
+    throw createQuerySpecError('Each criterion must be an object')
+  }
+  assertOnlyKeys(criterion, criterionKeys, 'criterion')
+  assertOptionalValue(criterion['@type'], ['Criterion'], 'Criterion @type')
+  const { operandLeft, operator, operandRight } = criterion
+  if (typeof operandLeft !== 'string' || typeof operator !== 'string' || typeof operandRight !== 'string') {
+    throw createQuerySpecError('operandLeft, operator and operandRight of a criterion must be strings')
+  }
+  const operators = Object.hasOwn(queryCriteria[resource], operandLeft) ? queryCriteria[resource][operandLeft] : []
+  if (!operators.includes(operator)) {
+    throw createQuerySpecError(`Unsupported criterion: ${operandLeft} ${operator}`)
+  }
+  return { '@type': 'Criterion', operandLeft, operator, operandRight }
+}
+
+function createQuerySpecError (message: string): Error {
+  const allowed = 'The BFF only accepts the query specs of the UI: the search by ID and the asset type filter, sorted by id.'
+  return createHttpError(message, 400, allowed, 'EDC_QUERY_SPEC_UNSUPPORTED')
+}
+
+function assertOnlyKeys (record: Record<string, unknown>, keys: Set<string>, name: string): void {
+  const unknownKeys = Object.keys(record).filter(key => !keys.has(key))
+  if (unknownKeys.length > 0) {
+    throw createQuerySpecError(`Unsupported ${name} key: ${unknownKeys.join(', ')}`)
+  }
+}
+
+function assertOptionalValue (value: unknown, allowed: readonly string[], name: string): void {
+  if (value !== undefined && !(typeof value === 'string' && allowed.includes(value))) {
+    throw createQuerySpecError(`${name} must be ${allowed.join(' or ')}`)
+  }
+}
+
+function isEdcVocabContext (context: unknown): boolean {
+  return isPlainRecord(context) && Object.keys(context).length === 1 && context['@vocab'] === edcNamespace
+}
+
+function isNonNegativeInteger (value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function isPlainRecord (value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export interface EdcAssetOffer {
   assetId: string
   participantId: string
@@ -80,7 +225,7 @@ export interface EdcAssetOffer {
 
 export type DigitalTwinRegistryOffer = EdcAssetOffer
 
-export interface EdcDtrFetchMetadata {
+export interface EdcTransferMetadata {
   assetId?: string
   providerId?: string
   agreementId?: string
@@ -88,16 +233,24 @@ export interface EdcDtrFetchMetadata {
   transferProcessId: string
 }
 
-export interface EdcDtrFetchResult {
-  status: number
-  data: unknown
-  metadata: EdcDtrFetchMetadata
+/** Data address of a negotiated EDR, i.e. the data plane endpoint and its authorization, with the EDC metadata */
+interface EdcTransferAccess {
+  dataAddress: Record<string, unknown>
+  metadata: EdcTransferMetadata
 }
 
-export interface EdcDtrFetchOptions {
+export interface EdcTransferResult {
+  status: number
+  data: unknown
+  metadata: EdcTransferMetadata
+}
+
+export interface EdcTransferOptions {
   fetchFn?: typeof fetch
   pollingAttempts?: number
   pollingIntervalMs?: number
+  /** Aborted when the client is gone: stops the polling and every further EDC and data plane request */
+  signal?: AbortSignal
 }
 
 export interface SubmodelEndpointInfo {
@@ -145,14 +298,26 @@ export function buildDspVersionParamsRequestBody (
   }
 }
 
+/**
+ * Builds the catalog request of the client. Its query spec is checked like the one of a management query,
+ * see `queryCriteria`; `assetId` replaces it.
+ */
 export function buildCatalogRequestBody (
   proxy: EdcProxyConfig,
   request: EdcCatalogRequest,
 ): Record<string, unknown> {
+  const querySpec = trimString(request.assetId) || !request.querySpec ? undefined : buildCatalogQuerySpec(request.querySpec)
+  return catalogRequestBody(proxy, request, querySpec)
+}
+
+/** Builds a catalog request with the given query spec, e.g. the one of the BFF for the DTR */
+function catalogRequestBody (
+  proxy: EdcProxyConfig,
+  request: EdcCatalogRequest,
+  querySpec: Record<string, unknown> | undefined,
+): Record<string, unknown> {
   const counterPartyId = trimString(request.counterPartyId)
   const counterPartyAddress = trimString(request.counterPartyAddress)
-  const protocol = trimString(request.protocol) || 'dataspace-protocol-http:2025-1'
-
   if (!counterPartyId) {
     throw createHttpError('counterPartyId is required for catalog requests', 400)
   }
@@ -163,15 +328,15 @@ export function buildCatalogRequestBody (
 
   assertCounterPartyAddressAllowed(proxy, counterPartyAddress)
 
+  const assetId = trimString(request.assetId)
+  const datasetQuerySpec = assetId ? buildAssetIdQuerySpec(assetId) : querySpec
   return {
-    '@context': catalogContext,
+    '@context': edcVocabContext,
     '@type': 'CatalogRequest',
     counterPartyId,
-    counterPartyAddress,
-    protocol,
-    ...(request.querySpec && typeof request.querySpec === 'object'
-      ? { querySpec: request.querySpec }
-      : {}),
+    'counterPartyAddress': versionedCounterPartyAddress(counterPartyAddress),
+    'protocol': dspProtocol,
+    ...(datasetQuerySpec ? { querySpec: datasetQuerySpec } : {}),
   }
 }
 
@@ -184,7 +349,7 @@ export function buildDigitalTwinRegistryQuerySpec (limit = 50): Record<string, u
     'sortOrder': 'ASC',
     'filterExpression': [
       {
-        '@type': 'CriterionDto',
+        '@type': 'Criterion',
         'operandLeft': dctContextUrl + 'type',
         'operator': 'like',
         'operandRight': `%${dtrTaxonomyId}%`,
@@ -193,10 +358,29 @@ export function buildDigitalTwinRegistryQuerySpec (limit = 50): Record<string, u
   }
 }
 
+/**
+ * Returns a query spec that only matches the catalog dataset of the given asset, so it is found in large catalogs, too.
+ */
+function buildAssetIdQuerySpec (assetId: string): Record<string, unknown> {
+  return {
+    '@type': 'QuerySpec',
+    'offset': 0,
+    'limit': 1,
+    'filterExpression': [
+      {
+        '@type': 'Criterion',
+        'operandLeft': `${edcNamespace}id`,
+        'operator': '=',
+        'operandRight': assetId,
+      },
+    ],
+  }
+}
+
 export function extractDigitalTwinRegistryOffer (catalog: unknown): DigitalTwinRegistryOffer {
   return extractCatalogDatasetOffer(catalog, {
     datasetTypeId: dtrTaxonomyId,
-    missingDatasetMessage: 'EDC catalog did not contain a Digital Twin Registry dataset',
+    missingDatasetMessage: 'Catalog did not contain a Digital Twin Registry dataset',
     missingAssetIdMessage: 'Digital Twin Registry dataset did not include an asset ID',
     missingPolicyMessage: 'Digital Twin Registry dataset did not include a contract policy',
   })
@@ -210,7 +394,7 @@ export function extractSubmodelOffer (catalog: unknown, assetId: string): EdcAss
 
   return extractCatalogDatasetOffer(catalog, {
     assetId: normalizedAssetId,
-    missingDatasetMessage: 'EDC catalog did not contain the requested Submodel dataset',
+    missingDatasetMessage: 'Catalog did not contain the requested Submodel dataset',
     missingAssetIdMessage: 'Submodel dataset did not include an asset ID',
     missingPolicyMessage: 'Submodel dataset did not include a contract policy',
   })
@@ -247,14 +431,15 @@ function extractCatalogDatasetOffer (
   const datasetRecord = dataset as Record<string, unknown>
   const assetId = getDatasetId(datasetRecord)
   const participantId = trimString(getRecordValue(catalogRecord, catalogParticipantIdKeys))
-  const policy = getRecordValue(datasetRecord, datasetPolicyKeys)
+  // DSP 2025-1 catalogs list the offers as an array, older ones as a single object.
+  const policy = asArray(getRecordValue(datasetRecord, datasetPolicyKeys))[0]
 
   if (!assetId) {
     throw createHttpError(options.missingAssetIdMessage, 502)
   }
 
   if (!participantId) {
-    throw createHttpError('EDC catalog did not include a provider participant ID', 502)
+    throw createHttpError('Catalog did not include a provider participant ID', 502)
   }
 
   if (!policy || typeof policy !== 'object') {
@@ -264,12 +449,34 @@ function extractCatalogDatasetOffer (
   return {
     assetId,
     participantId,
-    policy: policy as Record<string, unknown>,
+    policy: withCatalogContext(policy as Record<string, unknown>, catalogRecord?.['@context']),
+  }
+}
+
+/**
+ * Catalog terms are compacted against the catalog's own @context (DSP 2025-1 e.g. writes `Offer` without
+ * `odrl:`), so the policy keeps that context instead of the contract request's EDC @vocab. The leading
+ * `null` drops the request context before the catalog context is applied.
+ */
+function withCatalogContext (policy: Record<string, unknown>, context: unknown): Record<string, unknown> {
+  if (context === undefined || context === null) {
+    return policy
+  }
+
+  const contexts = [context].flat()
+  // DSP 2025-1 defines the ODRL terms only inside Dataset nodes, so a policy taken out of its dataset needs them itself.
+  if (contexts.includes(dsp2025ContextUrl)) {
+    contexts.push(dsp2025OdrlProfileUrl)
+  }
+
+  return {
+    '@context': [null, ...contexts],
+    ...policy,
   }
 }
 
 export function buildEdrContractRequestBody (
-  request: EdcDtrDescriptorRequest | EdcDtrDescriptorByIdRequest | EdcSubmodelFetchRequest,
+  request: Pick<EdcCatalogRequest, 'counterPartyAddress'>,
   offer: EdcAssetOffer,
 ): Record<string, unknown> {
   const counterPartyAddress = trimString(request.counterPartyAddress)
@@ -278,23 +485,42 @@ export function buildEdrContractRequestBody (
   }
 
   const policy = cloneRecord(offer.policy)
-  const usesPrefixedOdrl = Object.keys(policy).some(key => key.startsWith('odrl:'))
-    || trimString(policy['@type']).startsWith('odrl:')
-
-  if (usesPrefixedOdrl) {
-    policy['odrl:assigner'] = { '@id': offer.participantId }
-    policy['odrl:target'] = { '@id': offer.assetId }
-  } else {
-    policy.assigner = offer.participantId
-    policy.target = offer.assetId
-  }
+  // Full IRIs, because the policy may carry the catalog's @context, which needn't define the odrl: prefix.
+  policy[`${odrlContextUrl}assigner`] = { '@id': offer.participantId }
+  policy[`${odrlContextUrl}target`] = { '@id': offer.assetId }
 
   return {
     '@context': contractContext,
     '@type': 'ContractRequest',
-    counterPartyAddress,
-    'protocol': trimString(request.protocol) || defaultDtrProtocol,
+    'counterPartyAddress': versionedCounterPartyAddress(counterPartyAddress),
+    'protocol': dspProtocol,
     policy,
+  }
+}
+
+/**
+ * DSP 2025-1 is served below the version path of the connector's DSP address, e.g. `…/api/v1/dsp/2025-1`.
+ * Partner configs and DTR descriptors usually name the unversioned address, so the path is added here,
+ * to the path only: a query or fragment of the address stays at the end.
+ */
+function versionedCounterPartyAddress (counterPartyAddress: string): string {
+  const path = dspAddressPath(counterPartyAddress)
+  const versionedPath = path.endsWith(dsp2025PathSuffix) ? path : `${path}${dsp2025PathSuffix}`
+  try {
+    const url = new URL(counterPartyAddress)
+    url.pathname = versionedPath
+    return url.toString()
+  } catch {
+    return versionedPath // No URL: the whole address is taken as path
+  }
+}
+
+// The path of a DSP address without query, fragment and trailing slashes, e.g. `/api/v1/dsp/2025-1`
+function dspAddressPath (counterPartyAddress: string): string {
+  try {
+    return new URL(counterPartyAddress).pathname.replace(/\/+$/, '')
+  } catch {
+    return counterPartyAddress.replace(/[?#].*$/, '').replace(/\/+$/, '')
   }
 }
 
@@ -309,19 +535,40 @@ export function buildEdrRequestQueryBody (contractNegotiationId: string): Record
     '@type': 'QuerySpec',
     'offset': 0,
     'limit': 100,
-    'filterExpression': {
-      operandLeft: 'contractNegotiationId',
-      operator: '=',
-      operandRight: normalizedContractNegotiationId,
-    },
+    'filterExpression': [
+      {
+        operandLeft: 'contractNegotiationId',
+        operator: '=',
+        operandRight: normalizedContractNegotiationId,
+      },
+    ],
+  }
+}
+
+/**
+ * Query of the EDRs the EDC holds for the asset of the provider, newest first. More than one exist e.g. after the asset was
+ * negotiated again, and a few of them are enough to find one that can still be refreshed.
+ */
+export function buildCachedEdrQueryBody (assetId: string, providerId: string): Record<string, unknown> {
+  return {
+    '@context': contractContext,
+    '@type': 'QuerySpec',
+    'offset': 0,
+    'limit': 5,
+    'sortField': 'createdAt',
+    'sortOrder': 'DESC',
+    'filterExpression': [
+      { operandLeft: 'assetId', operator: '=', operandRight: assetId },
+      { operandLeft: 'providerId', operator: '=', operandRight: providerId },
+    ],
   }
 }
 
 export async function fetchDtrShellDescriptors (
   proxy: EdcProxyConfig,
   request: EdcDtrDescriptorRequest,
-  options: EdcDtrFetchOptions = {},
-): Promise<EdcDtrFetchResult> {
+  options: EdcTransferOptions = {},
+): Promise<EdcTransferResult> {
   const access = await ensureDtrAccess(proxy, request, options)
   const queryParams = new URLSearchParams()
   const limit = normalizeLimit(request.limit)
@@ -339,14 +586,14 @@ export async function fetchDtrShellDescriptors (
     }
   }
 
-  return fetchDtrData(access, '/shell-descriptors', queryParams, options.fetchFn ?? fetch)
+  return fetchDtrData(proxy, access, '/shell-descriptors', queryParams, transferFetch(options))
 }
 
 export async function fetchDtrShellDescriptorById (
   proxy: EdcProxyConfig,
   request: EdcDtrDescriptorByIdRequest,
-  options: EdcDtrFetchOptions = {},
-): Promise<EdcDtrFetchResult> {
+  options: EdcTransferOptions = {},
+): Promise<EdcTransferResult> {
   const descriptorId = trimString(request.descriptorId)
   if (!descriptorId) {
     throw createHttpError('descriptorId is required for DTR descriptor lookup', 400)
@@ -354,21 +601,65 @@ export async function fetchDtrShellDescriptorById (
 
   const access = await ensureDtrAccess(proxy, request, options)
   return fetchDtrData(
+    proxy,
     access,
     `/shell-descriptors/${base64UrlEncode(descriptorId)}`,
     new URLSearchParams(),
-    options.fetchFn ?? fetch,
+    transferFetch(options),
   )
 }
 
 export async function fetchSubmodel (
   proxy: EdcProxyConfig,
   request: EdcSubmodelFetchRequest,
-  options: EdcDtrFetchOptions = {},
-): Promise<EdcDtrFetchResult> {
+  options: EdcTransferOptions = {},
+): Promise<EdcTransferResult> {
   const endpoint = extractSubmodelEndpointInfo(request)
   const access = await ensureSubmodelAccess(proxy, request, endpoint, options)
-  return fetchSubmodelData(access, endpoint.href, options.fetchFn ?? fetch)
+  return fetchSubmodelData(proxy, access, endpoint.href, transferFetch(options))
+}
+
+/**
+ * Fetches the data of an asset of the counterparty from its data plane, with a cached EDR of the asset or a new negotiation.
+ */
+export async function fetchData (
+  proxy: EdcProxyConfig,
+  request: EdcDataFetchRequest,
+  options: EdcTransferOptions = {},
+): Promise<EdcTransferResult> {
+  const access = await ensureAssetAccess(proxy, request, 'fetch', options)
+  return requestEdrData(
+    proxy,
+    access,
+    trimString(access.dataAddress.endpoint),
+    { method: 'GET' },
+    'Data plane fetch failed',
+    transferFetch(options),
+  )
+}
+
+/**
+ * Posts the given data (e.g. an AAS or Submodel) to the data plane of a push asset of the counterparty, with a cached EDR of
+ * the asset or a new negotiation.
+ */
+export async function pushData (
+  proxy: EdcProxyConfig,
+  request: EdcDataPushRequest,
+  options: EdcTransferOptions = {},
+): Promise<EdcTransferResult> {
+  if (!request.data || typeof request.data !== 'object') {
+    throw createHttpError('data is required for EDC data push', 400)
+  }
+
+  const access = await ensureAssetAccess(proxy, request, 'push', options)
+  return requestEdrData(
+    proxy,
+    access,
+    trimString(access.dataAddress.endpoint),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.data) },
+    'Data plane push failed',
+    transferFetch(options),
+  )
 }
 
 export function extractSubmodelEndpointInfo (request: EdcSubmodelFetchRequest): SubmodelEndpointInfo {
@@ -423,10 +714,11 @@ export function parseSubprotocolBody (value: unknown): Record<string, string> {
   return params
 }
 
-export async function forwardJsonToEdc (
+export async function forwardToEdc (
   proxy: EdcProxyConfig,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
-  body: Record<string, unknown>,
+  body?: Record<string, unknown>,
   fetchFn: typeof fetch = fetch,
 ): Promise<EdcForwardResult> {
   const controller = new AbortController()
@@ -434,12 +726,12 @@ export async function forwardJsonToEdc (
 
   try {
     const response = await fetchFn(joinManagementUrl(proxy, path), {
-      method: 'POST',
+      method,
       headers: {
         'Content-Type': 'application/json',
         [proxy.apiKeyHeader]: proxy.apiKey,
       },
-      body: JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
     const data = await parseResponseBody(response)
@@ -456,49 +748,7 @@ export async function forwardJsonToEdc (
       throw error
     }
 
-    console.error('Error forwarding JSON to EDC:', error)
-    return {
-      status: 500,
-      headers: { 'content-type': 'application/json' },
-      data: { error: describeFetchError(error) },
-    }
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-export async function forwardGetToEdc (
-  proxy: EdcProxyConfig,
-  path: string,
-  fetchFn: typeof fetch = fetch,
-): Promise<EdcForwardResult> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), proxy.requestTimeoutMs)
-
-  try {
-    const response = await fetchFn(joinManagementUrl(proxy, path), {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        [proxy.apiKeyHeader]: proxy.apiKey,
-      },
-      signal: controller.signal,
-    })
-    const data = await parseResponseBody(response)
-
-    return {
-      status: response.status,
-      headers: {
-        'content-type': response.headers.get('content-type') ?? 'application/json',
-      },
-      data,
-    }
-  } catch (error) {
-    if (isAbortError(error)) {
-      throw error
-    }
-
-    console.error('Error forwarding GET to EDC:', error)
+    console.error(`Error forwarding ${method} to EDC:`, error)
     return {
       status: 500,
       headers: { 'content-type': 'application/json' },
@@ -510,7 +760,8 @@ export async function forwardGetToEdc (
 }
 
 function isAbortError (error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError'
+  // By name only: a DOMException, e.g. the reason of an aborted transfer, is no Error in every environment (jsdom)
+  return (error as { name?: unknown } | null | undefined)?.name === 'AbortError'
 }
 
 function describeFetchError (error: unknown): string {
@@ -518,12 +769,6 @@ function describeFetchError (error: unknown): string {
     return error.name === 'AbortError' ? 'Request to EDC timed out' : error.message
   }
   return 'Unknown error while forwarding request to EDC'
-}
-
-export function createHttpError (message: string, status: number): Error & { status: number } {
-  const error = new Error(message) as Error & { status: number }
-  error.status = status
-  return error
 }
 
 function assertCounterPartyAddressAllowed (proxy: EdcProxyConfig, counterPartyAddress: string): void {
@@ -535,10 +780,10 @@ function assertCounterPartyAddressAllowed (proxy: EdcProxyConfig, counterPartyAd
 async function ensureDtrAccess (
   proxy: EdcProxyConfig,
   request: EdcDtrDescriptorRequest | EdcDtrDescriptorByIdRequest,
-  options: EdcDtrFetchOptions,
-): Promise<{ dataAddress: Record<string, unknown>, metadata: EdcDtrFetchMetadata }> {
+  options: EdcTransferOptions,
+): Promise<EdcTransferAccess> {
   const transferProcessId = trimString(request.transferProcessId)
-  const fetchFn = options.fetchFn ?? fetch
+  const fetchFn = transferFetch(options)
 
   if (transferProcessId) {
     const dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
@@ -557,37 +802,26 @@ async function ensureDtrAccess (
     throw createHttpError('counterPartyAddress is required for EDC DTR access', 400)
   }
 
-  const catalogResponse = await forwardJsonToEdc(
+  return negotiateCatalogOffer(
     proxy,
-    '/v3/catalog/request',
-    buildCatalogRequestBody(proxy, {
+    {
       counterPartyId,
       counterPartyAddress,
-      protocol: trimString(request.protocol) || defaultDtrProtocol,
       querySpec: buildDigitalTwinRegistryQuerySpec(),
-    }),
-    fetchFn,
+    },
+    extractDigitalTwinRegistryOffer,
+    options,
   )
-  assertSuccessfulEdcResponse(catalogResponse, 'EDC catalog request failed')
-
-  const offer = extractDigitalTwinRegistryOffer(catalogResponse.data)
-  const negotiationResponse = await forwardJsonToEdc(
-    proxy,
-    '/v3/edrs',
-    buildEdrContractRequestBody(request, offer),
-    fetchFn,
-  )
-  return negotiateEdrAccess(proxy, offer, negotiationResponse, options, fetchFn)
 }
 
 async function ensureSubmodelAccess (
   proxy: EdcProxyConfig,
   request: EdcSubmodelFetchRequest,
   endpoint: SubmodelEndpointInfo,
-  options: EdcDtrFetchOptions,
-): Promise<{ dataAddress: Record<string, unknown>, metadata: EdcDtrFetchMetadata }> {
+  options: EdcTransferOptions,
+): Promise<EdcTransferAccess> {
   const transferProcessId = trimString(request.transferProcessId)
-  const fetchFn = options.fetchFn ?? fetch
+  const fetchFn = transferFetch(options)
 
   if (transferProcessId) {
     const dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
@@ -605,42 +839,165 @@ async function ensureSubmodelAccess (
     throw createHttpError('counterPartyId is required for EDC submodel access', 400)
   }
 
-  const submodelRequest = {
-    ...request,
-    counterPartyId,
-    counterPartyAddress: endpoint.dspEndpoint,
-    protocol: trimString(request.protocol) || defaultDtrProtocol,
-  }
-  const catalogResponse = await forwardJsonToEdc(
+  return negotiateCatalogOffer(
     proxy,
+    {
+      counterPartyId,
+      counterPartyAddress: endpoint.dspEndpoint,
+    },
+    catalog => extractSubmodelOffer(catalog, endpoint.assetId),
+    options,
+  )
+}
+
+/**
+ * Requests the catalog of the counterparty, negotiates the offer taken from it and returns the data address of the EDR.
+ */
+async function negotiateCatalogOffer (
+  proxy: EdcProxyConfig,
+  catalogRequest: EdcCatalogRequest,
+  extractOffer: (catalog: unknown) => EdcAssetOffer,
+  options: EdcTransferOptions,
+): Promise<EdcTransferAccess> {
+  const fetchFn = transferFetch(options)
+  const catalogResponse = await forwardToEdc(
+    proxy,
+    'POST',
     '/v3/catalog/request',
-    buildCatalogRequestBody(proxy, submodelRequest),
+    catalogRequestBody(proxy, catalogRequest, catalogRequest.querySpec), // Built by the BFF, not by the client
     fetchFn,
   )
-  assertSuccessfulEdcResponse(catalogResponse, 'EDC catalog request failed')
+  assertSuccessfulEdcResponse(catalogResponse, 'Catalog request failed')
 
-  const offer = extractSubmodelOffer(catalogResponse.data, endpoint.assetId)
-  const negotiationResponse = await forwardJsonToEdc(
+  const offer = extractOffer(catalogResponse.data)
+  const negotiationResponse = await forwardToEdc(
     proxy,
+    'POST',
     '/v3/edrs',
-    buildEdrContractRequestBody(submodelRequest, offer),
+    buildEdrContractRequestBody(catalogRequest, offer),
     fetchFn,
   )
   return negotiateEdrAccess(proxy, offer, negotiationResponse, options, fetchFn)
+}
+
+/**
+ * Returns the access to the asset with the given ID in the catalog of the counterparty, e.g. to fetch data from or push data
+ * to it. An EDR the EDC already holds for the asset is reused, and only without one the asset is negotiated: every
+ * negotiation adds a contract agreement on both connectors, and on the provider side each one keeps the asset from being deleted.
+ */
+async function ensureAssetAccess (
+  proxy: EdcProxyConfig,
+  request: EdcDataFetchRequest,
+  transfer: 'fetch' | 'push',
+  options: EdcTransferOptions,
+): Promise<EdcTransferAccess> {
+  const assetId = trimString(request.assetId)
+  const counterPartyId = trimString(request.counterPartyId)
+  const counterPartyAddress = trimString(request.counterPartyAddress)
+  if (!assetId) {
+    throw createHttpError(`assetId is required for EDC data ${transfer}`, 400)
+  }
+  if (!counterPartyId) {
+    throw createHttpError(`counterPartyId is required for EDC data ${transfer}`, 400)
+  }
+  if (!counterPartyAddress) {
+    throw createHttpError(`counterPartyAddress is required for EDC data ${transfer}`, 400)
+  }
+  // Checked before the lookup as well: a reused EDR skips the catalog request, which checks it otherwise
+  assertCounterPartyAddressAllowed(proxy, counterPartyAddress)
+
+  const cachedAccess = await findCachedEdrAccess(proxy, assetId, counterPartyId, transferFetch(options))
+  if (cachedAccess) {
+    return cachedAccess
+  }
+
+  const assetLabel = transfer === 'push' ? 'push asset' : 'asset'
+  return negotiateCatalogOffer(
+    proxy,
+    {
+      counterPartyId,
+      counterPartyAddress,
+      assetId,
+    },
+    catalog => extractCatalogDatasetOffer(catalog, {
+      assetId,
+      missingDatasetMessage: `Catalog did not contain the requested ${assetLabel}`,
+      missingAssetIdMessage: `Dataset of the ${assetLabel} did not include an asset ID`,
+      missingPolicyMessage: `Dataset of the ${assetLabel} did not include a contract policy`,
+    }),
+    options,
+  )
+}
+
+/**
+ * Returns the access of the newest EDR the EDC holds for the asset of the provider whose data address can still be
+ * refreshed, or undefined if there is none, e.g. as its transfer process was terminated or its contract has expired.
+ * The EDR names the provider by its participant ID only, not by its DSP address: if several connectors of one participant
+ * offer the same asset ID, the EDR of another one of them may be reused.
+ */
+async function findCachedEdrAccess (
+  proxy: EdcProxyConfig,
+  assetId: string,
+  providerId: string,
+  fetchFn: typeof fetch,
+): Promise<EdcTransferAccess | undefined> {
+  const edrResponse = await forwardToEdc(
+    proxy,
+    'POST',
+    '/v3/edrs/request',
+    buildCachedEdrQueryBody(assetId, providerId),
+    fetchFn,
+  )
+  assertSuccessfulEdcResponse(edrResponse, 'EDC EDR lookup failed')
+
+  for (const edrEntry of asArray<Record<string, unknown>>(edrResponse.data)) {
+    const transferProcessId = edrTransferProcessId(edrEntry)
+    if (!transferProcessId) {
+      continue
+    }
+
+    let dataAddress: Record<string, unknown>
+    try {
+      dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error
+      }
+      continue // Can't be refreshed anymore: try the next one, then negotiate
+    }
+
+    return {
+      dataAddress,
+      metadata: {
+        assetId: trimString(edrEntry.assetId) || assetId,
+        providerId: trimString(edrEntry.providerId) || providerId,
+        agreementId: trimString(edrEntry.agreementId) || undefined,
+        contractNegotiationId: trimString(edrEntry.contractNegotiationId) || undefined,
+        transferProcessId,
+      },
+    }
+  }
+
+  return undefined
+}
+
+/** The transfer process of an EDR entry: the EDC names it in `transferProcessId`, and uses it as the `@id` of the entry */
+function edrTransferProcessId (edrEntry: Record<string, unknown>): string {
+  return trimString(edrEntry.transferProcessId) || trimString(edrEntry['@id'])
 }
 
 async function negotiateEdrAccess (
   proxy: EdcProxyConfig,
   offer: EdcAssetOffer,
   negotiationResponse: EdcForwardResult,
-  options: EdcDtrFetchOptions,
+  options: EdcTransferOptions,
   fetchFn: typeof fetch,
-): Promise<{ dataAddress: Record<string, unknown>, metadata: EdcDtrFetchMetadata }> {
-  assertSuccessfulEdcResponse(negotiationResponse, 'EDC contract negotiation failed')
+): Promise<EdcTransferAccess> {
+  assertSuccessfulEdcResponse(negotiationResponse, 'Contract negotiation failed')
 
   const contractNegotiationId = trimString((negotiationResponse.data as Record<string, unknown>)?.['@id'])
   if (!contractNegotiationId) {
-    throw createHttpError('EDC contract negotiation did not return a negotiation ID', 502)
+    throw createHttpError('Contract negotiation did not return a negotiation ID', 502)
   }
 
   const edrEntry = await pollEdrEntry(
@@ -649,8 +1006,9 @@ async function negotiateEdrAccess (
     fetchFn,
     options.pollingAttempts ?? proxy.edrPollingAttempts,
     options.pollingIntervalMs ?? proxy.edrPollingIntervalMs,
+    options.signal,
   )
-  const normalizedTransferProcessId = trimString(edrEntry.transferProcessId) || trimString(edrEntry['@id'])
+  const normalizedTransferProcessId = edrTransferProcessId(edrEntry)
   if (!normalizedTransferProcessId) {
     throw createHttpError('EDC EDR entry did not include a transfer process ID', 502)
   }
@@ -668,10 +1026,25 @@ async function negotiateEdrAccess (
   }
 }
 
+/**
+ * Throws if the EDC refused a request. The messages of the EDC response become the error details, e.g. why the
+ * counterparty rejected a catalog request, while the message keeps the failed step and its status.
+ */
 function assertSuccessfulEdcResponse (result: EdcForwardResult, message: string): void {
   if (result.status < 200 || result.status >= 300) {
-    throw createHttpError(`${message} (${result.status})`, 502)
+    throw createHttpError(`${message} (${result.status})`, 502, getEdcErrorDetails(result.data))
   }
+}
+
+/**
+ * Joins the distinct messages of an EDC error response (`ApiErrorDetail[]`) or of a failed forward (`{ error }`).
+ */
+function getEdcErrorDetails (data: unknown): string | undefined {
+  const messages = asArray<Record<string, unknown>>(data)
+    .map(entry => trimString(entry?.message) || trimString(entry?.error))
+    .filter(Boolean)
+
+  return messages.length > 0 ? [...new Set(messages)].join('; ') : undefined
 }
 
 async function pollEdrEntry (
@@ -680,12 +1053,14 @@ async function pollEdrEntry (
   fetchFn: typeof fetch,
   attempts: number,
   intervalMs: number,
+  signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const maxAttempts = Math.max(1, attempts)
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const edrResponse = await forwardJsonToEdc(
+    const edrResponse = await forwardToEdc(
       proxy,
+      'POST',
       '/v3/edrs/request',
       buildEdrRequestQueryBody(contractNegotiationId),
       fetchFn,
@@ -698,7 +1073,7 @@ async function pollEdrEntry (
     }
 
     if (attempt < maxAttempts - 1) {
-      await delay(intervalMs)
+      await delay(intervalMs, signal)
     }
   }
 
@@ -710,9 +1085,11 @@ async function getDataAddress (
   transferProcessId: string,
   fetchFn: typeof fetch,
 ): Promise<Record<string, unknown>> {
-  const dataAddressResponse = await forwardGetToEdc(
+  const dataAddressResponse = await forwardToEdc(
     proxy,
+    'GET',
     `/v3/edrs/${encodeURIComponent(transferProcessId)}/dataaddress?auto_refresh=true`,
+    undefined,
     fetchFn,
   )
   assertSuccessfulEdcResponse(dataAddressResponse, 'EDC dataaddress lookup failed')
@@ -733,23 +1110,63 @@ async function getDataAddress (
 }
 
 async function fetchDtrData (
-  access: { dataAddress: Record<string, unknown>, metadata: EdcDtrFetchMetadata },
+  proxy: EdcProxyConfig,
+  access: EdcTransferAccess,
   path: string,
   queryParams: URLSearchParams,
   fetchFn: typeof fetch,
-): Promise<EdcDtrFetchResult> {
+): Promise<EdcTransferResult> {
   const url = buildDtrDataUrl(trimString(access.dataAddress.endpoint), path, queryParams)
-  const response = await fetchFn(url, {
-    method: 'GET',
+  return requestEdrData(proxy, access, url, { method: 'GET' }, 'DTR data plane request failed', fetchFn)
+}
+
+async function fetchSubmodelData (
+  proxy: EdcProxyConfig,
+  access: EdcTransferAccess,
+  href: string,
+  fetchFn: typeof fetch,
+): Promise<EdcTransferResult> {
+  const url = buildSubmodelDataUrl(trimString(access.dataAddress.endpoint), href)
+  return requestEdrData(proxy, access, url, { method: 'GET' }, 'Submodel data plane request failed', fetchFn)
+}
+
+/**
+ * Sends a JSON request with the authorization of the EDR to its data plane and answers with the data and the EDC metadata.
+ * A failed response, and a JSON response that doesn't parse, become a 502 error that starts with `failureMessage`.
+ */
+async function requestEdrData (
+  proxy: EdcProxyConfig,
+  access: EdcTransferAccess,
+  url: string,
+  init: { method: 'GET' | 'POST', headers?: Record<string, string>, body?: string },
+  failureMessage: string,
+  fetchFn: typeof fetch,
+): Promise<EdcTransferResult> {
+  const { response, text } = await requestDataPlane(proxy, url, {
+    ...init,
     headers: {
       Authorization: trimString(access.dataAddress.authorization),
       Accept: 'application/json',
+      ...init.headers,
     },
-  })
-  const data = await parseResponseBody(response)
+  }, fetchFn)
 
   if (!response.ok) {
-    throw createHttpError(`DTR data plane request failed (${response.status})`, 502)
+    // The body is left out on purpose: it comes from the provider's backend and can hold internal details
+    // (e.g. stack traces or host names) the consumer shouldn't see. The provider finds the cause in its data plane log.
+    throw createHttpError(`${failureMessage} (${response.status})`, 502)
+  }
+
+  let data: unknown
+  try {
+    data = parseBodyText(text, response)
+  } catch {
+    // A bad response of the provider, not of the BFF (500) or the client (400)
+    throw createHttpError(
+      `${failureMessage} (invalid JSON response)`,
+      502,
+      'The data plane answered with a JSON content type, but its body is not valid JSON.',
+    )
   }
 
   return {
@@ -759,29 +1176,65 @@ async function fetchDtrData (
   }
 }
 
-async function fetchSubmodelData (
-  access: { dataAddress: Record<string, unknown>, metadata: EdcDtrFetchMetadata },
-  href: string,
+/**
+ * Calls the data plane endpoint of an EDR. The provider chooses this endpoint, so it has to be on the data plane allowlist,
+ * redirects aren't followed (they could lead past the allowlist), and the request ends after `requestTimeoutMs`.
+ * The body is read within that time but not parsed, so the caller can check the status first.
+ */
+async function requestDataPlane (
+  proxy: EdcProxyConfig,
+  url: string,
+  init: RequestInit,
   fetchFn: typeof fetch,
-): Promise<EdcDtrFetchResult> {
-  const url = buildSubmodelDataUrl(trimString(access.dataAddress.endpoint), href)
-  const response = await fetchFn(url, {
-    method: 'GET',
-    headers: {
-      Authorization: trimString(access.dataAddress.authorization),
-      Accept: 'application/json',
-    },
-  })
-  const data = await parseResponseBody(response)
-
-  if (!response.ok) {
-    throw createHttpError(`Submodel data plane request failed (${response.status})`, 502)
+): Promise<{ response: Response, text: string }> {
+  if (!isDataPlaneAddressAllowed(proxy, url)) {
+    throw createHttpError(
+      'Data plane address is not allowed by the EDC proxy allowlist',
+      403,
+      `Add the data plane ${describeOrigin(url)} to CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES (or allowedDataPlaneAddresses of the EDC proxy "${proxy.id}").`,
+      'DATA_PLANE_ADDRESS_NOT_ALLOWED',
+    )
   }
 
-  return {
-    status: response.status,
-    data,
-    metadata: access.metadata,
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), proxy.requestTimeoutMs)
+
+  try {
+    const response = await fetchFn(url, { ...init, redirect: 'manual', signal: controller.signal })
+    if (response.status >= 300 && response.status < 400) {
+      throw createHttpError(
+        `Data plane redirect was not followed (${response.status})`,
+        502,
+        `The data plane ${describeOrigin(url)} redirected to ${describeRedirectOrigin(url, response)}. `
+        + 'Redirects of a data plane are not followed, as they could lead past the data plane allowlist.',
+        'DATA_PLANE_REDIRECT_REFUSED',
+      )
+    }
+    return { response, text: await response.text() }
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+// Only the origin: path and query of the endpoint may carry tokens
+function describeOrigin (url: string): string {
+  try {
+    return new URL(url).origin
+  } catch {
+    return 'address'
+  }
+}
+
+// The origin of the `Location` header, which may be relative to the requested URL
+function describeRedirectOrigin (url: string, response: Response): string {
+  const location = response.headers.get('Location')
+  if (!location) {
+    return 'another address'
+  }
+  try {
+    return new URL(location, url).origin
+  } catch {
+    return 'another address'
   }
 }
 
@@ -906,12 +1359,33 @@ function base64UrlEncode (value: string): string {
   return Buffer.from(value.trim(), 'utf8').toString('base64url')
 }
 
-function delay (durationMs: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, Math.max(0, durationMs)))
+function delay (durationMs: number, signal?: AbortSignal): Promise<void> {
+  return sleep(Math.max(0, durationMs), undefined, { signal })
+}
+
+/**
+ * The fetch of a data transfer. Once the signal of the transfer is aborted, it sends nothing more, e.g. no push
+ * to the data plane after the client is gone, and it aborts the requests still running.
+ */
+function transferFetch (options: EdcTransferOptions): typeof fetch {
+  const fetchFn = options.fetchFn ?? fetch
+  const { signal } = options
+  if (!signal) {
+    return fetchFn
+  }
+
+  return (input, init) => {
+    signal.throwIfAborted()
+    return fetchFn(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal })
+  }
 }
 
 async function parseResponseBody (response: Response): Promise<unknown> {
-  const text = await response.text()
+  return parseBodyText(await response.text(), response)
+}
+
+/** Parses the body text of the response as JSON if its content type says so; throws a SyntaxError if it isn't JSON. */
+function parseBodyText (text: string, response: Response): unknown {
   if (text.trim() === '') {
     return {}
   }

@@ -176,6 +176,7 @@ declare module 'vue' {
     SubmodelElementWrapper: typeof import('./components/UIComponents/SubmodelElementWrapper.vue')['default']
     SubmodelForm: typeof import('./components/EditorComponents/SubmodelForm.vue')['default']
     SubmodelList: typeof import('./components/SubmodelList.vue')['default']
+    SubmodelListItem: typeof import('./components/SubmodelListItem.vue')['default']
     SubmodelSelection: typeof import('./components/AppNavigation/SubmodelSelection.vue')['default']
     SubmodelTree: typeof import('./components/SubmodelTree.vue')['default']
     SubmodelValueOnlyView: typeof import('./components/UIComponents/SubmodelValueOnlyView.vue')['default']

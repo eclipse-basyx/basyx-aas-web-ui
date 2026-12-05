@@ -1,4 +1,4 @@
-import type { EdcBffAuthConfig } from './types.js'
+import type { EdcBffAuthConfig, EdcBffPrincipal } from './types.js'
 import type { IncomingMessage } from 'node:http'
 
 interface JsonWebKeySet {
@@ -25,12 +25,14 @@ interface JwtPayload {
 
 const jwksCache = new Map<string, JsonWebKeySet>()
 
+/** Checks the bearer token and returns the user's roles, for the checks per proxy. Auth mode `none` returns no principal. */
 export async function authorizeRequest (
   request: IncomingMessage,
   authConfig: EdcBffAuthConfig,
-): Promise<void> {
+  fetchFn: typeof fetch = fetch,
+): Promise<EdcBffPrincipal | undefined> {
   if (authConfig.mode === 'none') {
-    return
+    return undefined
   }
 
   const token = getBearerToken(request.headers.authorization)
@@ -38,7 +40,19 @@ export async function authorizeRequest (
     throw createAuthError('Missing bearer token', 401)
   }
 
-  await validateJwt(token, authConfig)
+  const payload = await validateJwt(token, authConfig, fetchFn)
+  return { roles: collectRoles(payload) }
+}
+
+/**
+ * Whether the user has one of the roles. Without a principal (auth mode `none`) there are no roles to check.
+ * An empty role list allows no user: a proxy in auth mode `jwt` needs its roles configured.
+ */
+export function hasAnyRole (principal: EdcBffPrincipal | undefined, roles: string[]): boolean {
+  if (!principal) {
+    return true
+  }
+  return roles.some(role => principal.roles.has(role))
 }
 
 export async function validateJwt (
@@ -130,7 +144,12 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
     throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
   }
 
-  const jwks = await response.json() as JsonWebKeySet
+  let jwks: JsonWebKeySet
+  try {
+    jwks = await response.json() as JsonWebKeySet
+  } catch {
+    throw createAuthError('Could not parse JWKS', 500)
+  }
   jwksCache.set(jwksUrl, jwks)
   return jwks
 }
@@ -166,18 +185,25 @@ function hasAudience (audienceClaim: string | string[] | undefined, expectedAudi
 }
 
 function hasRequiredRole (payload: JwtPayload, requiredRoles: string[]): boolean {
-  const roles = new Set<string>([
+  const roles = collectRoles(payload)
+  return requiredRoles.some(role => roles.has(role))
+}
+
+function collectRoles (payload: JwtPayload): Set<string> {
+  return new Set<string>([
     ...(payload.roles ?? []),
     ...(payload.realm_access?.roles ?? []),
     ...Object.values(payload.resource_access ?? {}).flatMap(resource => resource.roles ?? []),
     ...(payload.scope?.split(' ').filter(Boolean) ?? []),
   ])
-
-  return requiredRoles.some(role => roles.has(role))
 }
 
 function decodeBase64UrlJson<T> (value: string): T {
-  return JSON.parse(new TextDecoder().decode(base64UrlToArrayBuffer(value))) as T
+  try {
+    return JSON.parse(new TextDecoder().decode(base64UrlToArrayBuffer(value))) as T
+  } catch {
+    throw createAuthError('Invalid JWT format', 401)
+  }
 }
 
 function base64UrlToArrayBuffer (value: string): ArrayBuffer {

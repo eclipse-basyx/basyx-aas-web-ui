@@ -1,11 +1,8 @@
 import type { EdcBffAuthConfig } from '../../../server/edc-bff/types'
+import type { IncomingMessage } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
-import { validateJwt } from '../../../server/edc-bff/auth'
-
-interface TestKeyPair {
-  jwk: JsonWebKey & { kid: string }
-  privateKey: CryptoKey
-}
+import { authorizeRequest, hasAnyRole, validateJwt } from '../../../server/edc-bff/auth'
+import { createJwt, createTestKeyPair } from '../../helpers/jwt'
 
 describe('EDC BFF auth', () => {
   it('refreshes JWKS when a token references a new signing key ID', async () => {
@@ -18,8 +15,9 @@ describe('EDC BFF auth', () => {
     }
     const firstKey = await createTestKeyPair('kid-1')
     const secondKey = await createTestKeyPair('kid-2')
-    const firstToken = await createJwt(firstKey, authConfig)
-    const secondToken = await createJwt(secondKey, authConfig)
+    const claims = { iss: authConfig.issuer, aud: authConfig.audience }
+    const firstToken = await createJwt(firstKey, claims)
+    const secondToken = await createJwt(secondKey, claims)
     const fetchMock = vi.fn(async () => Response.json({
       keys: fetchMock.mock.calls.length === 1
         ? [firstKey.jwk]
@@ -31,50 +29,70 @@ describe('EDC BFF auth', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('rejects a token whose header or payload is not JSON as an invalid JWT', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-malformed-token',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const [header, payload, signature] = (await createJwt(signingKey, {})).split('.')
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    for (const token of [`abc.${payload}.${signature}`, `${header}.abc.${signature}`]) {
+      await expect(validateJwt(token, authConfig, fetchMock as typeof fetch))
+        .rejects
+        .toMatchObject({ status: 401, message: 'Invalid JWT format' })
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reports a JWKS that is not JSON as a server error', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-not-json',
+      requiredRoles: [],
+    }
+    const token = await createJwt(await createTestKeyPair('kid-1'), {})
+    const fetchMock = vi.fn(async () => new Response('<html>Gateway Timeout</html>', {
+      headers: { 'Content-Type': 'application/json' },
+    }))
+
+    await expect(validateJwt(token, authConfig, fetchMock as typeof fetch))
+      .rejects
+      .toMatchObject({ status: 500, message: 'Could not parse JWKS' })
+  })
+
+  it('returns the roles of the token from all role claims, for the checks per proxy', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-roles',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, {
+      roles: ['plain-role'],
+      realm_access: { roles: ['realm-role'] },
+      resource_access: { 'basyx-aas-web-ui': { roles: ['client-role'] } },
+      scope: 'openid edc-scope',
+    })
+    const request = { headers: { authorization: `Bearer ${token}` } } as IncomingMessage
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    const principal = await authorizeRequest(request, authConfig, fetchMock as typeof fetch)
+
+    expect([...principal!.roles].toSorted()).toEqual(['client-role', 'edc-scope', 'openid', 'plain-role', 'realm-role'])
+    expect(hasAnyRole(principal, ['other-role', 'client-role'])).toBe(true)
+    expect(hasAnyRole(principal, ['other-role'])).toBe(false)
+    // A proxy without roles allows no user in JWT auth mode
+    expect(hasAnyRole(principal, [])).toBe(false)
+  })
+
+  it('returns no principal in auth mode none, where only the flags of a proxy decide', async () => {
+    const principal = await authorizeRequest({ headers: {} } as IncomingMessage, { mode: 'none', requiredRoles: [] })
+
+    expect(principal).toBeUndefined()
+    expect(hasAnyRole(principal, [])).toBe(true)
+  })
 })
-
-async function createTestKeyPair (kid: string): Promise<TestKeyPair> {
-  const keyPair = await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256',
-    },
-    true,
-    ['sign', 'verify'],
-  ) as CryptoKeyPair
-  const jwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey) as JsonWebKey & { kid: string }
-  jwk.kid = kid
-  jwk.alg = 'RS256'
-  jwk.use = 'sig'
-
-  return {
-    jwk,
-    privateKey: keyPair.privateKey,
-  }
-}
-
-async function createJwt (keyPair: TestKeyPair, authConfig: EdcBffAuthConfig): Promise<string> {
-  const encodedHeader = encodeBase64UrlJson({
-    alg: 'RS256',
-    kid: keyPair.jwk.kid,
-  })
-  const encodedPayload = encodeBase64UrlJson({
-    aud: authConfig.audience,
-    exp: Math.floor(Date.now() / 1000) + 3600,
-    iss: authConfig.issuer,
-  })
-  const signingInput = `${encodedHeader}.${encodedPayload}`
-  const signature = await crypto.subtle.sign(
-    'RSASSA-PKCS1-v1_5',
-    keyPair.privateKey,
-    new TextEncoder().encode(signingInput),
-  )
-
-  return `${signingInput}.${Buffer.from(signature).toString('base64url')}`
-}
-
-function encodeBase64UrlJson (value: Record<string, unknown>): string {
-  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
-}

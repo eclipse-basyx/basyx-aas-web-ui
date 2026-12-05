@@ -3,7 +3,7 @@
     <div
       ref="container"
       class="code-editor rounded border"
-      :class="{ 'code-editor--error': error }"
+      :class="{ 'code-editor--error': error, 'code-editor--auto': height === 'auto' }"
     />
 
     <slot v-if="loading" name="loading">
@@ -57,12 +57,17 @@
   const loading = ref(true)
   const loadError = ref('')
   const theme = useTheme()
+  const contentHeight = ref(0)
   let runtime: typeof MonacoRuntime | undefined
   let instance: editor.IStandaloneCodeEditor | undefined
   let model: editor.ITextModel | undefined
   let subscription: IDisposable | undefined
   let unmounted = false
   let applyingExternalValue = false
+
+  // height 'auto' fits the content height (e.g. wrapped lines) without scrolling. A fixed
+  // height doesn't read the content height, so typing doesn't trigger the watcher below.
+  const appliedHeight = computed(() => props.height === 'auto' ? `${contentHeight.value}px` : props.height)
 
   const editorOptions = computed<editor.IStandaloneEditorConstructionOptions>(() => ({
     automaticLayout: true,
@@ -83,8 +88,9 @@
     theme: theme.global.current.value.dark ? 'vs-dark' : 'vs',
   }))
 
-  // Leave native resize changes intact during content and diagnostic rerenders.
-  watch([container, () => props.height], ([element, height]) => {
+  // The only place that sets the height: leave native resize changes intact during
+  // content and diagnostic rerenders.
+  watch([container, appliedHeight], ([element, height]) => {
     if (element) element.style.height = height
   }, { flush: 'post' })
 
@@ -112,6 +118,10 @@
       const uri = monaco.Uri.parse(`inmemory://${props.modelNamespace}/${uuidv4()}.${props.language}`)
       model = monaco.editor.createModel(value.value, props.language, uri)
       instance = monaco.editor.create(container.value, { ...editorOptions.value, model })
+      contentHeight.value = instance.getContentHeight()
+      instance.onDidContentSizeChange(event => {
+        contentHeight.value = event.contentHeight
+      })
       subscription = model.onDidChangeContent(() => {
         if (!model) return
         const text = model.getValue()
@@ -166,6 +176,11 @@
   .code-editor {
     min-width: 0;
     overflow: hidden;
+  }
+
+  /* the border is added to the content height, so no content line is cut off */
+  .code-editor--auto {
+    box-sizing: content-box;
   }
 
   .code-editor--error {

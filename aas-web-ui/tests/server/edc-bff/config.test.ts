@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   isCounterPartyAddressAllowed,
+  isDataPlaneAddressAllowed,
   loadAuthConfig,
   loadProxyConfigMap,
+  loadRuntimeConfig,
   redactProxyConfig,
 } from '../../../server/edc-bff/config'
 
@@ -16,7 +18,7 @@ describe('EDC BFF config', () => {
     })
 
     const proxy = proxies.get('default')
-    const redacted = redactProxyConfig(proxy, 'default')
+    const redacted = redactProxyConfig(proxy, 'default', undefined)
 
     expect(proxy?.apiKey).toBe('TEST_API_KEY')
     expect(redacted).toMatchObject({
@@ -26,7 +28,11 @@ describe('EDC BFF config', () => {
       apiKeyConfigured: true,
       participantId: 'TEST_PARTICIPANT_ID',
       allowedCounterPartyAddressCount: 1,
+      managementWritesAllowed: false,
+      dataPushAllowed: false,
     })
+    expect(proxy?.allowManagementWrites).toBe(false)
+    expect(proxy?.allowDataPush).toBe(false)
     expect(JSON.stringify(redacted)).not.toContain('TEST_API_KEY')
     expect(JSON.stringify(redacted)).not.toContain('consumer-edc.test')
   })
@@ -84,6 +90,195 @@ describe('EDC BFF config', () => {
     expect(proxies.get('partnerB')?.apiKeyHeader).toBe('X-Api-Key')
   })
 
+  it('allows management writes only when enabled per proxy', () => {
+    const shorthandProxies = loadProxyConfigMap({
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+    })
+    const jsonProxies = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          writable: {
+            managementUrl: 'https://consumer-a.test/management',
+            apiKey: 'TEST_API_KEY_A',
+            allowManagementWrites: true,
+          },
+          readOnly: {
+            managementUrl: 'https://consumer-b.test/management',
+            apiKey: 'TEST_API_KEY_B',
+          },
+        },
+      }),
+    })
+
+    expect(shorthandProxies.get('default')?.allowManagementWrites).toBe(true)
+    expect(redactProxyConfig(shorthandProxies.get('default'), 'default', undefined).managementWritesAllowed).toBe(true)
+    expect(jsonProxies.get('writable')?.allowManagementWrites).toBe(true)
+    expect(jsonProxies.get('readOnly')?.allowManagementWrites).toBe(false)
+  })
+
+  it('allows data push only when enabled per proxy, independent of management writes', () => {
+    const shorthandProxies = loadProxyConfigMap({
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+    })
+    const jsonProxies = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          pushing: {
+            managementUrl: 'https://consumer-a.test/management',
+            apiKey: 'TEST_API_KEY_A',
+            allowDataPush: true,
+          },
+          writable: {
+            managementUrl: 'https://consumer-b.test/management',
+            apiKey: 'TEST_API_KEY_B',
+            allowManagementWrites: true,
+          },
+        },
+      }),
+    })
+
+    expect(shorthandProxies.get('default')).toMatchObject({ allowDataPush: true, allowManagementWrites: false })
+    expect(redactProxyConfig(shorthandProxies.get('default'), 'default', undefined)).toMatchObject({
+      dataPushAllowed: true,
+      managementWritesAllowed: false,
+    })
+    expect(jsonProxies.get('pushing')).toMatchObject({ allowDataPush: true, allowManagementWrites: false })
+    expect(jsonProxies.get('writable')).toMatchObject({ allowDataPush: false, allowManagementWrites: true })
+  })
+
+  it('applies the default proxy variables to a default proxy from the JSON config', () => {
+    const jsonConfig = JSON.stringify({
+      proxies: {
+        default: {
+          managementUrl: 'https://consumer-edc.test/management',
+          apiKey: 'TEST_API_KEY',
+          participantId: 'TEST_PARTICIPANT_ID',
+          allowManagementWrites: true,
+        },
+      },
+    })
+
+    const writesFromVariable = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: jsonConfig.replace('"allowManagementWrites":true', '"allowManagementWrites":false'),
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+    })
+    // Variables that are unset or blank, e.g. from `${VAR:-}` in Docker Compose, keep the values of the JSON config
+    const otherVariables = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: jsonConfig,
+      CX_EDC_DEFAULT_API_KEY: 'OTHER_API_KEY',
+      CX_EDC_DEFAULT_PARTICIPANT_ID: '',
+    })
+
+    expect(writesFromVariable.get('default')?.allowManagementWrites).toBe(true)
+    expect(writesFromVariable.get('default')?.allowDataPush).toBe(true)
+    expect(otherVariables.get('default')).toMatchObject({
+      apiKey: 'OTHER_API_KEY',
+      participantId: 'TEST_PARTICIPANT_ID',
+      allowManagementWrites: true,
+    })
+  })
+
+  it('loads the read, write and push roles per proxy from the JSON config and the default proxy variables', () => {
+    const proxies = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          admin: {
+            managementUrl: 'https://consumer-a.test/management',
+            apiKey: 'TEST_API_KEY_A',
+            readRoles: ['tenant-a'],
+            managementWriteRoles: ['edc-admin', ' edc-admin '],
+            dataPushRoles: ['edc-push'],
+          },
+        },
+      }),
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_READ_ROLES: 'tenant-default',
+      CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES: 'edc-admin, edc-editor',
+      CX_EDC_DEFAULT_DATA_PUSH_ROLES: 'edc-push',
+    })
+
+    expect(proxies.get('admin')).toMatchObject({
+      readRoles: ['tenant-a'],
+      managementWriteRoles: ['edc-admin'],
+      dataPushRoles: ['edc-push'],
+    })
+    expect(proxies.get('default')).toMatchObject({
+      readRoles: ['tenant-default'],
+      managementWriteRoles: ['edc-admin', 'edc-editor'],
+      dataPushRoles: ['edc-push'],
+    })
+  })
+
+  it('reports the write permissions of the user who asks for the status', () => {
+    const proxy = loadProxyConfigMap({
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES: 'edc-admin',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+      CX_EDC_DEFAULT_DATA_PUSH_ROLES: 'edc-push',
+    }).get('default')
+
+    expect(redactProxyConfig(proxy, 'default', { roles: new Set(['edc-user']) })).toMatchObject({
+      managementWritesAllowed: false,
+      dataPushAllowed: false,
+    })
+    expect(redactProxyConfig(proxy, 'default', { roles: new Set(['edc-admin']) })).toMatchObject({
+      managementWritesAllowed: true,
+      dataPushAllowed: false,
+    })
+    // Auth mode `none` has no user: the flags alone decide
+    expect(redactProxyConfig(proxy, 'default', undefined)).toMatchObject({
+      managementWritesAllowed: true,
+      dataPushAllowed: true,
+    })
+  })
+
+  it('refuses to start in JWT auth mode when a proxy allows writes or pushes without roles', () => {
+    const env = {
+      CX_EDC_BFF_AUTH_MODE: 'jwt',
+      CX_EDC_BFF_AUTH_JWKS_URL: 'https://identity.test/certs',
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+    }
+
+    expect(() => loadRuntimeConfig({ ...env, CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true' })).toThrow(
+      'EDC proxy "default" sets allowManagementWrites without managementWriteRoles',
+    )
+    expect(() => loadRuntimeConfig({ ...env, CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true' })).toThrow(
+      'EDC proxy "default" sets allowDataPush without dataPushRoles',
+    )
+    expect(loadRuntimeConfig({
+      ...env,
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES: 'edc-admin',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+      CX_EDC_DEFAULT_DATA_PUSH_ROLES: 'edc-push',
+    }).proxies.get('default')).toMatchObject({ allowManagementWrites: true, allowDataPush: true })
+    // Auth mode `none` has no roles to check
+    expect(loadRuntimeConfig({
+      ...env,
+      CX_EDC_BFF_AUTH_MODE: 'none',
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+    }).proxies.get('default')).toMatchObject({ allowManagementWrites: true, allowDataPush: true })
+  })
+
+  it('creates no default proxy from variables without Management URL or API key', () => {
+    const proxies = loadProxyConfigMap({
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_PARTICIPANT_ID: 'TEST_PARTICIPANT_ID',
+    })
+
+    expect(proxies.has('default')).toBe(false)
+  })
+
   it('requires JWKS configuration for JWT auth mode', () => {
     expect(() => loadAuthConfig({ CX_EDC_BFF_AUTH_MODE: 'jwt' })).toThrow(
       'CX_EDC_BFF_AUTH_JWKS_URL is required',
@@ -118,5 +313,48 @@ describe('EDC BFF config', () => {
 
     expect(isCounterPartyAddressAllowed(proxy, 'https://counterparty-dsp.test/api/v1/dsp')).toBe(true)
     expect(isCounterPartyAddressAllowed(proxy, insecureProviderAddress)).toBe(false)
+  })
+
+  it('allows no data plane without its own allowlist, also with a DSP wildcard', () => {
+    const proxy = loadProxyConfigMap({
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES: '*',
+    }).get('default')!
+
+    expect(proxy.allowedDataPlaneAddresses).toEqual([])
+    expect(redactProxyConfig(proxy, 'default', undefined).allowedDataPlaneAddressCount).toBe(0)
+    expect(isDataPlaneAddressAllowed(proxy, 'https://counterparty-data.test/api/public')).toBe(false)
+  })
+
+  it('allows only configured data plane addresses', () => {
+    const metadataServiceAddress = 'http' + '://169.254.169.254/latest/meta-data'
+    const proxies = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          default: {
+            managementUrl: 'https://consumer-edc.test/management',
+            apiKey: 'TEST_API_KEY',
+            allowedDataPlaneAddresses: ['https://counterparty-data.test/api/public'],
+          },
+        },
+      }),
+      CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES: 'https://other-data.test',
+    })
+    const proxy = proxies.get('default')!
+
+    expect(isDataPlaneAddressAllowed(proxy, 'https://counterparty-data.test/api/public/shell-descriptors')).toBe(true)
+    expect(isDataPlaneAddressAllowed(proxy, 'https://other-data.test/any/path')).toBe(true)
+    expect(isDataPlaneAddressAllowed(proxy, 'https://counterparty-data.test/management')).toBe(false)
+    expect(isDataPlaneAddressAllowed(proxy, metadataServiceAddress)).toBe(false)
+    expect(isDataPlaneAddressAllowed({ ...proxy, allowedDataPlaneAddresses: ['*'] }, metadataServiceAddress)).toBe(false)
+    expect(isDataPlaneAddressAllowed(
+      { ...proxy, allowedDataPlaneAddresses: ['*'], allowInsecureCounterPartyAddresses: true },
+      metadataServiceAddress,
+    )).toBe(true)
+    expect(isDataPlaneAddressAllowed(
+      { ...proxy, allowedDataPlaneAddresses: ['*'], allowInsecureCounterPartyAddresses: true },
+      'file:///etc/passwd',
+    )).toBe(false)
   })
 })
