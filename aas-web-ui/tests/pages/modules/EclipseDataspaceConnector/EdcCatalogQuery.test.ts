@@ -42,18 +42,20 @@ describe('EdcCatalogQuery', () => {
     })
   })
 
-  it('requests all pages for a filter evaluated in the browser', async () => {
+  it('requests a page for a filter evaluated in the browser and filters its datasets', async () => {
     const page = Array.from({ length: 500 }, (_, index) => ({ '@id': index === 0 ? 'push-asset' : `asset-${index}` }))
     mocks.requestCatalog
       .mockResolvedValueOnce(catalogOf(page))
       .mockResolvedValueOnce(catalogOf({ '@id': 'push-asset-2' }))
     const { queryCatalogPage } = useEdcCatalogQuery()
 
-    const result = await queryCatalogPage('proxy-a', partner, 'pushAsset', { offset: 0, limit: 50 })
+    const result = await queryCatalogPage('proxy-a', partner, 'pushAsset', { offset: 500, limit: 50 })
 
-    expect(result).toEqual({ success: true, data: datasetsOf(['push-asset', 'push-asset-2']), hasMore: false })
+    // Too few matches on the first page request the next one, the list continues after the requested datasets
+    expect(result).toEqual({ success: true, data: datasetsOf(['push-asset', 'push-asset-2']), hasMore: false, nextOffset: 1001 })
     expect(mocks.requestCatalog).toHaveBeenCalledTimes(2)
-    expect(mocks.requestCatalog.mock.calls[1]![1].querySpec).toMatchObject({ offset: 500, limit: 500 })
+    expect(mocks.requestCatalog.mock.calls[0]![1].querySpec).toEqual({ '@type': 'QuerySpec', 'offset': 500, 'limit': 500 })
+    expect(mocks.requestCatalog.mock.calls[1]![1].querySpec).toMatchObject({ offset: 1000, limit: 500 })
   })
 
   it('finds a dataset by its asset ID', async () => {

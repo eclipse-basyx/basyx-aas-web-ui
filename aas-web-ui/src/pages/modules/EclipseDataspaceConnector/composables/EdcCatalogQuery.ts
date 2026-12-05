@@ -5,8 +5,8 @@ import {
   type EdcListPage,
   type EdcPageResult,
   type EdcQuery,
-  queryAllEdcPages,
   queryEdcPage,
+  queryFilteredEdcPage,
 } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
 import { assetTypeFilterPreset, type AssetTypeFilterValue } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 
@@ -47,7 +47,7 @@ export function useEdcCatalogQuery () {
 
   /**
    * Requests a page of the catalog datasets of the given asset type filter preset, or of all datasets for `all`.
-   * A preset evaluated in the browser (`matches`) returns all its datasets at once.
+   * A preset evaluated in the browser (`matches`) filters the datasets of each requested page.
    */
   async function queryCatalogPage (
     proxyId: string,
@@ -59,10 +59,7 @@ export function useEdcCatalogQuery () {
     const query = catalogQuery(proxyId, partner)
 
     if (assetTypeFilter?.matches) {
-      const result = await queryAllEdcPages(query, { filter: assetTypeFilter.querySpec })
-      return result.success
-        ? { success: true, data: result.data.filter(dataset => assetTypeFilter.matches?.(dataset)), hasMore: false }
-        : result
+      return queryFilteredEdcPage(query, page, assetTypeFilter.matches, { filter: assetTypeFilter.querySpec })
     }
     return queryEdcPage(query, page, { filter: assetTypeFilter?.querySpec })
   }

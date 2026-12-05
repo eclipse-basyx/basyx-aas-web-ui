@@ -36,9 +36,10 @@
         </div>
 
         <template v-else>
+          <!-- A column of the list height, so the virtual scroll scrolls itself and renders only the visible items -->
           <v-list
             v-if="items.length > 0"
-            class="pa-0"
+            class="pa-0 d-flex flex-column fill-height"
             density="compact"
             nav
           >
@@ -78,6 +79,9 @@
             <!-- Next page, loaded when scrolling near the end of the list -->
             <v-progress-linear v-if="pageLoading" color="primary" indeterminate />
           </v-list>
+
+          <!-- Without items so far, e.g. of a filter evaluated in the browser, while the next page loads -->
+          <v-progress-linear v-else-if="pageLoading" color="primary" indeterminate />
 
           <!-- Without items, e.g. why the list could not be loaded -->
           <slot v-else name="empty" />

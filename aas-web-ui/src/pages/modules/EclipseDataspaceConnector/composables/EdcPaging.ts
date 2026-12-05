@@ -3,7 +3,7 @@ import { EDC_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/na
 
 /**
  * The EDC returns at most `limit` resources per query, 50 without a limit.
- * Lists load page by page; filters evaluated in the browser and lookups across all resources load all pages.
+ * Lists load page by page, also with a filter evaluated in the browser; lookups across all resources load all pages.
  */
 
 /** One page of a list, `search` filters by a part of the ID */
@@ -13,8 +13,12 @@ export interface EdcListPage {
   search?: string
 }
 
-/** A page of resources. `hasMore: false` marks a complete list, e.g. of a filter evaluated in the browser */
-export type EdcPageResult<T> = CatenaXEdcQueryResult<T> & { hasMore?: boolean }
+/**
+ * A page of resources. `hasMore: false` marks a complete list, e.g. of all resources of a lookup.
+ * `nextOffset` is the offset of the next page, if it doesn't follow the resources of this one, e.g. because a filter
+ * evaluated in the browser left some of them out.
+ */
+export type EdcPageResult<T> = CatenaXEdcQueryResult<T> & { hasMore?: boolean, nextOffset?: number }
 
 /** Sends the given query spec to the EDC, e.g. `querySpec => queryAssets(proxyId, { querySpec })` */
 export type EdcQuery<T> = (querySpec: CatenaXEdcQuerySpec) => Promise<CatenaXEdcQueryResult<T>>
@@ -31,6 +35,9 @@ const EDC_ID_OPERAND = 'id'
 
 const allPagesLimit = 500
 const maxAllPages = 100
+// A filter evaluated in the browser requests large pages, as only a few of their resources may match
+const filteredPagesLimit = 500
+const maxFilteredPageRequests = 10
 
 /**
  * Builds a query spec sorted by ID. The search matches a part of the ID, ignoring case (`ilike`).
@@ -67,6 +74,37 @@ export async function queryEdcPage<T> (
 ): Promise<EdcPageResult<T>> {
   const result = await query(edcQuerySpec({ ...options, search: page.search }, page.offset, page.limit))
   return result.success ? { ...result, hasMore: result.data.length >= page.limit } : result
+}
+
+/**
+ * Queries one page of a list filtered in the browser by `matches`. Requests pages of the EDC until `page.limit` resources
+ * match, the list ends or a few requests found too few, so a rare match doesn't load the whole list at once.
+ * `nextOffset` continues after the last requested page.
+ */
+export async function queryFilteredEdcPage<T> (
+  query: EdcQuery<T>,
+  page: EdcListPage,
+  matches: (resource: T) => boolean,
+  options: Omit<EdcQueryOptions, 'search'> = {},
+): Promise<EdcPageResult<T>> {
+  const matchingResources: T[] = []
+  const limit = Math.max(page.limit, filteredPagesLimit)
+  let offset = page.offset
+
+  for (let request = 0; request < maxFilteredPageRequests && matchingResources.length < page.limit; request++) {
+    const result = await query(edcQuerySpec({ ...options, search: page.search }, offset, limit))
+    if (!result.success) {
+      return result
+    }
+
+    matchingResources.push(...result.data.filter(resource => matches(resource)))
+    offset += result.data.length
+    if (result.data.length < limit) {
+      return { success: true, data: matchingResources, hasMore: false, nextOffset: offset }
+    }
+  }
+
+  return { success: true, data: matchingResources, hasMore: true, nextOffset: offset }
 }
 
 /**

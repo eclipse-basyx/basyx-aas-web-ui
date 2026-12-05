@@ -1,4 +1,5 @@
 import type { CatenaXEdcFailure } from '@/composables/Client/CatenaXEdcClient'
+import type { EdcVirtualScroll } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
 import type { EdcPageResult } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
@@ -20,7 +21,15 @@ function deferred (): Deferred {
 
 const timeout: CatenaXEdcFailure = { success: false, status: 504, details: 'Gateway Timeout' }
 
-function mountPagedList () {
+// The scroll container of a `v-virtual-scroll` with the given visible height, jsdom has no layout
+function virtualScrollOf (clientHeight: number): EdcVirtualScroll {
+  const element = document.createElement('div')
+  element.classList.add('v-virtual-scroll')
+  Object.defineProperty(element, 'clientHeight', { value: clientHeight })
+  return { $el: element } as unknown as EdcVirtualScroll
+}
+
+function mountPagedList (virtualScroll: EdcVirtualScroll | null = null) {
   const requests: Deferred[] = []
   const queryPage = vi.fn(() => {
     const request = deferred()
@@ -32,12 +41,12 @@ function mountPagedList () {
   let list!: ReturnType<typeof useEdcPagedList<string>>
   mount(defineComponent({
     setup () {
-      list = useEdcPagedList<string>({ virtualScrollRef: ref(null), queryPage, onFailure })
+      list = useEdcPagedList<string>({ virtualScrollRef: ref(virtualScroll), queryPage, onFailure })
       return () => null
     },
   }))
 
-  return { list, requests, onFailure }
+  return { list, requests, queryPage, onFailure }
 }
 
 describe('useEdcPagedList', () => {
@@ -96,5 +105,60 @@ describe('useEdcPagedList', () => {
 
     expect(onFailure).toHaveBeenCalledWith(timeout)
     expect(list.requestFailed.value).toBe(true)
+  })
+
+  it('continues after the requested resources and loads on while the empty list shows no item', async () => {
+    const { list, requests, queryPage } = mountPagedList()
+
+    const reload = list.reload()
+    requests[0]!.resolve({ success: true, data: [], hasMore: true, nextOffset: 500 })
+    await reload
+    await flushPromises()
+
+    expect(queryPage).toHaveBeenCalledTimes(2)
+    expect(queryPage).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 500 }))
+    expect(list.pageLoading.value).toBe(true)
+
+    requests[1]!.resolve({ success: true, data: ['push-1'], hasMore: false, nextOffset: 1000 })
+    await flushPromises()
+
+    expect(list.items.value).toEqual(['push-1'])
+    expect(list.pageLoading.value).toBe(false)
+    expect(queryPage).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads the next page while the end of the list is in sight, but not when it fills the list', async () => {
+    // 10 items of 56px leave the end in sight of a 700px list, 20 more move it out of sight
+    const { list, requests, queryPage } = mountPagedList(virtualScrollOf(700))
+
+    const reload = list.reload()
+    requests[0]!.resolve({ success: true, data: Array.from({ length: 10 }, (_, index) => `a-${index}`), hasMore: true, nextOffset: 500 })
+    await reload
+    await flushPromises()
+
+    expect(queryPage).toHaveBeenCalledTimes(2)
+    expect(queryPage).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 500 }))
+
+    requests[1]!.resolve({ success: true, data: Array.from({ length: 20 }, (_, index) => `b-${index}`), hasMore: true, nextOffset: 1000 })
+    await flushPromises()
+
+    expect(list.items.value).toHaveLength(30)
+    expect(queryPage).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads no page of the list that `clear` emptied', async () => {
+    const { list, requests, queryPage } = mountPagedList()
+
+    const reload = list.reload()
+    requests[0]!.resolve({ success: true, data: [], hasMore: true })
+    await reload
+    await flushPromises()
+    list.clear()
+    requests[1]!.resolve({ success: true, data: ['old'], hasMore: true })
+    await flushPromises()
+
+    expect(queryPage).toHaveBeenCalledTimes(2)
+    expect(list.items.value).toEqual([])
+    expect(list.pageLoading.value).toBe(false)
   })
 })
