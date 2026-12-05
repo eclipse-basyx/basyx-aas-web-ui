@@ -844,6 +844,7 @@ async function ensureSubmodelAccess (
     {
       counterPartyId,
       counterPartyAddress: endpoint.dspEndpoint,
+      assetId: endpoint.assetId,
     },
     catalog => extractSubmodelOffer(catalog, endpoint.assetId),
     options,

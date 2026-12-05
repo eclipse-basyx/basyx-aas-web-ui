@@ -416,6 +416,10 @@ describe('EDC BFF request helpers', () => {
       const urlString = String(url)
 
       if (urlString.endsWith('/management/v3/catalog/request')) {
+        // Filtered by asset ID, so the dataset is found beyond the EDC's default limit of 50 datasets, too
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          querySpec: { limit: 1, filterExpression: [{ operator: '=', operandRight: 'submodel-asset' }] },
+        })
         return Response.json({
           'dspace:participantId': 'TEST_PARTICIPANT_ID',
           'dcat:dataset': {
