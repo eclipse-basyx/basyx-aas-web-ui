@@ -153,14 +153,16 @@
     // The AAS only keeps the references to the selected Submodels
     const selectedIds = new Set(selectedSubmodels.value.map(sm => sm.id))
     const submodelRefs: Array<any> = Array.isArray(aas.submodels) ? aas.submodels : []
-    // Each AAS and Submodel on its own, the environment keeps its `conceptDescriptions`
+    const selectedRefs = submodelRefs.filter(submodelRef => selectedIds.has(extractIdFromReference(submodelRef, 'Submodel')))
+    // Cleaned one by one, as on the environment `withoutRuntimeFields` would also remove `conceptDescriptions`
+    const { submodels: _submodels, ...cleanAas } = withoutRuntimeFields(aas)
+    // The metamodel allows `submodels` and `conceptDescriptions` only with at least one item, so empty lists are left out
     return {
       assetAdministrationShells: [{
-        ...withoutRuntimeFields(aas),
-        submodels: submodelRefs.filter(submodelRef => selectedIds.has(extractIdFromReference(submodelRef, 'Submodel'))),
+        ...cleanAas,
+        ...(selectedRefs.length > 0 ? { submodels: selectedRefs } : {}),
       }],
       submodels: selectedSubmodels.value.map(submodel => withoutRuntimeFields(submodel)),
-      conceptDescriptions: [],
     }
   }
 

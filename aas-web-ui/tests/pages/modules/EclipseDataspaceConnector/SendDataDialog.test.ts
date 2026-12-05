@@ -1,3 +1,4 @@
+import * as aasCore from '@aas-core-works/aas-core3.1-typescript'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { onMounted, ref } from 'vue'
@@ -125,8 +126,32 @@ describe('SendDataDialog', () => {
         submodels: [{ type: 'ModelReference', keys: [{ type: 'Submodel', value: 'urn:sm:1' }] }],
       }],
       submodels: [{ modelType: 'Submodel', id: 'urn:sm:1', idShort: 'Nameplate', submodelElements: [] }],
-      conceptDescriptions: [],
     })
     expect(JSON.stringify(environment)).not.toContain('.internal')
+  })
+
+  it('leaves out the Submodel references of the AAS when none of them is selected', async () => {
+    selection.aas.submodels = [{ type: 'ModelReference', keys: [{ type: 'Submodel', value: 'urn:sm:2' }] }]
+    const wrapper = mountDialog()
+    await flushPromises()
+
+    await clickButton(wrapper, 'Send AAS')
+
+    const environment = mocks.pushData.mock.calls[0]![1].data
+    expect(environment.assetAdministrationShells[0]).not.toHaveProperty('submodels')
+  })
+
+  it('sends an AAS Environment that aas-core verifies without errors', async () => {
+    selection.aas.assetInformation = { assetKind: 'Instance', globalAssetId: 'urn:asset:1' }
+    delete selection.submodels[0].submodelElements // An empty list is invalid
+    const wrapper = mountDialog()
+    await flushPromises()
+
+    await clickButton(wrapper, 'Send AAS')
+
+    const environmentOrError = aasCore.jsonization.environmentFromJsonable(mocks.pushData.mock.calls[0]![1].data)
+    expect(environmentOrError.error).toBeNull()
+    const errors = [...aasCore.verification.verify(environmentOrError.mustValue())].map(error => error.message)
+    expect(errors).toEqual([])
   })
 })
