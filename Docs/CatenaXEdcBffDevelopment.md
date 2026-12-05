@@ -15,7 +15,7 @@ Start from the setup that matches what you want to do. Each one links to a compl
 | Develop locally against a test EDC, with all features | `none` | allowed for everyone | [2. Run the BFF](#2-run-the-bff) |
 | Run the CatenaXplorer inside a trusted network, browsing only | `none` | off | [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md), with the default `.env.example` |
 | Let users sign in: everyone browses, only some write | `jwt` | per role | [CatenaXplorer EDC Standalone, Optional User Authentication](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication), with `.env.jwt.example` |
-| Serve several EDCs, e.g. one per tenant | `none` or `jwt` | per proxy | [Multiple proxies](#multiple-proxies) |
+| Serve several EDCs from one UI, for the same users | `none` or `jwt` | per proxy | [Multiple proxies](#multiple-proxies) |
 
 How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting).
 
@@ -268,7 +268,7 @@ flowchart TD
   allowlists -- yes --> partner["Consumer EDC and partner data plane"]
 ```
 
-The token checks run once per request and are the same for every proxy. Everything after them depends on the proxy in the request path. A user chooses the proxy ID in the browser, so a proxy gives no protection by itself: only its flags and roles do.
+The token checks run once per request and are the same for every proxy. Everything after them depends on the proxy in the request path. A user chooses the proxy ID in the browser, so a proxy gives no protection by itself: its flags and roles restrict writes and pushes, but every user who passes the token checks can read through every proxy, including the assets, policies and contracts of its EDC. Proxies don't separate users or tenants. To separate them, run one BFF per group of users, each with its own `CX_EDC_BFF_REQUIRED_ROLES`.
 
 ### Auth modes
 
@@ -390,7 +390,7 @@ For multiple proxy IDs, use `CX_EDC_PROXY_CONFIG_JSON` or `CX_EDC_PROXY_CONFIG_F
 }
 ```
 
-The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy entries. The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the `default` entry, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`; without a `default` entry they create one only together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
+The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy entries. Every user of the BFF can use every proxy for reading, see [How a request is checked](#how-a-request-is-checked); only writes and pushes are restricted per proxy. The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the `default` entry, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`; without a `default` entry they create one only together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
 
 ## 7. Secrets in Assets
 
