@@ -3,6 +3,10 @@ node_modules
 /dist
 /dist-bff
 
+# Former copies of web-ifc and @thatopen/fragments files, now served from node_modules (config/vite-plugin-ifc-assets.ts)
+/public/wasm
+/public/worker.mjs
+
 
 # local env files
 .env.local

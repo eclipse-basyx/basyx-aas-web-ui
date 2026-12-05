@@ -10,6 +10,7 @@
         <span> for instantiation.</span><br>
 
         <SubmodelSelection
+          :loading="submodelsLoading"
           :selected="selected"
           :submodel-ids="submodelIds"
           @update:selected="updateSelectedSubmodels"
@@ -30,7 +31,14 @@
       <v-card-actions>
         <v-spacer />
         <v-btn @click="instanceDialog = false">Cancel</v-btn>
-        <v-btn color="primary" :loading="instantiationLoading" variant="tonal" @click="instantiate">Instantiate AAS</v-btn>
+
+        <v-btn
+          color="primary"
+          :disabled="submodelsLoading"
+          :loading="instantiationLoading"
+          variant="tonal"
+          @click="instantiate"
+        >Instantiate AAS</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -40,16 +48,18 @@
   import { types as aasTypes, jsonization } from '@aas-core-works/aas-core3.1-typescript'
   import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useSMHandling } from '@/composables/AAS/SMHandling'
+  import { useSubmodelSelectionLoader } from '@/composables/AAS/SubmodelSelectionLoader'
   import { useAASRepositoryClient } from '@/composables/Client/AASRepositoryClient'
   import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'
   import { useIDUtils } from '@/composables/IDUtils'
   import { useNavigationStore } from '@/store/NavigationStore'
 
   const { postAas } = useAASRepositoryClient()
-  const { fetchAasById, getSubmodelRefsById, aasIsAvailableById } = useAASHandling()
+  const { fetchAasById, aasIsAvailableById } = useAASHandling()
   const { postSubmodel } = useSMRepositoryClient()
   const { fetchSmById, smIsAvailableById } = useSMHandling()
   const { generateUUID } = useIDUtils()
+  const { submodelIds, selected, submodelsLoading, loadSubmodels, resetSubmodels } = useSubmodelSelectionLoader()
 
   const navigationStore = useNavigationStore()
 
@@ -65,9 +75,6 @@
   const instanceDialog = ref(false)
   const instantiationLoading = ref(false)
 
-  const selected = ref<string[]>([])
-  const submodelIds = ref<any[]>([])
-
   const idSuffix = ref<string>('')
 
   const rules = {
@@ -82,8 +89,7 @@
     () => props.modelValue,
     async value => {
       instanceDialog.value = value
-      selected.value = []
-      submodelIds.value = []
+      resetSubmodels()
       instantiationLoading.value = false
 
       // Generate new ID Suffix on dialog open
@@ -91,16 +97,7 @@
         idSuffix.value = '_instance_' + generateUUID()
       }
 
-      if (!props.aas) return
-
-      const submodelRefs = await getSubmodelRefsById(props.aas.id)
-
-      for (const submodelRef of submodelRefs) {
-        // TODO: Optimize by only using the metadata endpoint once it is implemented in BaSyx Go
-        const submodel = await fetchSmById(submodelRef.keys[0].value)
-        submodelIds.value.push({ smId: submodelRef.keys[0].value, smIdShort: submodel.idShort, submodel })
-        selected.value.push(submodelRef.keys[0].value)
-      }
+      if (value && props.aas) await loadSubmodels(props.aas.id)
     },
   )
 

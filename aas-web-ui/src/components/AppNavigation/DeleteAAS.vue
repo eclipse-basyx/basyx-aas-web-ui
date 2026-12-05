@@ -25,6 +25,7 @@
 
         <SubmodelSelection
           v-if="deleteSubmodels"
+          :loading="submodelsLoading"
           :selected="selected"
           :submodel-ids="submodelIds"
           @update:selected="updateSelectedSubmodels"
@@ -40,6 +41,7 @@
         <v-btn
           class="text-buttonText"
           color="error"
+          :disabled="deleteSubmodels && submodelsLoading"
           :loading="deleteLoading"
           rounded="lg"
           text="Delete"
@@ -55,6 +57,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useSMHandling } from '@/composables/AAS/SMHandling'
+  import { useSubmodelSelectionLoader } from '@/composables/AAS/SubmodelSelectionLoader'
   import { useAASDiscoveryClient } from '@/composables/Client/AASDiscoveryClient'
   import { useAASRegistryClient } from '@/composables/Client/AASRegistryClient'
   import { useSMRegistryClient } from '@/composables/Client/SMRegistryClient'
@@ -73,8 +76,9 @@
   const navigationStore = useNavigationStore()
 
   // Composables
-  const { deleteAasById, getSubmodelRefsById } = useAASHandling()
-  const { deleteSmById, fetchSmById } = useSMHandling()
+  const { deleteAasById } = useAASHandling()
+  const { deleteSmById } = useSMHandling()
+  const { submodelIds, selected, submodelsLoading, loadSubmodels, resetSubmodels } = useSubmodelSelectionLoader()
   const { deleteAasDescriptor } = useAASRegistryClient()
   const { deleteSubmodelDescriptor } = useSMRegistryClient()
   const { deleteAssetLinksForAas } = useAASDiscoveryClient()
@@ -92,8 +96,6 @@
   const deleteDialog = ref(false) // Variable to store if the delete dialog is open
   const deleteLoading = ref(false) // Variable to store if the AAS is being deleted
   const deleteSubmodels = ref(false) // Variable to store if the Submodels should be deleted
-  const submodelIds = ref<any[]>([]) // Variable to store the Submodel Ids of the AAS
-  const selected = ref<string[]>([]) // Variable to store the selected Submodel Ids
 
   const selectedInfrastructure = computed(() => infrastructureStore.getSelectedInfrastructure)
   const aasRegistryActive = computed(() =>
@@ -126,20 +128,10 @@
     () => props.modelValue,
     async value => {
       deleteDialog.value = value
-      submodelIds.value = []
-      selected.value = []
+      resetSubmodels()
 
       // Only load Submodel Ids when dialog is opened
-      if (value) {
-        const submodelRefs = await getSubmodelRefsById(props.aas.id)
-
-        for (const submodelRef of submodelRefs) {
-          // TODO: Optimize by only using the metadata endpoint once it is implemented in BaSyx Go
-          const submodel = await fetchSmById(submodelRef.keys[0].value, { aasId: props.aas.id })
-          submodelIds.value.push({ smId: submodelRef.keys[0].value, smIdShort: submodel.idShort, submodel })
-          selected.value.push(submodelRef.keys[0].value)
-        }
-      }
+      if (value) await loadSubmodels(props.aas.id, { aasId: props.aas.id })
     },
   )
 

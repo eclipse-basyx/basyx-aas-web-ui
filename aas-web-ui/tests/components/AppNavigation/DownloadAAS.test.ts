@@ -1,10 +1,15 @@
-import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import DownloadAAS from '@/components/AppNavigation/DownloadAAS.vue'
 
+const { getSubmodelRefsById, fetchSmById } = vi.hoisted(() => ({
+  getSubmodelRefsById: vi.fn(),
+  fetchSmById: vi.fn(),
+}))
+
 vi.mock('@/composables/AAS/AASHandling', () => ({
-  useAASHandling: () => ({ getSubmodelRefsById: vi.fn().mockResolvedValue([]) }),
+  useAASHandling: () => ({ getSubmodelRefsById }),
 }))
 
 vi.mock('@/composables/AAS/AASXPackaging', () => ({
@@ -15,7 +20,7 @@ vi.mock('@/composables/AAS/AASXPackaging', () => ({
 }))
 
 vi.mock('@/composables/AAS/SMHandling', () => ({
-  useSMHandling: () => ({ fetchSmById: vi.fn() }),
+  useSMHandling: () => ({ fetchSmById }),
 }))
 
 vi.mock('@/composables/IDUtils', () => ({
@@ -35,9 +40,15 @@ const VRadioGroupStub = defineComponent({
   template: '<div><slot /></div>',
 })
 
-async function mountOpenDialog () {
+const VBtnStub = defineComponent({
+  name: 'VBtn',
+  props: { text: String, disabled: Boolean },
+  template: '<button :disabled="disabled">{{ text }}</button>',
+})
+
+async function mountOpenDialog (aas: { id: string } | null = null) {
   const wrapper = mount(DownloadAAS, {
-    props: { modelValue: false, aas: null },
+    props: { modelValue: false, aas },
     global: {
       stubs: {
         VDialog: SlotStub,
@@ -47,7 +58,9 @@ async function mountOpenDialog () {
         VRadioGroup: VRadioGroupStub,
         VRadio: true,
         VCardTitle: true,
-        VCardActions: true,
+        VCardActions: SlotStub,
+        VBtn: VBtnStub,
+        VSpacer: true,
         VCheckbox: true,
         VDivider: true,
         VLabel: true,
@@ -66,7 +79,37 @@ async function select (wrapper: Awaited<ReturnType<typeof mountOpenDialog>>, mod
   await wrapper.vm.$nextTick()
 }
 
+function submodelRef (id: string) {
+  return { type: 'ModelReference', keys: [{ type: 'Submodel', value: id }] }
+}
+
 describe('DownloadAAS dialog', () => {
+  beforeEach(() => {
+    getSubmodelRefsById.mockReset().mockResolvedValue([])
+    fetchSmById.mockReset()
+  })
+
+  it('keeps the download button disabled until all submodels are loaded', async () => {
+    let resolveLastSubmodel: (value: unknown) => void = () => {}
+    getSubmodelRefsById.mockResolvedValue([submodelRef('sm-1'), submodelRef('sm-2')])
+    fetchSmById
+      .mockResolvedValueOnce({ id: 'sm-1', idShort: 'First' })
+      .mockReturnValueOnce(new Promise(resolve => {
+        resolveLastSubmodel = resolve
+      }))
+
+    const wrapper = await mountOpenDialog({ id: 'aas-1' })
+    await flushPromises()
+    const downloadButton = () => wrapper.findAll('button').find(button => button.text() === 'Download')!
+
+    expect(downloadButton().attributes('disabled')).toBeDefined()
+
+    resolveLastSubmodel({ id: 'sm-2', idShort: 'Second' })
+    await flushPromises()
+
+    expect(downloadButton().attributes('disabled')).toBeUndefined()
+  })
+
   it('warns that AASX with JSON content may be unsupported by the backend', async () => {
     const wrapper = await mountOpenDialog()
     await select(wrapper, 'backend', 'aasx-json')
