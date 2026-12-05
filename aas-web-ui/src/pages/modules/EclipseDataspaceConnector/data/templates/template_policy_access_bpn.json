@@ -17,7 +17,7 @@
           "leftOperand": "BusinessPartnerNumber",
           "operator": "isAnyOf",
           "rightOperand": [
-            "{{BPN|Enter a Business Business Partner Number|The BPN that is allowed to access the data}}"
+            "{{BPN|Enter a Business Partner Number|The BPN that is allowed to access the data}}"
           ]
         }
       }
