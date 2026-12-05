@@ -98,6 +98,21 @@ function assertWriteRolesConfigured (auth: EdcBffAuthConfig, proxies: Map<string
   }
 }
 
+/**
+ * Warnings about a configuration the BFF starts with, but that can't work as intended.
+ * A proxy without a data plane allowlist starts, but every DTR, Submodel and data transfer fails with
+ * `403 DATA_PLANE_ADDRESS_NOT_ALLOWED`, e.g. after an upgrade from a version without the allowlist.
+ */
+export function getConfigWarnings (config: EdcBffRuntimeConfig): string[] {
+  return [...config.proxies.values()]
+    .filter(proxy => proxy.allowedDataPlaneAddresses.length === 0)
+    .map(proxy =>
+      `EDC proxy "${proxy.id}" has no data plane allowlist, so all its DTR, Submodel and data transfer requests `
+      + 'fail with 403 DATA_PLANE_ADDRESS_NOT_ALLOWED. '
+      + 'Set CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES or allowedDataPlaneAddresses of the proxy.',
+    )
+}
+
 export function loadProxyConfigMap (
   env: Env = process.env,
   readFile: FileReader = readFileSync,

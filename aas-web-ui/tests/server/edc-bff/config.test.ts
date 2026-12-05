@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getConfigWarnings,
   isCounterPartyAddressAllowed,
   isDataPlaneAddressAllowed,
   loadAuthConfig,
@@ -268,6 +269,38 @@ describe('EDC BFF config', () => {
       CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
       CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
     }).proxies.get('default')).toMatchObject({ allowManagementWrites: true, allowDataPush: true })
+  })
+
+  it('warns about proxies without a data plane allowlist', () => {
+    const config = loadRuntimeConfig({
+      CX_EDC_BFF_AUTH_MODE: 'none',
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          tenantA: {
+            managementUrl: 'https://tenant-a-edc.test/management',
+            apiKey: 'TEST_API_KEY',
+            allowedDataPlaneAddresses: ['https://counterparty-dataplane.test/api/public'],
+          },
+          tenantB: {
+            managementUrl: 'https://tenant-b-edc.test/management',
+            apiKey: 'TEST_API_KEY',
+          },
+        },
+      }),
+    })
+
+    const warnings = getConfigWarnings(config)
+
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('EDC proxy "tenantB" has no data plane allowlist')
+    expect(warnings[0]).toContain('CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES')
+    // The variable applies to every proxy
+    expect(getConfigWarnings(loadRuntimeConfig({
+      CX_EDC_BFF_AUTH_MODE: 'none',
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES: '*',
+    }))).toEqual([])
   })
 
   it('creates no default proxy from variables without Management URL or API key', () => {

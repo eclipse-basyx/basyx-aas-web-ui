@@ -17,6 +17,7 @@ import {
 } from './assetSecrets.js'
 import { authorizeRequest, createAuthError } from './auth.js'
 import {
+  getConfigWarnings,
   isDataPushAllowed,
   isManagementWriteAllowed,
   isProxyReadAllowed,
@@ -137,6 +138,9 @@ export function startEdcBffServer (config = loadRuntimeConfig()): void {
 
   server.listen(config.port, () => {
     console.log(`Catena-X EDC BFF listening on port ${config.port}`)
+    for (const warning of getConfigWarnings(config)) {
+      console.warn(`Catena-X EDC BFF: ${warning}`)
+    }
   })
 }
 

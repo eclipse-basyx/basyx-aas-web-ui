@@ -24,7 +24,7 @@ Start from the setup that matches what you want to do. Each one links to a compl
 | Let users sign in: everyone browses, only some write | `jwt` | per role | [CatenaXplorer EDC Standalone, Optional User Authentication](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication), with `.env.jwt.example` |
 | Serve several EDCs, e.g. one per tenant: each user reaches only the proxies of their roles | `jwt` | per proxy and role | [Example: two tenants](#example-two-tenants) |
 
-Sections 1 to 4 are for local development; sections 5 to 8 apply to every deployment. How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting).
+Sections 1 to 4 are for local development; sections 5 to 8 apply to every deployment. How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting). Upgrading from a version before the EDC module: [10. Upgrading](#10-upgrading).
 
 ## 1. Configure a Catena-X Infrastructure
 
@@ -520,6 +520,12 @@ The BFF prints the reason and exits. In the UI container, `docker compose logs` 
 | `CX_EDC_BFF_AUTH_MODE must be "jwt" or "none"` | Fix the value. |
 | `EDC proxy "<id>" sets allowManagementWrites without managementWriteRoles, …` (or `allowDataPush` without `dataPushRoles`) | Set the roles of the proxy, or set the flag to `false`. See [Writes](#writes). |
 
+The BFF starts, but warns about a configuration that can't work:
+
+| Warning | Fix |
+| --- | --- |
+| `EDC proxy "<id>" has no data plane allowlist, …` | Set `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES` or `allowedDataPlaneAddresses` of the proxy. Without it, every DTR, Submodel and data transfer request of the proxy fails with `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`. |
+
 ### Requests fail
 
 | Status | `code` or `error` | Cause | Fix |
@@ -572,3 +578,37 @@ The BFF therefore has no setting for the EDC version. A per-proxy version settin
 no effect yet. Add one when a supported version needs different paths or request bodies (for example once `/v4alpha`
 is removed), or when the UI needs the version (for example for version-specific policy templates). Accept unknown
 versions with a warning then, instead of refusing to start, so that an EDC upgrade does not stop the BFF.
+
+## 10. Upgrading
+
+### From a version before the EDC module
+
+The Eclipse Dataspace Connector module ([#1286](https://github.com/eclipse-basyx/basyx-aas-web-ui/pull/1286)) changes
+how the BFF reaches partners and their data planes. Before upgrading a BFF that serves the CatenaXplorer:
+
+1. **Set `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`**, e.g. to the public data plane endpoints of your partners
+   (`https://partner-dataplane.example.com/api/public`). It has no default and doesn't inherit from
+   `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. Without it, every DTR descriptor, Submodel and data transfer fails with
+   `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`, and the BFF warns about each such proxy at startup. With
+   `CX_EDC_PROXY_CONFIG_*`, `allowedDataPlaneAddresses` of a proxy adds to the variable.
+2. **Check that your partners speak DSP 2025-1**, i.e. run tractusx-edc 0.11 or later. Partners that only speak
+   DSP 0.8 can't be reached anymore, and a `protocol` in a request is ignored. See
+   [9. Supported Tractus-X EDC Versions](#9-supported-tractus-x-edc-versions).
+3. **Use `http:` or `https:` addresses.** `CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES` used to let any scheme
+   through. Now it allows only `http:` besides `https:`, for DSP and data plane addresses alike.
+4. **Check the `default` entry of `CX_EDC_PROXY_CONFIG_*`**, if you combine it with `CX_EDC_DEFAULT_*` variables.
+   The variables that are set now override only their own fields of the entry, and blank ones are ignored. Before,
+   setting `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY` cleared the entry's other fields.
+
+The BFF also refuses more than before. Callers other than the UI may notice:
+
+| Change | Answer |
+| --- | --- |
+| `catalog` accepts only the search by ID and the asset type filter of the UI, no free `querySpec`. The CatenaXplorer sends none. | `400 EDC_QUERY_SPEC_UNSUPPORTED` |
+| A data plane that redirects is not followed. | `502 DATA_PLANE_REDIRECT_REFUSED` |
+| Responses of the EDC and of a data plane are read up to 16 MiB. | `502 EDC_RESPONSE_TOO_LARGE`, `502 DATA_PLANE_RESPONSE_TOO_LARGE` |
+| A data plane response has to be UTF-8 text, e.g. JSON. | `502 DATA_PLANE_RESPONSE_NOT_TEXT` |
+| A 401 or 403 of the EDC Management API, e.g. for a wrong API key, is no longer passed on, as the UI would ask the user to sign in again. | `502 EDC_MANAGEMENT_API_UNAUTHORIZED` |
+
+The module's writes and data pushes are off by default and need no change when upgrading. To use them, see
+[Writes](#writes).
