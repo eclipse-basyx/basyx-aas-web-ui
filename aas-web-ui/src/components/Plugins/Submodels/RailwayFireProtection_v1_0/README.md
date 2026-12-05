@@ -86,9 +86,9 @@ The official IDTA 02102 example has a few flaws, so the parser is lenient:
   | Status | When |
   | --- | --- |
   | `resolved` | The key path leads to an entry of `Reports`, or to an element inside one (e.g. its `ReportFile`). Also used for an external reference that names the `ReportFile` of a report, as in the IDTA 02102 example `[GlobalReference, file://report.pdf]`: its value matches with or without `file://`, otherwise its file name (case ignored) if exactly one report has that name. Targets with another scheme, e.g. `https:`, match only by their full value. |
-  | `repaired` | The key path is broken, but the report can be found from the key after `Reports` (otherwise the last key), either as a list index or as a report idShort. Also used when the reference names a different submodel id but the report is found in this one. The example uses `FCIL` instead of `FireProtectionCertificates`, so its references end up here. |
+  | `repaired` | The key path is broken, but the report can be found from the key after `Reports` (otherwise the last key), either as a list index or as a report idShort. The example uses `FCIL` instead of `FireProtectionCertificates`, so its references end up here. |
   | `external` | An `ExternalReference` or a `GlobalReference` key that names no `ReportFile` of a report, e.g. a URL to a report document. |
-  | `unresolved` | None of the above. The note says which key couldn't be followed. |
+  | `unresolved` | None of the above, or the reference names another submodel. The note says which key couldn't be followed. |
 
 ## FCIL export
 
@@ -124,7 +124,7 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | AK (Product category) | Only if the tests leave exactly one, see below |
 | AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy |
 | BY (Hazard Level Met) | `HazardLevel`, as the IDTA 02102 label; these are also the entries of the template's list. An unknown value stays empty here, because the list allows no other value, and goes to CA |
-| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `ReportComment` and links to external reports |
+| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `ReportComment`, links to external reports and the note of each repaired report reference |
 
 Also cleared: the sample product categories the template ships in AK, and the vehicle's hazard level in O6, which the customer chooses.
 

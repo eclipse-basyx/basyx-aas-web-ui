@@ -178,6 +178,7 @@ function reportIndexByFile (target: string, reportElements: SubmodelElementLike[
  * `FireProtectionCertificates`), the key after `Reports` (otherwise the last key) is used: an index into `Reports`
  * or the idShort of a report.
  * A reference to an element inside a report, e.g. its `ReportFile`, resolves to that report.
+ * A reference to another submodel stays unresolved, even if this submodel has an element at the same key path.
  * An external reference resolves to the report whose `ReportFile` it names (see `reportIndexByFile`), otherwise it
  * stays an `external` link.
  */
@@ -214,21 +215,17 @@ export function resolveReportLink (
     return { ...link, note: `The reference does not start with a Submodel key (${keys[0].type ?? 'no type'}).` }
   }
 
-  const otherSubmodel = !!submodel.id && keys[0].value !== submodel.id
+  if (submodel.id && keys[0].value !== submodel.id) {
+    return { ...link, note: `The reference names submodel “${keys[0].value ?? ''}”, not this one.` }
+  }
+
   const { target, path, failedKey, parentName } = followKeys(keys, submodel)
   // The report itself or the report that contains the target
   const reportElement = target ? path.findLast(element => reportElements.includes(element)) : undefined
   const exactIndex = reportElement ? reportElements.indexOf(reportElement) : -1
 
   if (exactIndex !== -1) {
-    return otherSubmodel
-      ? {
-          ...link,
-          status: 'repaired',
-          reportIndex: exactIndex,
-          note: `The reference names submodel “${keys[0].value}”; the report was found in this submodel.`,
-        }
-      : { ...link, status: 'resolved', reportIndex: exactIndex }
+    return { ...link, status: 'resolved', reportIndex: exactIndex }
   }
 
   const reason = target

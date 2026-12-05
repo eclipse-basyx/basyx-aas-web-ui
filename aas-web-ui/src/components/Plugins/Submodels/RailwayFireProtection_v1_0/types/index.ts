@@ -74,7 +74,7 @@ export interface FireReport {
 /**
  * Result of resolving one `ReportReference`:
  * - `resolved`: the reference points exactly to a report of this submodel
- * - `repaired`: the key path is broken, but the report could be determined from its keys
+ * - `repaired`: the key path within this submodel is broken, but the report could be determined from its keys
  * - `external`: a GlobalReference (e.g. a URL to a report document)
  * - `unresolved`: the target could not be determined
  */

@@ -100,6 +100,8 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
     const reportRemarks = [
       ...new Set(reports.map(report => report.comment.trim()).filter(Boolean)),
       ...set.reportLinks.filter(link => link.status === 'external' && link.url).map(link => `Report: ${link.url}`),
+      ...new Set(set.reportLinks.filter(link => link.status === 'repaired' && link.note)
+        .map(link => `Report reference repaired: ${link.note}`)),
     ]
     const categories = productCategoryCandidates(
       catalogue,

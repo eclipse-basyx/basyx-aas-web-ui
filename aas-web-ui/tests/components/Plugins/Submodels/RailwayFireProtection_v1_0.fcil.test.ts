@@ -266,6 +266,15 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows.filter(row => 'AK' in row)).toHaveLength(1)
   })
 
+  it('lists the note of a repaired report reference under remarks', () => {
+    const data = sampleData()
+    const note = '“FCIL” was not found in “RailwayFireProtection”. Entry 3 of “Reports” was used instead, based on the key “2”.'
+    data.requirementsSets[4]!.reportLinks = [{ key: 'link', status: 'repaired', reportIndex: 2, url: '', keys: '', note }]
+    const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
+    expect(r25?.CA).toContain(`Report reference repaired: ${note}`)
+    expect(r25?.AP).toBe('960')
+  })
+
   it('derives the file name from the product', () => {
     expect(fcilFileName(sampleData())).toBe('FCIL Example power socket module.xlsx')
   })

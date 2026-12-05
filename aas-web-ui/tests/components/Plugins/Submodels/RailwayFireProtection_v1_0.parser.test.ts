@@ -234,14 +234,18 @@ describe('resolveReportLink', () => {
     expect(link.note).toContain('“FCIL” was not found')
   })
 
-  it('marks a reference to another submodel id as repaired', () => {
+  it('leaves a reference to another submodel id unresolved, even if the key path exists in this one', () => {
     const reference = modelReference(
       ['Submodel', 'urn:other'],
       ['SubmodelElementCollection', 'FireProtectionCertificates'],
       ['SubmodelElementList', 'Reports'],
       ['SubmodelElementCollection', '0'],
     )
-    expect(resolveReportLink(reference, sm, reports, 0)).toMatchObject({ status: 'repaired', reportIndex: 0 })
+    expect(resolveReportLink(reference, sm, reports, 0)).toMatchObject({
+      status: 'unresolved',
+      reportIndex: null,
+      note: 'The reference names submodel “urn:other”, not this one.',
+    })
   })
 
   it('falls back to the idShort of a report in the last key', () => {
