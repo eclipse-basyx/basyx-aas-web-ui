@@ -46,7 +46,7 @@ async function startUpstreamServer (
       response.end(JSON.stringify(payload))
     })
   })
-  await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+  await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
   const address = upstreamServer.address()
 
   return {
@@ -97,7 +97,7 @@ async function startBffServer (
   }
 
   server = createEdcBffServer(config)
-  await new Promise<void>(resolve => server?.listen(0, resolve))
+  await new Promise<void>(resolve => server?.listen(0, '127.0.0.1', resolve))
   const address = server.address()
   const port = typeof address === 'object' && address ? address.port : 0
 
@@ -179,14 +179,13 @@ describe('EDC BFF server', () => {
     }
 
     server = createEdcBffServer(config)
-    await new Promise<void>(resolve => server?.listen(0, resolve))
+    await new Promise<void>(resolve => server?.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
 
     const statusResponse = await fetch(`http://127.0.0.1:${port}/api/catena-x/edc/default/status`)
-    const statusPayload = await statusResponse.json()
-
     expect(statusResponse.status).toBe(200)
+    const statusPayload = await statusResponse.json()
     expect(statusPayload).toMatchObject({
       id: 'default',
       configured: true,
@@ -227,7 +226,7 @@ describe('EDC BFF server', () => {
     }
 
     server = createEdcBffServer(config)
-    await new Promise<void>(resolve => server?.listen(0, resolve))
+    await new Promise<void>(resolve => server?.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
 
@@ -236,9 +235,8 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     })
-    const payload = await response.json()
-
     expect(response.status).toBe(404)
+    const payload = await response.json()
     expect(payload).toMatchObject({
       error: 'Route not found',
       status: 404,
@@ -274,7 +272,7 @@ describe('EDC BFF server', () => {
         response.end(JSON.stringify([{ '@id': 'asset-1' }]))
       })
     })
-    await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
     const config: EdcBffRuntimeConfig = {
@@ -302,7 +300,7 @@ describe('EDC BFF server', () => {
     }
 
     server = createEdcBffServer(config)
-    await new Promise<void>(resolve => server?.listen(0, resolve))
+    await new Promise<void>(resolve => server?.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
     const response = await fetch(`http://127.0.0.1:${port}/api/catena-x/edc/default/assets/request`, {
@@ -360,7 +358,9 @@ describe('EDC BFF server', () => {
         method: 'DELETE',
       })
 
+      expect(queryResponse.status).toBe(200)
       await expect(queryResponse.json()).resolves.toEqual([{ '@id': id }])
+      expect(createResponse.status).toBe(200)
       await expect(createResponse.json()).resolves.toEqual({ '@id': id, 'createdAt': 1 })
       expect(updateResponse.status).toBe(204)
       expect(deleteResponse.status).toBe(204)
@@ -456,6 +456,7 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     })
+    expect(queryResponse.status).toBe(200)
     const [queriedAsset] = await queryResponse.json()
     const updateResponse = await fetch(`${baseUrl}/assets/asset-1`, {
       method: 'PUT',
@@ -688,8 +689,8 @@ describe('EDC BFF server', () => {
 
     const readOnlyProxyDelete = await send(`${baseUrl}/assets/a1`, userToken, 'DELETE')
     const userDelete = await send(`${adminProxyUrl}/assets/a1`, userToken, 'DELETE')
-    const userStatus = await (await send(`${adminProxyUrl}/status`, userToken)).json()
-    const adminStatus = await (await send(`${adminProxyUrl}/status`, adminToken)).json()
+    const userStatus = await send(`${adminProxyUrl}/status`, userToken)
+    const adminStatus = await send(`${adminProxyUrl}/status`, adminToken)
     const adminDelete = await send(`${adminProxyUrl}/assets/a1`, adminToken, 'DELETE')
 
     expect(readOnlyProxyDelete.status).toBe(403)
@@ -697,8 +698,10 @@ describe('EDC BFF server', () => {
     expect(userDelete.status).toBe(403)
     await expect(userDelete.json()).resolves.toMatchObject({ code: 'EDC_MANAGEMENT_WRITE_ROLE_MISSING' })
     // The status tells each user what they may do, so the UI offers writes only to users with the role
-    expect(userStatus).toMatchObject({ id: 'admin', managementWritesAllowed: false })
-    expect(adminStatus).toMatchObject({ id: 'admin', managementWritesAllowed: true })
+    expect(userStatus.status).toBe(200)
+    await expect(userStatus.json()).resolves.toMatchObject({ id: 'admin', managementWritesAllowed: false })
+    expect(adminStatus.status).toBe(200)
+    await expect(adminStatus.json()).resolves.toMatchObject({ id: 'admin', managementWritesAllowed: true })
     expect(adminDelete.status).toBe(204)
     expect(upstream.requests.filter(request => request.url !== '/certs')).toMatchObject([
       { method: 'DELETE', url: '/management/v3/assets/a1' },
@@ -809,7 +812,7 @@ describe('EDC BFF server', () => {
       response.statusCode = 404
       response.end(JSON.stringify({ error: 'not found' }))
     })
-    await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
 
@@ -838,7 +841,7 @@ describe('EDC BFF server', () => {
     }
 
     server = createEdcBffServer(config)
-    await new Promise<void>(resolve => server?.listen(0, resolve))
+    await new Promise<void>(resolve => server?.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
 
@@ -851,9 +854,8 @@ describe('EDC BFF server', () => {
         limit: 10,
       }),
     })
-    const payload = await response.json()
-
     expect(response.status).toBe(200)
+    const payload = await response.json()
     expect(payload).toMatchObject({
       data: { result: [{ id: 'aas-1' }] },
       edc: {
@@ -924,7 +926,7 @@ describe('EDC BFF server', () => {
       response.statusCode = 404
       response.end(JSON.stringify({ error: 'not found' }))
     })
-    await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
 
@@ -953,7 +955,7 @@ describe('EDC BFF server', () => {
     }
 
     server = createEdcBffServer(config)
-    await new Promise<void>(resolve => server?.listen(0, resolve))
+    await new Promise<void>(resolve => server?.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
     const response = await fetch(`http://127.0.0.1:${port}/api/catena-x/edc/default/submodels/fetch`, {
@@ -973,9 +975,8 @@ describe('EDC BFF server', () => {
         },
       }),
     })
-    const payload = await response.json()
-
     expect(response.status).toBe(200)
+    const payload = await response.json()
     expect(payload).toMatchObject({
       data: {
         id: 'urn:example:submodel:1',
@@ -1004,7 +1005,7 @@ describe('EDC BFF server', () => {
         invalidValue: null,
       }]))
     })
-    await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
     const baseUrl = await startBffServer(upstreamPort, ['https://counterparty-dsp.test/api/v1/dsp'])
@@ -1018,9 +1019,8 @@ describe('EDC BFF server', () => {
         subprotocolBody: 'id=submodel-asset;dspEndpoint=https://counterparty-dsp.test/api/v1/dsp',
       }),
     })
-    const payload = await response.json()
-
     expect(response.status).toBe(502)
+    const payload = await response.json()
     expect(payload).toMatchObject({
       error: 'Catalog request failed (502)',
       code: 'CATALOG_REQUEST_FAILED',
@@ -1055,7 +1055,7 @@ describe('EDC BFF server', () => {
         response.end(JSON.stringify(managementResponses[request.url ?? ''] ?? { error: 'unexpected request' }))
       })
     })
-    await new Promise<void>(resolve => upstreamServer?.listen(0, resolve))
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
     const baseUrl = await startBffServer(upstreamPort, ['https://counterparty-dsp.test/api/v1/dsp'], {
@@ -1132,9 +1132,8 @@ describe('EDC BFF server', () => {
         data,
       }),
     })
-    const payload = await response.json()
-
     expect(response.status).toBe(200)
+    const payload = await response.json()
     expect(payload).toMatchObject({
       data: { received: true },
       edc: { assetId: 'push-asset', transferProcessId: 'push-transfer-1' },
