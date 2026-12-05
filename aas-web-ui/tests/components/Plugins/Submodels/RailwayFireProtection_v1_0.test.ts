@@ -107,17 +107,17 @@ describe('RailwayFireProtection_v1_0', () => {
 
       const tile = wrapper.findAll('[aria-haspopup="dialog"]')[1]
       await tile.trigger('click')
-      await flushPromises()
-      await new Promise(resolve => setTimeout(resolve, 50))
-      await flushPromises()
+      const dialog = await vi.waitFor(() => {
+        const element = document.body.querySelector('.rfp-details')
+        expect(element).not.toBeNull()
+        return element
+      })
 
       // The dialog zooms out of the clicked tile, which is no target of the dialog, so the tiles' panel keeps scrolling
       const details = wrapper.findAllComponents(VDialog).find(dialog => dialog.props('modelValue'))
       expect(details?.props('transition')).toMatchObject({ target: tile.element })
       expect(details?.props('target')).toBeUndefined()
 
-      const dialog = document.body.querySelector('.rfp-details')
-      expect(dialog).not.toBeNull()
       // Styled like the other dialogs: bordered card, title bar on the card header background with the close button
       expect(dialog?.classList.contains('v-card--border')).toBe(true)
       expect(dialog?.querySelector('.v-card-title.bg-cardHeader [aria-label="Close"]')).not.toBeNull()
