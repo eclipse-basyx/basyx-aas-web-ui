@@ -179,9 +179,10 @@ With these values:
 | `edc-admin` only | no, every request needs `catena-xplorer` | no | no |
 
 - Every request needs one of `CX_EDC_BFF_REQUIRED_ROLES`. A write needs one of its own roles as well.
-- The backend reads the roles from the `roles`, `realm_access.roles` and `resource_access.*.roles` claims and the `scope` of the access token. In Keycloak, assign them as realm or client roles.
 - If a write flag is `true` without its roles, the backend doesn't start, and `docker compose logs aas-web-ui` names the missing variable. Leave out the write lines to keep the UI read-only for everyone.
 - The Eclipse Dataspace Connector module offers create, edit and delete, and enables **Send Data**, only to users who may do so.
+
+How the backend checks each request, and which token claims it reads the roles from: [Authorization](../../Docs/CatenaXEdcBffDevelopment.md#5-authorization).
 
 In `basyx-infra.yml`:
 
@@ -236,6 +237,8 @@ In the browser:
 
 ## Troubleshooting
 
+The [error table of the BFF guide](../../Docs/CatenaXEdcBffDevelopment.md#8-troubleshooting) lists every error code with its cause and fix. The most common ones in this example:
+
 `401` from `/api/catena-x/edc/...`:
 
 - This should only happen when `CX_EDC_BFF_AUTH_MODE=jwt`.
@@ -245,9 +248,7 @@ In the browser:
 
 `403` from `/api/catena-x/edc/...`:
 
-- `JWT role missing`: the token has none of `CX_EDC_BFF_REQUIRED_ROLES`.
-- `EDC_MANAGEMENT_WRITES_DISABLED` or `EDC_DATA_PUSH_DISABLED`: the write is not allowed. Set `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES` or `CX_EDC_DEFAULT_ALLOW_DATA_PUSH` to `true`.
-- `EDC_MANAGEMENT_WRITE_ROLE_MISSING` or `EDC_DATA_PUSH_ROLE_MISSING`: the write is allowed, but the user has none of `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES` or `CX_EDC_DEFAULT_DATA_PUSH_ROLES`.
+- The `code` of the answer names the check that failed, e.g. `JWT_ROLE_MISSING` or `EDC_MANAGEMENT_WRITE_ROLE_MISSING`. See the [error table](../../Docs/CatenaXEdcBffDevelopment.md#8-troubleshooting).
 
 Container restarts after switching to `jwt`:
 
