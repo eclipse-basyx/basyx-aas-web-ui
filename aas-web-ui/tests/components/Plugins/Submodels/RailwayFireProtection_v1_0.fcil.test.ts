@@ -31,8 +31,10 @@ import {
   xlsxBytes,
 } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/xlsxTemplate'
 import { downloadFcilTemplate } from '../../../helpers/unifeTemplates'
+import { type TestCell, testWorkbook } from '../../../helpers/xlsxWorkbook'
 
-// UNIFE FCIL template, loaded from unife.org (not redistributable, so not in the repository); skipped when offline
+// UNIFE FCIL template, loaded from unife.org (not redistributable, so not in the repository). Without it, the tests
+// that need it are skipped, except in CI, where loading fails; the tests with a test workbook run either way.
 const template = await downloadFcilTemplate()
 const catalogue = template ? readFcilCatalogue(openXlsx(template.slice())) : undefined
 
@@ -105,6 +107,44 @@ function sampleData (): RailwayFireProtectionData {
   }
 }
 
+/** Requirement sets without tests, each filling one row */
+function untestedData (count: number): RailwayFireProtectionData {
+  return {
+    ...sampleData(),
+    requirementsSets: Array.from({ length: count }, (_, index) =>
+      requirementsSet(index, `R${String(index).padStart(3, '0')}`, 'Compliant: Hazard Level 1', null)),
+    reports: [],
+  }
+}
+
+/** Columns `fcilRows` fills for a requirement set without tests */
+const UNTESTED_COLUMNS = ['N', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'AJ', 'BY', 'CA']
+
+/**
+ * A workbook with only the cells of the FCIL template that `fillFcilTemplate` checks and writes: document number
+ * and revision on the cover sheet, and as input cells K27 and F36 there, O6 of "FCIL" and its rows 11 to 481
+ * in AK and the columns of requirement sets without tests. `fcilCells` replaces or adds cells of "FCIL".
+ */
+function testTemplate (fcilCells: Record<string, TestCell> = {}, options: { calcChain?: boolean } = {}): Uint8Array {
+  const fcil: Record<string, TestCell> = { O6: { fill: 'input' } }
+  for (let row = 11; row <= 481; row++) {
+    for (const column of ['AK', ...UNTESTED_COLUMNS]) {
+      fcil[`${column}${row}`] = { fill: 'input' }
+    }
+  }
+  return testWorkbook({
+    'Cover Sheet': {
+      M5: { text: 'UNIFE Doc TGFS.06' },
+      M6: { text: 'Revision: 06' },
+      K27: { fill: 'cover-input' },
+      F36: { fill: 'cover-input' },
+    },
+    'FCIL': { ...fcil, ...fcilCells },
+    'Requirements': {},
+    'EN45545 classifications': {},
+  }, options)
+}
+
 /** Text and formula of the cells of a worksheet in the generated file */
 function readSheet (files: Record<string, Uint8Array>, path: string) {
   const sheet = new DOMParser().parseFromString(strFromU8(files[path]!), 'application/xml')
@@ -131,6 +171,33 @@ describe('xlsxTemplate', () => {
     expect(shiftFormula('IF(V11="",T11*X11,V11*X11)', 2, 0)).toBe('IF(V13="",T13*X13,V13*X13)')
     expect(shiftFormula('IF(HL="HL1",HL1Set,$A$1+A$1+$A1)', 1, 1)).toBe('IF(HL="HL1",HL1Set,$A$1+B$1+$A2)')
     expect(shiftFormula('SUM(B11:B481)&"A1"&\'Sheet A1\'!C3', 1, 0)).toBe('SUM(B12:B482)&"A1"&\'Sheet A1\'!C4')
+  })
+
+  it('reads the fill of a cell as RGB, legacy palette or theme colour', () => {
+    const xlsx = openXlsx(testWorkbook({ Sheet: { A1: { fill: 'input' }, A2: { fill: 'cover-input' }, A3: { fill: 'theme' }, A4: {} } }))
+    const sheet = worksheet(xlsx, 'Sheet')
+    expect(['A1', 'A2', 'A3', 'A4', 'A5'].map(reference => cellFill(xlsx, sheet, reference)))
+      .toEqual(['rgb:FFFFFF99', 'indexed:43', 'theme:4', '', ''])
+  })
+
+  it('writes out a shared formula into the other cells before overwriting the cell holding its text, in a test workbook', () => {
+    const xlsx = openXlsx(testWorkbook({
+      Sheet: {
+        A1: { formula: '<f t="shared" ref="A1:B3" si="0">C1*$D$1</f>', value: '2' },
+        A3: { formula: '<f t="shared" si="0"/>', value: '6' },
+        B2: { formula: '<f t="shared" si="0"/>' },
+        E1: { formula: '<f t="shared" ref="E1:E2" si="1">C1+1</f>' },
+        E2: { formula: '<f t="shared" si="1"/>' },
+      },
+    }))
+    setCell(worksheet(xlsx, 'Sheet'), 'A1', 'Total')
+    const files = unzipSync(xlsxBytes(xlsx))
+    const sheet = readSheet(files, 'xl/worksheets/sheet1.xml')
+    expect(sheet('A1')).toEqual({ text: 'Total', formula: '' })
+    expect(sheet('A3').formula).toBe('C3*$D$1')
+    expect(sheet('B2').formula).toBe('D2*$D$1')
+    // Another shared formula stays shared
+    expect(strFromU8(files['xl/worksheets/sheet1.xml']!)).toContain('<c r="E2"><f t="shared" si="1"/></c>')
   })
 
   it.skipIf(!template)('reads the fill of a cell', () => {
@@ -300,11 +367,50 @@ describe.skipIf(!catalogue)('fcilRows', () => {
   })
 })
 
-describe('fillFcilTemplate with another file', () => {
+describe('fillFcilTemplate with a test workbook', () => {
   it('rejects a file that is not the FCIL template', () => {
     const message = 'The file is not the English UNIFE FCIL template TGFS.06, revision 06.'
     expect(() => fillFcilTemplate(new Uint8Array([1, 2, 3]), sampleData())).toThrow(message)
     expect(() => fillFcilTemplate(zipSync({ 'xl/workbook.xml': new Uint8Array() }), sampleData())).toThrow(message)
+    const otherRevision = testWorkbook({ 'Cover Sheet': { M5: { text: 'UNIFE Doc TGFS.06' }, M6: { text: 'Revision: 05' } } })
+    expect(() => fillFcilTemplate(otherRevision, sampleData())).toThrow(message)
+  })
+
+  it('fills the cover sheet and all rows from 11 to 481, and clears the sample product categories and hazard level', () => {
+    const files = unzipSync(fillFcilTemplate(testTemplate({
+      O6: { fill: 'input', text: 'HL2' },
+      AK11: { fill: 'input', text: 'Sample category' },
+    }), untestedData(471)))
+    const cover = readSheet(files, 'xl/worksheets/sheet1.xml')
+    const fcil = readSheet(files, 'xl/worksheets/sheet2.xml')
+    expect(cover('K27').text).toBe('Example power socket module')
+    expect(cover('F36').text).toBe('Example Rail Components GmbH')
+    expect(fcil('CA11').text).toBe('Requirement set R000')
+    expect(fcil('T11').text).toBe('12.324')
+    expect(fcil('CA481').text).toBe('Requirement set R470')
+    expect(fcil('O6').text).toBeUndefined()
+    expect(fcil('AK11').text).toBeUndefined()
+  })
+
+  it('fails with a row limit error, not a template error, if the rows do not fit the template', () => {
+    const fill = () => fillFcilTemplate(testTemplate(), untestedData(472))
+    expect(fill).toThrow(FcilRowLimitError)
+    expect(fill).toThrow('These requirement sets need 472 rows, but the FCIL template has only 471 (rows 11 to 481).')
+  })
+
+  it('writes no cell that is not an input cell (yellow) of the template', () => {
+    expect(() => fillFcilTemplate(testTemplate({ CA12: { fill: 'lookup' } }), untestedData(2)))
+      .toThrow('Cell CA12 is no input cell of the FCIL template.')
+    expect(() => fillFcilTemplate(testTemplate({ AK300: {} }), untestedData(1)))
+      .toThrow('Cell AK300 is no input cell of the FCIL template.')
+  })
+
+  it('makes Excel recalculate and rebuild the calculation chain', () => {
+    const files = unzipSync(fillFcilTemplate(testTemplate({}, { calcChain: true }), untestedData(1)))
+    expect(files['xl/calcChain.xml']).toBeUndefined()
+    expect(strFromU8(files['xl/workbook.xml']!)).toContain('fullCalcOnLoad="1"')
+    expect(strFromU8(files['[Content_Types].xml']!)).not.toContain('calcChain')
+    expect(strFromU8(files['xl/_rels/workbook.xml.rels']!)).not.toContain('calcChain')
   })
 })
 
@@ -347,20 +453,5 @@ describe.skipIf(!template)('fillFcilTemplate', () => {
     expect(full('CA481').text).toMatch(/^Requirement set R470\n/)
     expect(full('AP481').text).toBe('0')
     expect(full('BT481').text).toBe('5')
-  })
-
-  it('fails with a row limit error, not a template error, if the rows do not fit the template', () => {
-    const data = sampleData()
-    data.requirementsSets = Array.from({ length: 472 }, (_, index) => requirementsSet(index, `R${index}`, 'HL1', null))
-    const fill = () => fillFcilTemplate(templateBytes(), data)
-    expect(fill).toThrow(FcilRowLimitError)
-    expect(fill).toThrow('These requirement sets need 472 rows, but the FCIL template has only 471 (rows 11 to 481).')
-  })
-
-  it('makes Excel recalculate and rebuild the calculation chain', () => {
-    expect(files['xl/calcChain.xml']).toBeUndefined()
-    expect(strFromU8(files['xl/workbook.xml']!)).toContain('fullCalcOnLoad="1"')
-    expect(strFromU8(files['[Content_Types].xml']!)).not.toContain('calcChain')
-    expect(strFromU8(files['xl/_rels/workbook.xml.rels']!)).not.toContain('calcChain')
   })
 })

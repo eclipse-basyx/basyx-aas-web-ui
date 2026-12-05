@@ -1,33 +1,62 @@
+import { createHash } from 'node:crypto'
+
 /**
  * Downloads the UNIFE "Fire Certificate Inventory List" template (TGFS.06, revision 06, English) from unife.org
- * at test time. UNIFE's terms of use do not allow redistributing it, so it is not part of this repository;
- * without network access the dependent tests are skipped.
+ * at test time. UNIFE's terms of use do not allow redistributing it, so it is not part of this repository.
+ * Locally, the dependent tests are skipped if the template cannot be loaded; in CI (`CI` set) the test run
+ * fails instead, so that a moved or changed file does not leave the export untested.
  */
 
 export const FCIL_TEMPLATE_URL
   = 'https://www.unife.org/wp-content/uploads/2025/05/Fire_Certificate_Inventory_List_Template_TGFS_06_English.xlsx'
 
+/** SHA-256 of the template the tests expect; another file at the URL counts as not available */
+export const FCIL_TEMPLATE_SHA256 = '0c7de464e46b4841053d82874137d1ddf26a41d7812399a91943481906e2c49b'
+
 let cached: Promise<Uint8Array | null> | undefined
 
 /**
- * The template, or null if it cannot be loaded.
- * Logs a warning on HTTP errors, timeouts and missing network access.
+ * The template, or null if it cannot be loaded or is not the expected file; in CI, it fails instead of returning null.
+ * Logs a warning on HTTP errors, timeouts, missing network access and another file.
  */
 export function downloadFcilTemplate (timeoutMs = 15_000): Promise<Uint8Array | null> {
-  cached ??= fetchTemplate(timeoutMs)
+  cached ??= loadTemplate(timeoutMs)
   return cached.then(bytes => bytes?.slice() ?? null)
 }
 
-async function fetchTemplate (timeoutMs: number): Promise<Uint8Array | null> {
+async function loadTemplate (timeoutMs: number): Promise<Uint8Array | null> {
+  const template = await fetchTemplate(timeoutMs)
+  if (template instanceof Uint8Array) {
+    return template
+  }
+  const message = `UNIFE FCIL template not available (${template}): ${FCIL_TEMPLATE_URL}`
+  if (inCi()) {
+    throw new Error(`${message}. The FCIL tests need it in CI.`)
+  }
+  console.warn(message)
+  return null
+}
+
+/** The template, or why it is not available */
+async function fetchTemplate (timeoutMs: number): Promise<Uint8Array | string> {
+  let bytes: Uint8Array
   try {
     const response = await fetch(FCIL_TEMPLATE_URL, { signal: AbortSignal.timeout(timeoutMs) })
     if (!response.ok) {
-      console.warn(`UNIFE FCIL template not available (HTTP ${response.status}): ${FCIL_TEMPLATE_URL}`)
-      return null
+      return `HTTP ${response.status}`
     }
-    return new Uint8Array(await response.arrayBuffer())
+    bytes = new Uint8Array(await response.arrayBuffer())
   } catch (error) {
-    console.warn(`UNIFE FCIL template not available (${(error as Error).message}): ${FCIL_TEMPLATE_URL}`)
-    return null
+    return (error as Error).message
   }
+  const hash = createHash('sha256').update(bytes).digest('hex')
+  return hash === FCIL_TEMPLATE_SHA256
+    ? bytes
+    : `another file, SHA-256 ${hash} instead of ${FCIL_TEMPLATE_SHA256}; check it and update FCIL_TEMPLATE_SHA256`
+}
+
+/** `CI` is set, as by GitHub Actions, and not to "false" or "0" */
+function inCi (): boolean {
+  const value = process.env.CI?.trim().toLowerCase()
+  return !!value && value !== 'false' && value !== '0'
 }
