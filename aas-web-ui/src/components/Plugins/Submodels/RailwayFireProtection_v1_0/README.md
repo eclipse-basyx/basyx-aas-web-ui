@@ -15,7 +15,7 @@ https://admin-shell.io/idta/cds/RailwayFireProtection/1
    - Product designation, manufacturer, order code and article number.
    - Material name and manufacturer, and the tested material combination.
    - `MaterialCharacteristics` (an index from 0 to 100) as a read-only slider, as a range when min and max differ.
-   - Total and combustible mass per unit, with a donut chart of the combustible share. The chart is left out when a mass is missing, isn't a number, or the combustible mass exceeds the total.
+   - Total and combustible mass per unit, with a donut chart of the combustible share. The masses are `xs:float`, so `12.324`, `.5`, `+1.5` and `1.0E-4` are read, and a decimal comma (`1,543`) too. The chart is left out when a mass is missing or isn't a number, and replaced by a note when the combustible mass exceeds the total.
 2. **Requirement sets**, one tile each
    - Named by the requirement set code in the `Requirement` value (e.g. `R22`), otherwise by its idShort or `Set N`.
    - Sorted naturally by name (R1, R2, … R10), whatever the order in the submodel.
@@ -25,7 +25,7 @@ https://admin-shell.io/idta/cds/RailwayFireProtection/1
    - Filter chips above the tiles, one per hazard level that occurs, with its count.
 3. **Details dialog**, opened by clicking a tile
    - The full requirement text and the hazard level, with the original value when it differs from the standard label.
-   - One card per linked report: report document (preview for PDFs and images, download), comment, a table of all tests (procedure, result, date, report number) and the laboratory (name, accreditation, author, address, email, phone, website).
+   - One card per linked report: report document (preview for PDFs and images, decided by the file's `contentType` only, and download), comment, a table of all tests (procedure, result, date, report number) and the laboratory (name, accreditation, author, address, email, phone, website).
    - A note on each report whose reference was repaired, and a warning with the key chain for each reference that couldn't be resolved. External references are shown as links.
    - The dialog zooms out of its tile and back into it when closed (Vuetify's dialog transition). Users who prefer reduced motion get a fade. On phones the dialog is fullscreen.
 4. **FCIL download**, in the header of the requirement sets card
@@ -79,7 +79,7 @@ Multi-language values are shown in English, otherwise in the first language avai
 
 The official IDTA 02102 example has a few flaws, so the parser is lenient:
 
-- **Lookup by idShort first.** A child is found by its idShort (a numeric suffix such as `Report01` is accepted), and only then by its semanticId. The example gives some elements the wrong semanticId, e.g. `LabInformation` has the one of `ReportComment`.
+- **Lookup by idShort first.** A child is found by its idShort (a numeric suffix such as `Report01` is accepted), and only then by its semanticId (`…/<name>`, optionally followed by version and revision). The example gives some elements the wrong semanticId, e.g. `LabInformation` has the one of `ReportComment`. The lookup is [`child`](../shared/submodelElements.ts), shared with the Models3D plugin.
 - **Quoted values.** One pair of surrounding quotes is removed, since the example stores some strings with literal quotes (`"Compliant: Hazard Level 3"`).
 - **Broken report references.** Each `ReportReference` is resolved by [`resolveReportLink`](utils/parseRailwayFireProtection.ts) to one of four statuses:
 
@@ -100,7 +100,7 @@ UNIFE grants no licence for the template, and its [terms of use](https://www.uni
 
 1. The first export opens a dialog that links to the UNIFE page. The user downloads the template there and selects it.
 2. The selected file is checked: the *Cover Sheet* must name `TGFS.06` and `Revision: 06`. The cell layout differs between revisions and languages, so other files are rejected, including the German version.
-3. The export runs in the browser. Only if it succeeds, or fails only because the requirement sets need more rows than the template has (see [Filled cells](#filled-cells)), is the template remembered in the browser's IndexedDB ([`templateStorage.ts`](utils/templateStorage.ts)), so later exports download directly. *Choose another FCIL template* replaces it. Where IndexedDB is unavailable, e.g. in a private window, the template is asked for again next time.
+3. The export runs in the browser. Only if it succeeds, or fails only because the requirement sets need more rows than the template has (see [Filled cells](#filled-cells)), is the template remembered in the browser's IndexedDB ([`templateStorage.ts`](utils/templateStorage.ts)), so later exports download directly. *Choose another FCIL template* replaces it. Where IndexedDB is unavailable, e.g. in a private window, the export still runs, a warning says that the template could not be remembered, and it is asked for again next time.
 
 The template never leaves the user's browser.
 
@@ -118,7 +118,7 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | P (Part name) | `ManufacturerProductDesignation` |
 | Q, R (Material and manufacturer name) | `MaterialName`, `MaterialManufacturer` |
 | S (Material characteristics) | `MaterialCharacteristics`, e.g. `70 – 85` |
-| T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers, each with `Unit`; not in continuation rows |
+| T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers (a value that isn't one is written as text), each with `Unit`; not in continuation rows |
 | X (Quantity per product) | `1`: the submodel describes one product, so the template's combustible mass per product (Y) equals the combustible mass per unit; not in continuation rows |
 | AJ (Material tested) | `TestedMaterialCombinationDescription` |
 | AK (Product category) | Only if the test methods the procedures name leave exactly one, see below |
@@ -138,7 +138,7 @@ The template looks up the requirement set (AM) and the test methods from the pro
 2. **Test methods → requirement sets.** A requirement set fits if, at the row's hazard level, every method it requires has a test and every test belongs to it. Methods in parentheses or without a limit (`CITG: -`) are optional; `T02/T04` accepts either. These rules come from the template's *Requirements* sheet. If the template knows the requirement set named in `Requirement` (e.g. `R10`), only that one is kept.
 3. **Requirement sets → product categories**, from the template's *EN45545 classifications* sheet. The names are written exactly as in the template's list.
 
-If exactly one product category is left, it goes into AK and the template fills the grey columns. Otherwise the candidates are listed in CA; if none of the test procedures names a test method, CA says so. In the official example none of the requirement sets has a single candidate: R10 leaves IN1C and IN15, R24 leaves EL9 (R24) and *Grouping Rule 2*, R26 leaves EL9 (R26) and EL10.
+If exactly one product category is left, it goes into AK and the template fills the grey columns. Otherwise the candidates are listed in CA; if none of the test procedures names a test method, CA says so. Often more than one is left: R10 at HL3 with T04, T10.03 and T11.02 leaves IN1C and IN15, R24 at HL1 with T01 leaves EL9 (R24) and *Grouping Rule 2*, R26 at HL2 with T17 leaves EL9 (R26) and EL10.
 
 A procedure without a code, e.g. `EN ISO 9239-1`, is matched by the number of its test standard (EN ISO 9239-1 → T04), and CA lists the product categories the steps above leave with these methods. They never go into AK: the list of test standards isn't part of the template, and hasn't been checked against EN 45545-2 Table 4 yet.
 
@@ -166,7 +166,7 @@ RailwayFireProtection_v1_0/
     ├── parseRailwayFireProtection.ts   Submodel → data model, report reference resolution
     ├── hazardLevel.ts                  Hazard level parsing and display metadata
     ├── presentation.ts                 Sorting, filtering, counting and label helpers
-    ├── text.ts                         Quote stripping, language selection
+    ├── text.ts                         Quote stripping
     ├── fcilExport.ts                   Data model → FCIL rows, fills the template
     ├── fcilClassification.ts           Product category from the tests
     ├── xlsxTemplate.ts                 Writes cells into an XLSX file's XML
@@ -174,6 +174,8 @@ RailwayFireProtection_v1_0/
 ```
 
 `fcilExport.ts` and the ZIP library `fflate` are loaded only when the user downloads an FCIL.
+
+The entry component takes the height of the visualization panel from [`useVisualizationPanelHeight`](../../../../composables/useVisualizationPanelHeight.ts), like `SubmodelElementVisualization.vue`.
 
 `main.ts` loads every `.vue` file below `Plugins/Submodels`, but registers only components with a `semanticId`. The sub-components therefore must not declare one.
 
@@ -185,6 +187,8 @@ pnpm test:run tests/components/Plugins/Submodels/RailwayFireProtection_v1_0
 
 - [`RailwayFireProtection_v1_0.parser.test.ts`](../../../../../tests/components/Plugins/Submodels/RailwayFireProtection_v1_0.parser.test.ts): the parser, report reference resolution, hazard levels and presentation helpers.
 - [`RailwayFireProtection_v1_0.test.ts`](../../../../../tests/components/Plugins/Submodels/RailwayFireProtection_v1_0.test.ts): the mounted plugin, from the empty state to opening the details of a tile.
+- [`RailwayFireProtection_v1_0.report.test.ts`](../../../../../tests/components/Plugins/Submodels/RailwayFireProtection_v1_0.report.test.ts): the report card, whose preview depends on the content type only, not on the file name.
 - [`RailwayFireProtection_v1_0.fcil.test.ts`](../../../../../tests/components/Plugins/Submodels/RailwayFireProtection_v1_0.fcil.test.ts): the FCIL export, from reading the template to the filled workbook.
+- [`RailwayFireProtection_v1_0.fcilDownload.test.ts`](../../../../../tests/components/Plugins/Submodels/RailwayFireProtection_v1_0.fcilDownload.test.ts): the download button with the export and the template storage mocked: no stored template opens the dialog, an invalid template shows the error, a row limit error shows the snackbar, and unavailable storage shows a warning.
 
 The first two use the submodel of the official IDTA 02102 example, kept as a local fixture under CC BY 4.0 (source and attribution in [`fixtures/README.md`](../../../../../tests/components/Plugins/Submodels/fixtures/README.md)). The FCIL tests download the UNIFE template from unife.org with [`tests/helpers/unifeTemplates.ts`](../../../../../tests/helpers/unifeTemplates.ts), because UNIFE's terms of use do not allow redistributing it. The download must match a pinned SHA-256; if UNIFE publishes a new file, check it and update `FCIL_TEMPLATE_SHA256`. Without the template, the tests that need it are skipped locally, but fail the run in CI (environment variable `CI` set). The cell writing itself (input cell check, shared formulas, row limit, calculation chain) is also tested offline, on a small workbook built by [`tests/helpers/xlsxWorkbook.ts`](../../../../../tests/helpers/xlsxWorkbook.ts) that has only the cells of the template the export reads and writes.
