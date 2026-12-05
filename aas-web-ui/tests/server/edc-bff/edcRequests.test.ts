@@ -1014,6 +1014,43 @@ describe('EDC BFF request helpers', () => {
     )).rejects.toMatchObject({ name: 'AbortError' })
   })
 
+  it('reports a binary data plane response as a failed data plane request instead of garbling it', async () => {
+    // The start of a PDF: its second line holds bytes that are no UTF-8
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])
+    const options = (status: number) => ({
+      fetchFn: createDataPlaneFetchMock(
+        'https://data-plane.test/api/public',
+        async () => new Response(pdf, { status, headers: { 'Content-Type': 'application/pdf' } }),
+      ) as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    await expect(fetchData(createProxyConfig(), dataRequest, options(200)))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_NOT_TEXT', message: 'Data plane fetch failed (binary response)' })
+    // A failed status still wins over the body
+    await expect(fetchData(createProxyConfig(), dataRequest, options(500)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane fetch failed (500)' })
+  })
+
+  it('decodes UTF-8 text of a data plane split across chunks', async () => {
+    const text = new TextEncoder().encode('Grüße')
+    const dataPlane = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      start (controller) {
+        // Splits the two bytes of the ü
+        controller.enqueue(text.slice(0, 3))
+        controller.enqueue(text.slice(3))
+        controller.close()
+      },
+    }), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }))
+      .resolves
+      .toMatchObject({ status: 200, data: 'Grüße' })
+  })
+
   it('stops reading a data plane response after 16 MiB', async () => {
     const chunk = new Uint8Array(1024 * 1024).fill(0x61)
     let readChunks = 0

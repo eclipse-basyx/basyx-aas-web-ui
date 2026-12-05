@@ -738,8 +738,8 @@ export async function forwardToEdc (
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
-    const text = await readBodyText(response, 'EDC response is too large', 'EDC_RESPONSE_TOO_LARGE')
-    const data = parseBodyText(text, response)
+    const responseBody = await readBody(response, 'EDC response is too large', 'EDC_RESPONSE_TOO_LARGE')
+    const data = parseBodyText(new TextDecoder().decode(responseBody), response)
 
     return {
       status: response.status,
@@ -1148,7 +1148,7 @@ async function requestEdrData (
   failureMessage: string,
   fetchFn: typeof fetch,
 ): Promise<EdcTransferResult> {
-  const { response, text } = await requestDataPlane(proxy, url, {
+  const { response, body } = await requestDataPlane(proxy, url, {
     ...init,
     headers: {
       Authorization: trimString(access.dataAddress.authorization),
@@ -1161,6 +1161,19 @@ async function requestEdrData (
     // The body is left out on purpose: it comes from the provider's backend and can hold internal details
     // (e.g. stack traces or host names) the consumer shouldn't see. The provider finds the cause in its data plane log.
     throw createHttpError(`${failureMessage} (${response.status})`, 502)
+  }
+
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(body)
+  } catch {
+    // Decoding binary content as UTF-8 would garble it, e.g. a PDF or CAD file of the asset
+    throw createHttpError(
+      `${failureMessage} (binary response)`,
+      502,
+      'The data plane answered with content that is not UTF-8 text, e.g. a PDF or an image. The BFF passes on only text and JSON.',
+      'DATA_PLANE_RESPONSE_NOT_TEXT',
+    )
   }
 
   let data: unknown
@@ -1185,14 +1198,15 @@ async function requestEdrData (
 /**
  * Calls the data plane endpoint of an EDR. The provider chooses this endpoint, so it has to be on the data plane allowlist,
  * redirects aren't followed (they could lead past the allowlist), and the request ends after `requestTimeoutMs`.
- * The body is read within that time, up to `maxResponseBytes`, but not parsed, so the caller can check the status first.
+ * The body is read within that time, up to `maxResponseBytes`, but neither decoded nor parsed, so the caller can check
+ * the status first.
  */
 async function requestDataPlane (
   proxy: EdcProxyConfig,
   url: string,
   init: RequestInit,
   fetchFn: typeof fetch,
-): Promise<{ response: Response, text: string }> {
+): Promise<{ response: Response, body: Uint8Array }> {
   if (!isDataPlaneAddressAllowed(proxy, url)) {
     throw createHttpError(
       'Data plane address is not allowed by the EDC proxy allowlist',
@@ -1216,7 +1230,7 @@ async function requestDataPlane (
         'DATA_PLANE_REDIRECT_REFUSED',
       )
     }
-    return { response, text: await readBodyText(response, 'Data plane response is too large', 'DATA_PLANE_RESPONSE_TOO_LARGE') }
+    return { response, body: await readBody(response, 'Data plane response is too large', 'DATA_PLANE_RESPONSE_TOO_LARGE') }
   } finally {
     clearTimeout(timeout)
   }
@@ -1387,40 +1401,39 @@ function transferFetch (options: EdcTransferOptions): typeof fetch {
 }
 
 /**
- * Reads the body text of a response of the EDC or a data plane, at most `maxResponseBytes`.
+ * Reads the body of a response of the EDC or a data plane, at most `maxResponseBytes`.
  * A larger body is a bad response of the other side (502): reading ends there, so it doesn't fill the memory of the BFF.
  */
-async function readBodyText (response: Response, message: string, code: string): Promise<string> {
+async function readBody (response: Response, message: string, code: string): Promise<Uint8Array> {
   const tooLarge = () => createHttpError(
     message,
     502,
     `The response is larger than ${maxResponseBytes / (1024 * 1024)} MiB, the most the BFF reads.`,
     code,
   )
-  // A compressed body is smaller than the text, so a Content-Length above the limit is enough to stop
+  // A compressed body is smaller than its decompressed form, so a Content-Length above the limit is enough to stop
   if (Number(response.headers.get('content-length')) > maxResponseBytes) {
     await response.body?.cancel()
     throw tooLarge()
   }
   if (!response.body) {
-    return ''
+    return new Uint8Array()
   }
 
   const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let text = ''
+  const chunks: Uint8Array[] = []
   let totalBytes = 0
   for (;;) {
     const { done, value } = await reader.read()
     if (done) {
-      return text + decoder.decode()
+      return Buffer.concat(chunks, totalBytes)
     }
     totalBytes += value.byteLength
     if (totalBytes > maxResponseBytes) {
       await reader.cancel()
       throw tooLarge()
     }
-    text += decoder.decode(value, { stream: true })
+    chunks.push(value)
   }
 }
 
