@@ -1,17 +1,4 @@
-import { ESLint } from 'eslint'
-
-const eslint = new ESLint({ cwd: process.cwd() })
-const eslintWithFixes = new ESLint({ cwd: process.cwd(), fix: true })
-
-async function lintRule (code: string, filePath: string, ruleId: string) {
-  const [result] = await eslint.lintText(code, { filePath })
-  return result.messages.filter(message => message.ruleId === ruleId)
-}
-
-async function applyLintFixes (code: string, filePath: string) {
-  const [result] = await eslintWithFixes.lintText(code, { filePath })
-  return result.output ?? code
-}
+import { applyLintFixes, lintRule } from '../helpers/eslintRules'
 
 describe('Vue API auto-import restrictions', () => {
   const ruleId = 'basyx/no-redundant-auto-imported-vue-api'
