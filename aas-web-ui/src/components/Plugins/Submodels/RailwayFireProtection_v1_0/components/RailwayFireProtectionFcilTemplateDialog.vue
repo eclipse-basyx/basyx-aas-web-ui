@@ -1,9 +1,18 @@
 <template>
-  <v-dialog v-model="open" max-width="600">
-    <v-card>
-      <v-card-title class="text-body-large">FCIL template</v-card-title>
+  <v-dialog v-model="open" :fullscreen="isMobile" :max-width="isMobile ? undefined : '600px'">
+    <v-sheet
+      border
+      class="d-flex flex-column"
+      :rounded="isMobile ? undefined : 'lg'"
+      :style="isMobile ? { height: '100vh' } : undefined"
+    >
+      <v-card-title class="bg-cardHeader">FCIL template</v-card-title>
+      <v-divider />
 
-      <v-card-text class="d-flex flex-column ga-4">
+      <v-card-text
+        class="d-flex flex-column ga-4 overflow-y-auto"
+        :style="isMobile ? { flex: '1 1 auto', minHeight: '0' } : undefined"
+      >
         <p class="text-body-medium">
           The export fills in the Fire Certificate Inventory List template of UNIFE (TGFS.06, revision 06, English).
           UNIFE's terms of use do not allow passing it on, so it is not part of this application: download it from the
@@ -43,24 +52,29 @@
         />
       </v-card-text>
 
+      <v-divider />
+
       <v-card-actions>
         <v-spacer />
-        <v-btn text="Cancel" @click="open = false" />
+        <v-btn rounded="lg" text="Cancel" @click="open = false" />
 
         <v-btn
+          class="text-buttonText"
           color="primary"
           :disabled="!file"
           :loading="loading"
+          rounded="lg"
           text="Download FCIL"
           variant="flat"
           @click="file && emit('select', file)"
         />
       </v-card-actions>
-    </v-card>
+    </v-sheet>
   </v-dialog>
 </template>
 
 <script lang="ts" setup>
+  import { useNavigationStore } from '@/store/NavigationStore'
   import { FCIL_TEMPLATE_PAGE } from '../utils/templateStorage'
 
   defineOptions({
@@ -79,9 +93,15 @@
     select: [file: File]
   }>()
 
+  // Stores
+  const navigationStore = useNavigationStore()
+
   // Reactive data
   const open = defineModel<boolean>({ required: true })
   const file = ref<File | null>(null)
+
+  // Computed properties
+  const isMobile = computed(() => navigationStore.getIsMobile)
 
   // Watchers
   watch(open, isOpen => {
