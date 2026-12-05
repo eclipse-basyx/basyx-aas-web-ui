@@ -48,7 +48,7 @@
             </template>
 
             <template #append-inner>
-              <v-tooltip location="top" :open-delay="400">
+              <v-tooltip location="top" open-delay="600">
                 <template #activator="{ props: tipProps }">
                   <v-btn
                     v-bind="tipProps"

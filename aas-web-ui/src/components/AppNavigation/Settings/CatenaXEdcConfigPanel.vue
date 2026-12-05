@@ -81,7 +81,7 @@
             </v-list-item-subtitle>
 
             <template #append>
-              <v-tooltip text="Edit partner">
+              <v-tooltip open-delay="600" text="Edit partner">
                 <template #activator="{ props: tooltipProps }">
                   <v-btn
                     v-bind="tooltipProps"
@@ -94,7 +94,7 @@
                 </template>
               </v-tooltip>
 
-              <v-tooltip text="Delete partner">
+              <v-tooltip open-delay="600" text="Delete partner">
                 <template #activator="{ props: tooltipProps }">
                   <v-btn
                     v-bind="tooltipProps"

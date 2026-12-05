@@ -113,7 +113,7 @@
                   variant="tonal"
                 >{{ operationDirectionLabel(item.operationVariableDirection) }}</v-chip>
 
-                <v-tooltip v-if="item.validationError" location="bottom">
+                <v-tooltip v-if="item.validationError" location="bottom" open-delay="600">
                   <template #activator="{ props: validationProps }">
                     <v-icon
                       v-bind="validationProps"
