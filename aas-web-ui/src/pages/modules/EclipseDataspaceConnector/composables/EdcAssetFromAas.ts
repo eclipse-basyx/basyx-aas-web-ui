@@ -50,6 +50,8 @@ function addEdcAssetProperty (asset: CatenaXEdcAsset, prefix: string, namespace:
  * using the `aas-*` namespaces of the given AAS specification version (e.g. `3.0`):
  * `aas-identifiables:id`, `aas-referables:idShort`, `aas-referables:displayName`, `aas-referables:description`,
  * Catena-X `aas-semantics:semanticId` (CX-0002) and `aas-semantics:supplementalSemanticId`. Empty attributes are left out.
+ * `id` and `idShort` are plain strings, as the AAS RDF ontology defines them as datatype properties (`xs:string`);
+ * semantic IDs are IRIs (`@id`).
  * LangStrings are nodes as in the AAS RDF serialization, since the EDC reduces JSON-LD value objects
  * (`@value`/`@language`) of asset properties to their plain value and drops the language.
  */
@@ -65,10 +67,10 @@ function addAasProperties (asset: CatenaXEdcAsset, identifiable: any, version: s
   const referenceValue = (reference: any): string | undefined => reference?.keys?.[0]?.value
 
   if (identifiable?.id) {
-    addEdcAssetProperty(asset, 'aas-identifiables', aasNamespace(version, 'Identifiable'), 'id', { '@id': identifiable.id })
+    addEdcAssetProperty(asset, 'aas-identifiables', aasNamespace(version, 'Identifiable'), 'id', identifiable.id)
   }
   if (identifiable?.idShort) {
-    addEdcAssetProperty(asset, 'aas-referables', aasNamespace(version, 'Referable'), 'idShort', { '@id': identifiable.idShort })
+    addEdcAssetProperty(asset, 'aas-referables', aasNamespace(version, 'Referable'), 'idShort', identifiable.idShort)
   }
   for (const [name, langStringType] of [['displayName', 'LangStringNameType'], ['description', 'LangStringTextType']]) {
     const values = langStrings(identifiable?.[name], langStringType)

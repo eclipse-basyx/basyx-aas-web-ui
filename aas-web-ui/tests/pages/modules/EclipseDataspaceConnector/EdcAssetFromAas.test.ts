@@ -61,8 +61,8 @@ describe('EdcAssetFromAas.ts', () => {
       'id': 'dXJuOmFhcw',
       'displayName': 'Pump',
       'description': 'A pump',
-      'aas-identifiables:id': { '@id': 'urn:aas' },
-      'aas-referables:idShort': { '@id': 'Pump' },
+      'aas-identifiables:id': 'urn:aas',
+      'aas-referables:idShort': 'Pump',
       'aas-referables:description': [{
         '@type': 'https://admin-shell.io/aas/3/0/LangStringTextType',
         'aas-langstrings:language': 'en',
@@ -92,8 +92,8 @@ describe('EdcAssetFromAas.ts', () => {
     expect(asset.properties).toEqual({
       'id': 'dXJuOnNt',
       'displayName': 'Pump - SM Nameplate',
-      'aas-identifiables:id': { '@id': 'urn:sm' },
-      'aas-referables:idShort': { '@id': 'Nameplate' },
+      'aas-identifiables:id': 'urn:sm',
+      'aas-referables:idShort': 'Nameplate',
       'dct:type': { '@id': 'https://w3id.org/catenax/taxonomy#Submodel' },
       'cx-common:version': '3.0',
     })
