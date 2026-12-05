@@ -202,6 +202,10 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows[1]).toMatchObject({ AP: '0', BT: '5' })
     expect(rows[2]).toMatchObject({ AP: '6', AV: '7' })
     expect(rows[2]!.CA).toContain('Test method 2: EN 8')
+    // The template calculates the combustible mass per product (Y) in every row: the continuation row has no masses
+    expect(rows[1]).toMatchObject({ T: 12.324, V: 1.543, X: 1 })
+    expect(rows[2]).toMatchObject({ N: 'EX-ARTICLE-001', P: 'Example power socket module', Q: 'Example compound' })
+    expect(['T', 'U', 'V', 'W', 'X'].filter(column => column in rows[2]!)).toEqual([])
   })
 
   it('fills in only input (yellow) cells of the template', () => {

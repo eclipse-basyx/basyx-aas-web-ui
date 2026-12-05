@@ -108,7 +108,7 @@ The template never leaves the user's browser.
 
 Only the template's input cells, which it marks in light yellow, are written. [`fcilExport.ts`](utils/fcilExport.ts) checks the fill of every cell before writing it and fails otherwise. The grey cells are the template's own lookups, e.g. the requirement set (AM) and the test reference numbers, and keep their formulas.
 
-The sheet *FCIL* gets one row per requirement set, in the order of the tiles, starting in row 11. Each row has room for six test methods of six columns each (AN–AS for test method 1, AT–AY for 2, … BR–BW for 6); further tests continue in the next row. The template prepares rows 11 to 481, so at most 471 rows fit. If the requirement sets need more, the export writes nothing and says so instead of asking for another template.
+The sheet *FCIL* gets one row per requirement set, in the order of the tiles, starting in row 11. Each row has room for six test methods of six columns each (AN–AS for test method 1, AT–AY for 2, … BR–BW for 6); further tests continue in the next row. A continuation row repeats the product and material names but leaves the masses (T–X) empty, because the template calculates the combustible mass per product (Y) in every row and would count it again. The template prepares rows 11 to 481, so at most 471 rows fit. If the requirement sets need more, the export writes nothing and says so instead of asking for another template.
 
 | Cell | Content |
 | --- | --- |
@@ -118,8 +118,8 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | P (Part name) | `ManufacturerProductDesignation` |
 | Q, R (Material and manufacturer name) | `MaterialName`, `MaterialManufacturer` |
 | S (Material characteristics) | `MaterialCharacteristics`, e.g. `70 – 85` |
-| T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers, each with `Unit` |
-| X (Quantity per product) | `1`: the submodel describes one product, so the template's combustible mass per product (Y) equals the combustible mass per unit |
+| T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers, each with `Unit`; not in continuation rows |
+| X (Quantity per product) | `1`: the submodel describes one product, so the template's combustible mass per product (Y) equals the combustible mass per unit; not in continuation rows |
 | AJ (Material tested) | `TestedMaterialCombinationDescription` |
 | AK (Product category) | Only if the tests leave exactly one, see below |
 | AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy |

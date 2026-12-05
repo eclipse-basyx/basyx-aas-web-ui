@@ -93,6 +93,7 @@ export function fillFcilTemplate (template: Uint8Array, data: RailwayFireProtect
 /** The FCIL rows of the requirement sets, ordered by name as in the visualization */
 export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalogue): FcilRow[] {
   const product = productColumns(data)
+  const mass = massColumns(data)
 
   return sortRequirementsSets(data.requirementsSets).flatMap(set => {
     const reports = requirementsSetReports(set, data.reports)
@@ -128,6 +129,7 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
       ]
       return {
         ...product,
+        ...(index === 0 ? mass : {}),
         ...(index === 0 && categories?.length === 1 ? { AK: categories[0] } : {}),
         ...testColumns(chunk),
         // The IDTA 02102 value, which is also an entry of the template's list; the list allows no other value
@@ -147,9 +149,6 @@ export function fcilFileName (data: RailwayFireProtectionData): string {
 /** Product and material, the same in every row */
 function productColumns (data: RailwayFireProtectionData): FcilRow {
   const { manufacturer, material } = data
-  const unit = material?.massUnit ?? ''
-  const total = material?.totalMassPerUnit ?? ''
-  const combustible = material?.combustibleMassPerUnit ?? ''
 
   return {
     N: manufacturer?.articleNumber || manufacturer?.orderCode || '',
@@ -157,6 +156,21 @@ function productColumns (data: RailwayFireProtectionData): FcilRow {
     Q: material?.name ?? '',
     R: material?.manufacturer ?? '',
     S: characteristicsLabel(material),
+    AJ: material?.testedCombination ?? '',
+  }
+}
+
+/**
+ * Mass and quantity, only in the first row of a requirement set: the template calculates the combustible
+ * mass per product (Y) in each row, so a continuation row would count the product's mass again
+ */
+function massColumns (data: RailwayFireProtectionData): FcilRow {
+  const { material } = data
+  const unit = material?.massUnit ?? ''
+  const total = material?.totalMassPerUnit ?? ''
+  const combustible = material?.combustibleMassPerUnit ?? ''
+
+  return {
     // Numbers, so that the template can calculate the combustible mass per product
     T: parseDecimal(total) ?? total,
     U: total ? unit : '',
@@ -164,7 +178,6 @@ function productColumns (data: RailwayFireProtectionData): FcilRow {
     W: combustible ? unit : '',
     // The submodel describes one product, so the template's combustible mass per product equals the mass per unit
     X: 1,
-    AJ: material?.testedCombination ?? '',
   }
 }
 
