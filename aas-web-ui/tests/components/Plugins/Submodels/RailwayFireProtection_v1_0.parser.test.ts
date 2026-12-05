@@ -66,6 +66,22 @@ function modelReference (...keys: Array<[string, string]>) {
   }
 }
 
+function externalReference (value: string) {
+  return {
+    idShort: 'ReportReference',
+    modelType: 'ReferenceElement',
+    value: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value }] },
+  }
+}
+
+function reportWithFile (idShort: string, value: string) {
+  return {
+    idShort,
+    modelType: 'SubmodelElementCollection',
+    value: [{ idShort: 'ReportFile', modelType: 'File', value, contentType: 'application/pdf' }],
+  }
+}
+
 function requirementsSet (idShort: string, index: number, hazardLevel: string): RequirementsSet {
   return {
     key: `${index}-${idShort}`,
@@ -253,7 +269,49 @@ describe('resolveReportLink', () => {
     }
     expect(resolveReportLink(reference, sm, reports, 0)).toMatchObject({
       status: 'external',
+      reportIndex: null,
       url: 'https://example.com/report.pdf',
+    })
+  })
+
+  it('resolves an external reference in the form of the IDTA 02102 example to the report with that file', () => {
+    // IDTA 02102 Table 7: ReportReference = [GlobalReference, file://report.pdf]
+    const fileReports = [reportWithFile('Report0', '/aasx/files/other.pdf'), reportWithFile('Report1', '/aasx/files/report.pdf')]
+    expect(resolveReportLink(externalReference('file://report.pdf'), sm, fileReports, 0)).toMatchObject({
+      status: 'resolved',
+      reportIndex: 1,
+      url: 'file://report.pdf',
+    })
+  })
+
+  it('resolves an external reference to the report whose ReportFile has the same value', () => {
+    expect(resolveReportLink(externalReference('/files/a.pdf'), sm, reports, 0)).toMatchObject({ status: 'resolved', reportIndex: 0 })
+    expect(resolveReportLink(externalReference('file:///files/a.pdf'), sm, reports, 0)).toMatchObject({ status: 'resolved', reportIndex: 0 })
+
+    const urlReports = [reportWithFile('Report0', 'https://example.com/report.pdf')]
+    expect(resolveReportLink(externalReference('https://example.com/report.pdf'), sm, urlReports, 0)).toMatchObject({
+      status: 'resolved',
+      reportIndex: 0,
+    })
+  })
+
+  it('matches the file name of an external reference regardless of case', () => {
+    const fileReports = [reportWithFile('Report0', '/aasx/files/BIW_RF035_2024-06-06.PDF')]
+    expect(resolveReportLink(externalReference('file://biw_rf035_2024-06-06.pdf'), sm, fileReports, 0)).toMatchObject({
+      status: 'resolved',
+      reportIndex: 0,
+    })
+  })
+
+  it('keeps an external reference external if its file name is ambiguous or it is a web link to another file', () => {
+    const fileReports = [reportWithFile('Report0', '/a/report.pdf'), reportWithFile('Report1', '/b/report.pdf')]
+    expect(resolveReportLink(externalReference('file://report.pdf'), sm, fileReports, 0)).toMatchObject({
+      status: 'external',
+      reportIndex: null,
+    })
+    expect(resolveReportLink(externalReference('https://example.com/files/a.pdf'), sm, reports, 0)).toMatchObject({
+      status: 'external',
+      reportIndex: null,
     })
   })
 })

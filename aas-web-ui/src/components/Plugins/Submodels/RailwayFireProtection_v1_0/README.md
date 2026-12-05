@@ -85,9 +85,9 @@ The official IDTA 02102 example has a few flaws, so the parser is lenient:
 
   | Status | When |
   | --- | --- |
-  | `resolved` | The key path leads to an entry of `Reports`, or to an element inside one (e.g. its `ReportFile`). |
+  | `resolved` | The key path leads to an entry of `Reports`, or to an element inside one (e.g. its `ReportFile`). Also used for an external reference that names the `ReportFile` of a report, as in the IDTA 02102 example `[GlobalReference, file://report.pdf]`: its value matches with or without `file://`, otherwise its file name (case ignored) if exactly one report has that name. Targets with another scheme, e.g. `https:`, match only by their full value. |
   | `repaired` | The key path is broken, but the report can be found from the key after `Reports` (otherwise the last key), either as a list index or as a report idShort. Also used when the reference names a different submodel id but the report is found in this one. The example uses `FCIL` instead of `FireProtectionCertificates`, so its references end up here. |
-  | `external` | An `ExternalReference` or a `GlobalReference` key, e.g. a URL to a report document. |
+  | `external` | An `ExternalReference` or a `GlobalReference` key that names no `ReportFile` of a report, e.g. a URL to a report document. |
   | `unresolved` | None of the above. The note says which key couldn't be followed. |
 
 ## FCIL export

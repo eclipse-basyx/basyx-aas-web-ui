@@ -18,6 +18,7 @@ import {
   textOf,
 } from '../../shared/submodelElements'
 import { parseHazardLevel } from './hazardLevel'
+import { fileName } from './presentation'
 import { stripQuotes } from './text'
 
 /** Text of a child without the quotes the IDTA 02102 example puts around several values */
@@ -142,6 +143,34 @@ function followKeys (
   return { target: node ?? null, path, failedKey: '', parentName: '' }
 }
 
+/** A URI scheme other than `file:`, e.g. `https:`; such a target is matched only by its full value */
+const NON_FILE_SCHEME = /^(?!file:)[a-z][a-z\d+.-]+:/i
+
+/**
+ * Index of the report whose `ReportFile` an external reference points to, -1 if there is none.
+ *
+ * IDTA 02102 gives `[GlobalReference, file://report.pdf]` as the example of a `ReportReference`. A report matches if
+ * its `ReportFile` value equals the target, with or without `file://`, otherwise if it is the only report with the
+ * same file name (case ignored). A target with another scheme, e.g. `https:`, is not matched by its file name.
+ */
+function reportIndexByFile (target: string, reportElements: SubmodelElementLike[]): number {
+  const value = target.trim()
+  const path = value.replace(/^file:\/\//i, '')
+  if (!path) {
+    return -1
+  }
+
+  const files = reportElements.map(report => nonEmptyFile(child(report, 'ReportFile'))?.value.trim() ?? '')
+  const exactIndex = files.findIndex(file => file && (file === value || file === path))
+  if (exactIndex !== -1 || NON_FILE_SCHEME.test(value)) {
+    return exactIndex
+  }
+
+  const name = fileName(path).toLowerCase()
+  const matches = files.flatMap((file, i) => file && fileName(file).toLowerCase() === name ? [i] : [])
+  return name && matches.length === 1 ? matches[0] : -1
+}
+
 /**
  * Resolves one `ReportReference` to an entry of the `Reports` list.
  *
@@ -149,6 +178,8 @@ function followKeys (
  * `FireProtectionCertificates`), the key after `Reports` (otherwise the last key) is used: an index into `Reports`
  * or the idShort of a report.
  * A reference to an element inside a report, e.g. its `ReportFile`, resolves to that report.
+ * An external reference resolves to the report whose `ReportFile` it names (see `reportIndexByFile`), otherwise it
+ * stays an `external` link.
  */
 export function resolveReportLink (
   reference: SubmodelElementLike,
@@ -172,7 +203,11 @@ export function resolveReportLink (
   }
 
   if (reference.value.type === 'ExternalReference' || keys[0].type === 'GlobalReference') {
-    return { ...link, status: 'external', url: keys.at(-1)?.value ?? '' }
+    const url = keys.at(-1)?.value ?? ''
+    const fileIndex = reportIndexByFile(url, reportElements)
+    return fileIndex === -1
+      ? { ...link, status: 'external', url }
+      : { ...link, status: 'resolved', reportIndex: fileIndex, url }
   }
 
   if (keys[0].type !== 'Submodel') {

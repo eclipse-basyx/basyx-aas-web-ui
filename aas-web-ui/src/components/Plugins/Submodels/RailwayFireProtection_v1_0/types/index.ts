@@ -85,7 +85,7 @@ export interface ReportLink {
   status: ReportLinkStatus
   /** Index into `RailwayFireProtectionData.reports` for `resolved` and `repaired` links */
   reportIndex: number | null
-  /** Target of an `external` link */
+  /** Target of an external reference, also when it resolved to a report by its `ReportFile` */
   url: string
   /** Human-readable key chain of the reference, e.g. "Submodel: … › FCIL › Reports › 0" */
   keys: string
