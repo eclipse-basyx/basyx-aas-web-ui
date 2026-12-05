@@ -123,7 +123,7 @@ CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES='https://counterparty-dsp.test/api/v1/dsp
 CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES='https://counterparty-dataplane.test/api/public,https://other-counterparty-dataplane.test/api/public'
 ```
 
-The data plane allowlist is separate because the provider names its data plane in the EDR, usually on another host or path than its DSP endpoint. Without it, the BFF reaches no data plane: loading DTR descriptors, Submodels and data, and sending data, fail with `403 DATA_PLANE_ADDRESS_NOT_ALLOWED`. The error names the refused origin. Redirects of a data plane are not followed: they fail with `502 DATA_PLANE_REDIRECT_REFUSED`, which names the origin of the data plane and of the redirect target.
+The data plane allowlist is separate because the provider names its data plane in the EDR, usually on another host or path than its DSP endpoint. Without it, the BFF reaches no data plane: loading DTR descriptors, Submodels and data, and sending data, fail with `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`. The error names the refused origin. Redirects of a data plane are not followed: they fail with `502 DATA_PLANE_REDIRECT_REFUSED`, which names the origin of the data plane and of the redirect target.
 
 The wildcards are convenient for local testing, but avoid them for shared or production-like environments.
 
@@ -273,7 +273,7 @@ flowchart TD
   pushRole -- no --> e403pushRole["403 EDC_DATA_PUSH_ROLE_MISSING"]
   pushRole -- "yes, or auth mode none" --> allowlists
   allowlists{"Partner DSP endpoint and data plane<br/>on the allowlists?"}
-  allowlists -- no --> e403allowlist["403, e.g. DATA_PLANE_ADDRESS_NOT_ALLOWED"]
+  allowlists -- no --> eAllowlist["400 EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED,<br/>502 DATA_PLANE_ADDRESS_NOT_ALLOWED"]
   allowlists -- yes --> partner["Consumer EDC and partner data plane"]
 ```
 
@@ -531,10 +531,11 @@ The BFF prints the reason and exits. In the UI container, `docker compose logs` 
 | 403 | `EDC_PROXY_READ_ROLE_MISSING` | The proxy has `readRoles`, and the user has none of them. | Assign one of the proxy's `readRoles` to the user, or select the infrastructure of another proxy. |
 | 403 | `EDC_MANAGEMENT_WRITES_DISABLED`, `EDC_DATA_PUSH_DISABLED` | The write is not allowed for this proxy. | Set `allowManagementWrites` or `allowDataPush`, see [Writes](#writes). |
 | 403 | `EDC_MANAGEMENT_WRITE_ROLE_MISSING`, `EDC_DATA_PUSH_ROLE_MISSING` | The write is allowed, but the user has none of the proxy's roles for it. | Assign one of `managementWriteRoles` or `dataPushRoles` to the user. |
-| 403 | `counterPartyAddress is not allowed by the EDC proxy allowlist` | The partner's DSP endpoint is not on the allowlist. | Add its prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. |
-| 403 | `DATA_PLANE_ADDRESS_NOT_ALLOWED` | The partner's data plane is not on the allowlist. | Add the origin named in `details` to `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`. |
+| 400 | `EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED` | The partner's DSP endpoint is not on the allowlist. | Add its prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. |
 | 404 | Body with `"configured": false` | No proxy with the `proxyId` of the infrastructure. | Match `catenaX.edc.proxyId` in `basyx-infra.yml` to a proxy of the BFF. |
 | 500 | `Could not fetch JWKS: …`, `Could not parse JWKS` | The BFF can't load the signing keys. | Check `CX_EDC_BFF_AUTH_JWKS_URL` and that the BFF can reach it. |
+| 502 | `EDC_MANAGEMENT_API_UNAUTHORIZED` | The EDC answered the Management API request with 401 or 403. The BFF doesn't pass these on, as the UI would ask the user to sign in again. | Check the API key of the proxy and its header (`CX_EDC_DEFAULT_API_KEY`, `CX_EDC_DEFAULT_API_KEY_HEADER`). |
+| 502 | `DATA_PLANE_ADDRESS_NOT_ALLOWED` | The partner's data plane is not on the allowlist. | Add the origin named in `details` to `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`. |
 | 502 | `DATA_PLANE_REDIRECT_REFUSED` | The partner's data plane redirected. | Ask the partner for the final data plane address. |
 | 503 | `EDC proxy is not fully configured` | The proxy has no Management URL or API key. | Set both. |
 | 504 | `EDC EDR was not available before polling timed out` | The contract negotiation didn't produce an EDR in time. | Check the policies of the partner's catalog and the EDC logs, or raise `CX_EDC_EDR_POLLING_ATTEMPTS`. |

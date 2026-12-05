@@ -272,11 +272,15 @@ Container restarts after switching to `jwt`:
 - A write flag is `true` without its roles. `docker compose logs aas-web-ui` shows e.g. `EDC proxy "default" sets allowManagementWrites without managementWriteRoles, which CX_EDC_BFF_AUTH_MODE=jwt requires`.
 - Set `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES` or `CX_EDC_DEFAULT_DATA_PUSH_ROLES`, or set the flag to `false`.
 
+`502 EDC_MANAGEMENT_API_UNAUTHORIZED` from `/api/catena-x/edc/...`:
+
+- The EDC refused the Management API key of the backend.
+- Check `CX_EDC_DEFAULT_API_KEY` and `CX_EDC_DEFAULT_API_KEY_HEADER` in `.env`.
+
 Allowlist error:
 
-- The requested provider DSP endpoint is not allowed.
-- Add the exact provider DSP endpoint prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`.
-- For `DATA_PLANE_ADDRESS_NOT_ALLOWED`, add the data plane origin named in the error to `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`.
+- For `400 EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED`, add the exact provider DSP endpoint prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`.
+- For `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`, add the data plane origin named in the error to `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`.
 
 EDR polling timeout:
 

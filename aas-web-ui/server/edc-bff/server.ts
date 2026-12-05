@@ -1,4 +1,4 @@
-import type { EdcTransferOptions, EdcTransferResult } from './edcRequests.js'
+import type { EdcForwardResult, EdcTransferOptions, EdcTransferResult } from './edcRequests.js'
 import type {
   EdcBffPrincipal,
   EdcBffRuntimeConfig,
@@ -360,7 +360,7 @@ async function handleDiscoveryRequest (
       '/v4alpha/connectordiscovery/connectors',
       buildConnectorDiscoveryRequestBody(body),
     )
-    writeJsonResponse(response, edcResponse.status, edcResponse.data)
+    writeEdcResponse(response, proxy, edcResponse)
     return
   }
 
@@ -371,7 +371,7 @@ async function handleDiscoveryRequest (
       '/v4alpha/connectordiscovery/dspversionparams',
       buildDspVersionParamsRequestBody(proxy, body),
     )
-    writeJsonResponse(response, edcResponse.status, edcResponse.data)
+    writeEdcResponse(response, proxy, edcResponse)
     return
   }
 
@@ -391,7 +391,7 @@ async function handleCatalogRequest (
     '/v3/catalog/request',
     buildCatalogRequestBody(proxy, body),
   )
-  writeJsonResponse(response, edcResponse.status, edcResponse.data)
+  writeEdcResponse(response, proxy, edcResponse)
 }
 
 async function handleQuerySpecRequest (
@@ -404,7 +404,7 @@ async function handleQuerySpecRequest (
   assertProxyConfigured(proxy)
   const body = await readJsonBody<EdcQuerySpecRequest>(request)
   const edcResponse = await forwardToEdc(proxy, 'POST', `/v3/${resource}/request`, buildQuerySpecRequestBody(resource, body))
-  writeJsonResponse(response, edcResponse.status, redactSecrets ? redactAssetSecrets(edcResponse.data) : edcResponse.data)
+  writeEdcResponse(response, proxy, edcResponse, redactSecrets ? redactAssetSecrets : undefined)
 }
 
 /** Forwards the JSON body of a create (POST) or update (PUT) to the EDC Management API and answers with its response */
@@ -419,7 +419,36 @@ async function handleManagementWriteRequest (
   assertProxyConfigured(proxy)
   const body = await readJsonBody<Record<string, unknown>>(request)
   const edcResponse = await forwardToEdc(proxy, method, path, prepareBody ? await prepareBody(body) : body)
-  writeJsonResponse(response, edcResponse.status, edcResponse.data)
+  writeEdcResponse(response, proxy, edcResponse)
+}
+
+/**
+ * Answers with the status and body of the EDC Management API, e.g. 404 or 409, which the module explains.
+ * A 401 or 403 of the EDC is refused, see `assertEdcAcceptedApiKey`.
+ */
+function writeEdcResponse (
+  response: ServerResponse,
+  proxy: EdcProxyConfig,
+  edcResponse: EdcForwardResult,
+  transformData: (data: unknown) => unknown = data => data,
+): void {
+  assertEdcAcceptedApiKey(proxy, edcResponse)
+  writeJsonResponse(response, edcResponse.status, transformData(edcResponse.data))
+}
+
+/**
+ * A 401 or 403 of the EDC refuses the BFF's Management API key, not the user. Passed on, the UI would ask the user
+ * to sign in again, so it becomes a 502, as for the transfer routes.
+ */
+function assertEdcAcceptedApiKey (proxy: EdcProxyConfig, edcResponse: EdcForwardResult): void {
+  if (edcResponse.status === 401 || edcResponse.status === 403) {
+    throw createHttpError(
+      `The EDC refused the Management API key (${edcResponse.status})`,
+      502,
+      `Check the API key of the EDC proxy "${proxy.id}" and the header it is sent in (CX_EDC_DEFAULT_API_KEY and CX_EDC_DEFAULT_API_KEY_HEADER, or apiKey and apiKeyHeader of the proxy).`,
+      'EDC_MANAGEMENT_API_UNAUTHORIZED',
+    )
+  }
 }
 
 /** Puts the stored secrets of the asset back in place of the placeholders of the query response. */
@@ -434,6 +463,7 @@ async function restoreStoredAssetSecrets (
 
   assertIdAddressable(assetId, 'The stored secrets cannot be loaded, so enter them again instead of "<redacted>".')
   const storedAsset = await forwardToEdc(proxy, 'GET', `/v3/assets/${encodeURIComponent(assetId)}`)
+  assertEdcAcceptedApiKey(proxy, storedAsset)
   return restoreAssetSecrets(asset, storedAsset.status === 200 ? storedAsset.data : undefined)
 }
 
@@ -536,7 +566,7 @@ async function handleDeleteRequest (
     'DELETE',
     `/v3/${resource}/${encodeURIComponent(resourceId)}`,
   )
-  writeJsonResponse(response, edcResponse.status, edcResponse.data)
+  writeEdcResponse(response, proxy, edcResponse)
 }
 
 /**

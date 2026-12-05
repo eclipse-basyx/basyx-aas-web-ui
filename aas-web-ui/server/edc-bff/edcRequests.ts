@@ -776,9 +776,15 @@ function describeFetchError (error: unknown): string {
   return 'Unknown error while forwarding request to EDC'
 }
 
+/** A 400, not a 403: the UI takes a 403 for missing rights of the user, but the allowlist is server configuration. */
 function assertCounterPartyAddressAllowed (proxy: EdcProxyConfig, counterPartyAddress: string): void {
   if (!isCounterPartyAddressAllowed(proxy, counterPartyAddress)) {
-    throw createHttpError('counterPartyAddress is not allowed by the EDC proxy allowlist', 403)
+    throw createHttpError(
+      'counterPartyAddress is not allowed by the EDC proxy allowlist',
+      400,
+      `Add the DSP endpoint of the partner to CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES (or allowedCounterPartyAddresses of the EDC proxy "${proxy.id}").`,
+      'EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED',
+    )
   }
 }
 
@@ -1198,6 +1204,7 @@ async function requestEdrData (
 /**
  * Calls the data plane endpoint of an EDR. The provider chooses this endpoint, so it has to be on the data plane allowlist,
  * redirects aren't followed (they could lead past the allowlist), and the request ends after `requestTimeoutMs`.
+ * An endpoint off the allowlist is a 502, not a 403: the provider named it, and the UI takes a 403 for missing rights of the user.
  * The body is read within that time, up to `maxResponseBytes`, but neither decoded nor parsed, so the caller can check
  * the status first.
  */
@@ -1210,7 +1217,7 @@ async function requestDataPlane (
   if (!isDataPlaneAddressAllowed(proxy, url)) {
     throw createHttpError(
       'Data plane address is not allowed by the EDC proxy allowlist',
-      403,
+      502,
       `Add the data plane ${describeOrigin(url)} to CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES (or allowedDataPlaneAddresses of the EDC proxy "${proxy.id}").`,
       'DATA_PLANE_ADDRESS_NOT_ALLOWED',
     )

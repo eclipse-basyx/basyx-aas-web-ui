@@ -952,7 +952,7 @@ describe('EDC BFF request helpers', () => {
     await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }))
       .rejects
       .toMatchObject({
-        status: 403,
+        status: 502,
         code: 'DATA_PLANE_ADDRESS_NOT_ALLOWED',
         details: expect.stringContaining('169.254.169.254'),
       })
@@ -960,7 +960,7 @@ describe('EDC BFF request helpers', () => {
       createProxyConfig(),
       { ...dataRequest, data: { id: 'submodel' } },
       { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
-    )).rejects.toMatchObject({ status: 403 })
+    )).rejects.toMatchObject({ status: 502, code: 'DATA_PLANE_ADDRESS_NOT_ALLOWED' })
     expect(dataPlane).not.toHaveBeenCalled()
   })
 
@@ -1183,7 +1183,11 @@ describe('EDC BFF request helpers', () => {
 
     await expect(fetchData(createProxyConfig(), { ...dataRequest, counterPartyAddress: 'https://other-dsp.test/api/v1/dsp' }, options))
       .rejects
-      .toMatchObject({ status: 403, message: 'counterPartyAddress is not allowed by the EDC proxy allowlist' })
+      .toMatchObject({
+        status: 400,
+        code: 'EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED',
+        message: 'counterPartyAddress is not allowed by the EDC proxy allowlist',
+      })
     await expect(fetchData(createProxyConfig(), { ...dataRequest, counterPartyId: ' ' }, options))
       .rejects
       .toThrow('counterPartyId is required for EDC data fetch')

@@ -488,6 +488,52 @@ describe('EDC BFF server', () => {
     ])
   })
 
+  it('answers a 401 or 403 of the EDC with 502, so the UI doesn\'t ask the user to sign in, and passes other statuses on', async () => {
+    let edcStatus = 401
+    upstreamServer = createHttpServer((_request, response) => {
+      response.statusCode = edcStatus
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify([{ message: `EDC error ${edcStatus}`, type: 'EdcError' }]))
+    })
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
+    const upstreamAddress = upstreamServer.address()
+    const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
+    const baseUrl = await startBffServer(upstreamPort, [], { allowManagementWrites: true })
+    const send = (path: string, method: string, body?: unknown) => fetch(`${baseUrl}/${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const assetWithRedactedSecret = {
+      '@id': 'asset-1',
+      'dataAddress': { type: 'HttpData', baseUrl: 'https://provider.test/data', authKey: 'x-api-key', authCode: '<redacted>' },
+    }
+
+    for (const status of [401, 403]) {
+      edcStatus = status
+      const responses = [
+        await send('assets/request', 'POST', {}),
+        await send('policydefinitions', 'POST', { '@id': 'policy-1' }),
+        await send('contractdefinitions/contract-1', 'DELETE'),
+        // Loading the stored secrets of the asset is refused as well
+        await send('assets/asset-1', 'PUT', assetWithRedactedSecret),
+      ]
+      for (const response of responses) {
+        expect(response.status).toBe(502)
+        await expect(response.json()).resolves.toMatchObject({
+          error: `The EDC refused the Management API key (${status})`,
+          code: 'EDC_MANAGEMENT_API_UNAUTHORIZED',
+          details: expect.stringContaining('"default"'),
+        })
+      }
+    }
+
+    edcStatus = 409
+    const conflictResponse = await send('policydefinitions', 'POST', { '@id': 'policy-1' })
+    expect(conflictResponse.status).toBe(409)
+    await expect(conflictResponse.json()).resolves.toEqual([{ message: 'EDC error 409', type: 'EdcError' }])
+  })
+
   it('rejects asset queries that filter by a secret, so redacted secrets cannot be guessed', async () => {
     const upstream = await startUpstreamServer(() => [])
     const baseUrl = await startBffServer(upstream.port)
