@@ -29,7 +29,7 @@
         <!-- <v-btn color="primary" size="small" @click="exportToXML">Export to XML</v-btn> -->
         <v-spacer />
 
-        <v-tooltip location="left" :text="editorMode ? 'Exit edit mode' : 'Enter edit mode'">
+        <v-tooltip location="left" open-delay="600" :text="editorMode ? 'Exit edit mode' : 'Enter edit mode'">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"

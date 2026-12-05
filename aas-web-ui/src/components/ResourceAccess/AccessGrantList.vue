@@ -40,7 +40,7 @@
               @update:model-value="relation => $emit('change', grant, relation)"
             />
 
-            <v-tooltip location="top" text="Remove access">
+            <v-tooltip location="top" open-delay="600" text="Remove access">
               <template #activator="{ props: tooltipProps }">
                 <v-btn
                   v-bind="tooltipProps"

@@ -5,7 +5,7 @@
         {{ label }}
       </label>
 
-      <v-tooltip v-if="tip" location="top">
+      <v-tooltip v-if="tip" location="top" open-delay="600">
         <template #activator="{ props }">
           <v-icon v-bind="props" class="cursor-pointer" color="medium-emphasis" size="18">
             mdi-information-outline

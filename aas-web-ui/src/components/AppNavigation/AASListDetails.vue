@@ -18,6 +18,7 @@
             v-if="
               assetAdministrationShellData.status && assetAdministrationShellData.status === 'offline'
             "
+            open-delay="600"
             :text="'AAS status ' + assetAdministrationShellData.status"
           >
             <template #activator="{ props }">
