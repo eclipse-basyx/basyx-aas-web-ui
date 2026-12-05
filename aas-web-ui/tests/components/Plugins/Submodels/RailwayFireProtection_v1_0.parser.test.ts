@@ -12,6 +12,7 @@ import {
   countHazardLevels,
   fileName,
   filterRequirementsSets,
+  parseDecimal,
   reportTitle,
   requirementsSetTests,
   sortRequirementsSets,
@@ -399,6 +400,20 @@ describe('presentation', () => {
     expect(combustibleShare(masses('', '1'))).toBeNull()
     expect(combustibleShare(masses('approx. 3', '1'))).toBeNull()
     expect(combustibleShare(null)).toBeNull()
+  })
+
+  it('reads masses in the xs:float lexical form and with a decimal comma', () => {
+    expect(parseDecimal('12.324')).toBe(12.324)
+    expect(parseDecimal(' 0,35 ')).toBe(0.35)
+    expect(parseDecimal('1.0E-4')).toBe(0.0001)
+    expect(parseDecimal('.5')).toBe(0.5)
+    expect(parseDecimal('5.')).toBe(5)
+    expect(parseDecimal('+1.5')).toBe(1.5)
+    expect(parseDecimal('-2e3')).toBe(-2000)
+    for (const value of ['', '.', 'e5', '1e', '1.2.3', '0x10', 'INF', '-INF', 'NaN', '1e400', 'approx. 3']) {
+      expect(parseDecimal(value), value).toBeNull()
+    }
+    expect(combustibleShare({ totalMassPerUnit: '1.0E-3', combustibleMassPerUnit: '.5e-3' } as any)).toBe(0.5)
   })
 
   it('formats labels', () => {

@@ -103,10 +103,17 @@ export function combustibleShare (material: Material | null): number | 'invalid'
   return combustible > total ? 'invalid' : combustible / total
 }
 
-/** Reads "12.324" or "0,35"; returns null for anything that is not a plain decimal number */
+/**
+ * Reads the xs:float lexical form such as "12.324", ".5", "+1.5" or "1.0E-4", and a decimal comma such as "0,35";
+ * returns null for anything else, including INF and NaN
+ */
 export function parseDecimal (value: string): number | null {
   const normalized = value.trim().replace(',', '.')
-  return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : null
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) {
+    return null
+  }
+  const number = Number(normalized)
+  return Number.isFinite(number) ? number : null
 }
 
 /** e.g. "0.35 kg/m²" */
