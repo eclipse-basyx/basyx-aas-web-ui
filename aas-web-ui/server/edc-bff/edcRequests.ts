@@ -99,6 +99,10 @@ const queryCriteria: Record<EdcQueryResource, Record<string, readonly string[]>>
   policydefinitions: { id: ['ilike'] },
   catalog: { id: ['ilike'], [dctTypeOperand]: ['='] },
 }
+// The UI requests at most 500 resources per page, see `EdcPaging.ts`
+const maxQueryLimit = 500
+// The most the BFF reads of a response of the EDC or a data plane, as much as it accepts for a push (`maxPushBodyBytes`)
+const maxResponseBytes = 16 * 1024 * 1024
 const querySpecKeys = new Set(['@context', '@type', 'offset', 'limit', 'sortField', 'sortOrder', 'filterExpression'])
 const criterionKeys = new Set(['@type', 'operandLeft', 'operator', 'operandRight'])
 
@@ -159,8 +163,8 @@ function checkQuerySpec (resource: EdcQueryResource, querySpec: unknown): Checke
     throw createQuerySpecError('offset must be a non-negative integer')
   }
   const limit = querySpec.limit
-  if (limit !== undefined && !(isNonNegativeInteger(limit) && limit > 0)) {
-    throw createQuerySpecError('limit must be a positive integer')
+  if (limit !== undefined && !(isNonNegativeInteger(limit) && limit > 0 && limit <= maxQueryLimit)) {
+    throw createQuerySpecError(`limit must be a positive integer of at most ${maxQueryLimit}`)
   }
   return {
     offset,
@@ -734,7 +738,8 @@ export async function forwardToEdc (
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
-    const data = await parseResponseBody(response)
+    const text = await readBodyText(response, 'EDC response is too large', 'EDC_RESPONSE_TOO_LARGE')
+    const data = parseBodyText(text, response)
 
     return {
       status: response.status,
@@ -744,7 +749,7 @@ export async function forwardToEdc (
       data,
     }
   } catch (error) {
-    if (isAbortError(error)) {
+    if (isAbortError(error) || isHttpError(error)) {
       throw error
     }
 
@@ -1180,7 +1185,7 @@ async function requestEdrData (
 /**
  * Calls the data plane endpoint of an EDR. The provider chooses this endpoint, so it has to be on the data plane allowlist,
  * redirects aren't followed (they could lead past the allowlist), and the request ends after `requestTimeoutMs`.
- * The body is read within that time but not parsed, so the caller can check the status first.
+ * The body is read within that time, up to `maxResponseBytes`, but not parsed, so the caller can check the status first.
  */
 async function requestDataPlane (
   proxy: EdcProxyConfig,
@@ -1211,7 +1216,7 @@ async function requestDataPlane (
         'DATA_PLANE_REDIRECT_REFUSED',
       )
     }
-    return { response, text: await response.text() }
+    return { response, text: await readBodyText(response, 'Data plane response is too large', 'DATA_PLANE_RESPONSE_TOO_LARGE') }
   } finally {
     clearTimeout(timeout)
   }
@@ -1381,8 +1386,46 @@ function transferFetch (options: EdcTransferOptions): typeof fetch {
   }
 }
 
-async function parseResponseBody (response: Response): Promise<unknown> {
-  return parseBodyText(await response.text(), response)
+/**
+ * Reads the body text of a response of the EDC or a data plane, at most `maxResponseBytes`.
+ * A larger body is a bad response of the other side (502): reading ends there, so it doesn't fill the memory of the BFF.
+ */
+async function readBodyText (response: Response, message: string, code: string): Promise<string> {
+  const tooLarge = () => createHttpError(
+    message,
+    502,
+    `The response is larger than ${maxResponseBytes / (1024 * 1024)} MiB, the most the BFF reads.`,
+    code,
+  )
+  // A compressed body is smaller than the text, so a Content-Length above the limit is enough to stop
+  if (Number(response.headers.get('content-length')) > maxResponseBytes) {
+    await response.body?.cancel()
+    throw tooLarge()
+  }
+  if (!response.body) {
+    return ''
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  let totalBytes = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) {
+      return text + decoder.decode()
+    }
+    totalBytes += value.byteLength
+    if (totalBytes > maxResponseBytes) {
+      await reader.cancel()
+      throw tooLarge()
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+function isHttpError (error: unknown): boolean {
+  return typeof (error as { status?: unknown } | null | undefined)?.status === 'number'
 }
 
 /** Parses the body text of the response as JSON if its content type says so; throws a SyntaxError if it isn't JSON. */

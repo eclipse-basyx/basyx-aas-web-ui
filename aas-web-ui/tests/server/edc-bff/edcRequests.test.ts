@@ -186,6 +186,15 @@ describe('EDC BFF request helpers', () => {
     })
   })
 
+  it('reports an EDC response above 16 MiB as a failed EDC request', async () => {
+    const largeArray = `[${'"x",'.repeat(4 * 1024 * 1024)}"x"]`
+    const fetchMock = vi.fn().mockResolvedValue(new Response(largeArray, { headers: { 'content-type': 'application/json' } }))
+
+    await expect(forwardToEdc(createProxyConfig(), 'POST', '/v3/assets/request', {}, fetchMock))
+      .rejects
+      .toMatchObject({ status: 502, code: 'EDC_RESPONSE_TOO_LARGE', message: 'EDC response is too large' })
+  })
+
   it('extracts DTR catalog data and builds EDR contract requests', () => {
     const catalog = {
       'dspace:participantId': 'TEST_PARTICIPANT_ID',
@@ -1004,6 +1013,43 @@ describe('EDC BFF request helpers', () => {
       { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
     )).rejects.toMatchObject({ name: 'AbortError' })
   })
+
+  it('stops reading a data plane response after 16 MiB', async () => {
+    const chunk = new Uint8Array(1024 * 1024).fill(0x61)
+    let readChunks = 0
+    // An endless body without Content-Length, e.g. a large file of the partner
+    const dataPlane = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      pull (controller) {
+        readChunks++
+        controller.enqueue(chunk)
+      },
+    }), { headers: { 'Content-Type': 'application/octet-stream' } }))
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_TOO_LARGE', message: 'Data plane response is too large' })
+    expect(readChunks).toBeLessThan(20)
+  })
+
+  it('rejects a data plane response with a Content-Length above 16 MiB without reading it', async () => {
+    const body = { cancel: vi.fn(), getReader: vi.fn() }
+    const dataPlane = vi.fn(async () => ({
+      status: 200,
+      ok: true,
+      headers: new Headers({ 'Content-Length': String(16 * 1024 * 1024 + 1) }),
+      body,
+    }) as unknown as Response)
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(pushData(
+      createProxyConfig(),
+      { ...dataRequest, data: { id: 'submodel' } },
+      { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
+    )).rejects.toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_TOO_LARGE' })
+    expect(body.cancel).toHaveBeenCalled()
+    expect(body.getReader).not.toHaveBeenCalled()
+  })
   it.each([
     ['fetch', 'GET'],
     ['push', 'POST'],
@@ -1154,6 +1200,7 @@ describe('EDC BFF query specs of management queries', () => {
     ['a criterion @type other than Criterion', { filterExpression: [{ '@type': 'edc:Criterion', 'operandLeft': 'https://w3id.org/edc/v0.0.1/ns/id', 'operator': 'ilike', 'operandRight': '%a%' }] }],
     ['an offset that is no number', { offset: '0' }],
     ['a limit of 0', { limit: 0 }],
+    ['a limit above the 500 of the UI', { limit: 501 }],
     ['an array as query spec', [{ offset: 0 }]],
   ])('rejects %s', (_name, querySpec) => {
     expect(() => buildQuerySpecRequestBody('assets', { querySpec } as never)).toThrow(expect.objectContaining({
