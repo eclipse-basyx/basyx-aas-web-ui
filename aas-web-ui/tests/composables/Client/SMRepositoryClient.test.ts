@@ -105,19 +105,40 @@ describe('SMRepositoryClient.ts', () => {
     const infrastructure = createInfrastructure('mono-all', 'https://other.test/')
 
     const { useSMRepositoryClient } = await import('@/composables/Client/SMRepositoryClient')
-    const success = await useSMRepositoryClient().postSubmodel(new aasTypes.Submodel('urn:sm'), false, undefined, infrastructure)
+    const result = await useSMRepositoryClient().postSubmodelToInfrastructure(new aasTypes.Submodel('urn:sm'), infrastructure)
 
     expect(mockDeps.postRequest).toHaveBeenCalledWith(
       'https://other.test/submodels',
       expect.stringContaining('"id":"urn:sm"'),
       expect.any(Headers),
       'creating Submodel',
-      false,
+      true, // The caller shows the failure, the request handling doesn't for another infrastructure
       false,
       undefined,
       { infrastructure },
     )
-    expect(success).toBe(true)
+    expect(result).toEqual({ success: true })
+  })
+
+  it('returns the failed result of posting the SM to the given infrastructure, e.g. a 409', async () => {
+    const failure = { success: false, status: 409, details: 'Conflict' }
+    mockDeps.postRequest.mockResolvedValueOnce(failure)
+    const infrastructure = createInfrastructure('mono-all', 'https://other.test/')
+
+    const { useSMRepositoryClient } = await import('@/composables/Client/SMRepositoryClient')
+    const result = await useSMRepositoryClient().postSubmodelToInfrastructure(new aasTypes.Submodel('urn:sm'), infrastructure)
+
+    expect(result).toEqual(failure)
+  })
+
+  it('returns a configuration failure without a request when the given infrastructure has no Submodel Repository', async () => {
+    const infrastructure = createInfrastructure('mono-all', '')
+
+    const { useSMRepositoryClient } = await import('@/composables/Client/SMRepositoryClient')
+    const result = await useSMRepositoryClient().postSubmodelToInfrastructure(new aasTypes.Submodel('urn:sm'), infrastructure)
+
+    expect(result).toEqual({ success: false, failureKind: 'configuration' })
+    expect(mockDeps.postRequest).not.toHaveBeenCalled()
   })
 
   it('posts the SM to the selected infrastructure when no infrastructure is given', async () => {

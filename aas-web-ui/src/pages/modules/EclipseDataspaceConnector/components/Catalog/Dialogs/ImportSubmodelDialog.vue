@@ -66,8 +66,11 @@
 </template>
 
 <script lang="ts" setup>
+  import type { RequestResult } from '@/composables/RequestHandling'
+  import type { InfrastructureConfig } from '@/types/Infrastructure'
   import type { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
   import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'
+  import { useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { getActiveComponentUrlForTemplate, isSubmodelImportInfrastructure } from '@/utils/InfrastructureUtils'
@@ -83,7 +86,8 @@
   const navigationStore = useNavigationStore()
 
   // Composables
-  const { postSubmodel } = useSMRepositoryClient()
+  const { postSubmodelToInfrastructure } = useSMRepositoryClient()
+  const { showFailureMessage } = useEdcRequestFailureMessage()
 
   // Data
   const selectedInfrastructureId = ref<string | null>(null)
@@ -113,10 +117,15 @@
     if (!props.submodel || !infrastructure) return
 
     importing.value = true
-    // A failed request shows its error message itself
-    const success = await postSubmodel(props.submodel, false, undefined, infrastructure)
+    const result = await postSubmodelToInfrastructure(props.submodel, infrastructure)
     importing.value = false
-    if (!success) return
+    if (!result.success) {
+      // The request handling shows no message, as the import target isn't the selected infrastructure
+      if (!result.aborted) {
+        showFailureMessage(`Failed to import the Submodel into ${infrastructure.name}.`, importFailureText(result, infrastructure))
+      }
+      return
+    }
 
     navigationStore.dispatchSnackbar({
       status: true,
@@ -126,5 +135,25 @@
       text: `Successfully imported the Submodel into ${infrastructure.name}.`,
     })
     importDialog.value = false
+  }
+
+  function importFailureText (result: RequestResult, infrastructure: InfrastructureConfig): string {
+    if (result.status === 409) {
+      return `A Submodel with this ID already exists in ${infrastructure.name}.`
+    }
+    if (result.status === 401) {
+      return `Log in to ${infrastructure.name} and try again.`
+    }
+    if (result.status === 403) {
+      return `You have no permission to create Submodels in ${infrastructure.name}.`
+    }
+    if (result.failureKind === 'configuration') {
+      return `${infrastructure.name} has no Submodel Repository URL.`
+    }
+    if (!result.status) {
+      // No response, the details are only the error of the browser, e.g. `Failed to fetch`
+      return 'The Submodel Repository could not be reached.'
+    }
+    return result.details || `The Submodel Repository responded with HTTP ${result.status}.`
   }
 </script>

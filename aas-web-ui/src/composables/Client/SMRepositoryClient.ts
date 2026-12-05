@@ -2,7 +2,7 @@ import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
 import { jsonization } from '@aas-core-works/aas-core3.1-typescript'
 import { useIDUtils } from '@/composables/IDUtils'
-import { useRequestHandling } from '@/composables/RequestHandling'
+import { type RequestResult, useRequestHandling } from '@/composables/RequestHandling'
 import { useAASStore } from '@/store/AASDataStore'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { SUBMODEL_NOT_AUTHORIZED_ID_SHORT } from '@/utils/AAS/SubmodelUtils'
@@ -451,19 +451,14 @@ export function useSMRepositoryClient () {
     return resourceUrl(submodelRepositoryUrlOf(infrastructure), SUBMODEL_REPOSITORY_ENDPOINT_PATH, smId)
   }
 
-  /**
-   * Creates the Submodel in the selected infrastructure, or in the Submodel Repository of the given infrastructure
-   * with its credentials (AAS superpaths aren't supported for a given infrastructure).
-   */
   async function postSubmodel (
     submodel: aasTypes.Submodel,
     suppressRequestErrorMessage = false,
     aasId?: string,
-    infrastructure?: InfrastructureConfig,
   ): Promise<boolean> {
     const failResponse = false
 
-    if (!infrastructure && shouldUseAasSuperpath()) {
+    if (shouldUseAasSuperpath()) {
       const path = getSuperpathSmEndpointById(submodel.id, aasId)
       if (path === '') {
         return failResponse
@@ -480,7 +475,7 @@ export function useSMRepositoryClient () {
       return response.success
     }
 
-    const path = getSubmodelsUrl(infrastructure)
+    const path = getSubmodelsUrl()
     if (path === '') {
       return failResponse
     }
@@ -495,10 +490,33 @@ export function useSMRepositoryClient () {
     headers.append('Content-Type', 'application/json')
     const body = JSON.stringify(jsonSubmodel)
 
-    const response = infrastructure
-      ? await postRequest(path, body, headers, context, disableMessage, false, undefined, { infrastructure })
-      : await postRequest(path, body, headers, context, disableMessage)
+    const response = await postRequest(path, body, headers, context, disableMessage)
     return response.success
+  }
+
+  /**
+   * Creates the Submodel in the Submodel Repository of the given infrastructure with its credentials
+   * (AAS superpaths aren't supported). The request handling shows no error message for an infrastructure
+   * other than the selected one, so the caller shows the failure from the returned result.
+   *
+   * @param {aasTypes.Submodel} submodel - The Submodel to create.
+   * @param {InfrastructureConfig} infrastructure - The infrastructure to create the Submodel in.
+   * @returns {Promise<RequestResult>} The result of the request, `failureKind: 'configuration'` without a Submodel Repository.
+   */
+  async function postSubmodelToInfrastructure (
+    submodel: aasTypes.Submodel,
+    infrastructure: InfrastructureConfig,
+  ): Promise<RequestResult> {
+    const path = getSubmodelsUrl(infrastructure)
+    if (path === '') {
+      return { success: false, failureKind: 'configuration' }
+    }
+
+    const headers = new Headers()
+    headers.append('Content-Type', 'application/json')
+    const body = JSON.stringify(jsonization.toJsonable(submodel))
+
+    return postRequest(path, body, headers, 'creating Submodel', true, false, undefined, { infrastructure })
   }
 
   async function putSubmodel (
@@ -729,6 +747,7 @@ export function useSMRepositoryClient () {
     smeIsAvailable,
     getSmEndpointById,
     postSubmodel,
+    postSubmodelToInfrastructure,
     putSubmodel,
     putSubmodelAtPath,
     deleteSubmodelById,
