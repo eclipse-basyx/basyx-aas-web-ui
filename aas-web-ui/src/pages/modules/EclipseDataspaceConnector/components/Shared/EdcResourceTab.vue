@@ -66,7 +66,13 @@
           </v-menu>
 
           <!-- Instead of the menu, when the EDC BFF allows no writes for this user, with the reason as tooltip -->
-          <v-tooltip v-else-if="statusLoaded" location="bottom" open-delay="600" :text="readOnlyText">
+          <v-tooltip
+            v-else-if="statusLoaded"
+            location="bottom"
+            max-width="400"
+            open-delay="600"
+            :text="readOnlyText"
+          >
             <template #activator="{ props: tooltipProps }">
               <v-icon
                 v-bind="tooltipProps"
