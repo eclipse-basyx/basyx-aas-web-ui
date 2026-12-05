@@ -273,6 +273,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     requestInfrastructure: InfrastructureConfig | null | undefined = infrastructureStore.getSelectedInfrastructure,
     isolateAuthenticationFailures = false,
     networkRequest?: SnackbarType['networkRequest'],
+    responseDetails?: string, // Error details of the response body, e.g. which role is missing
   ): { success: false, status?: number, details?: string, aborted?: true, blocked?: true, redirected?: true, failureKind?: RequestResult['failureKind'] } {
     if (error instanceof BlockedRedirectError && errorHandlingOptions.acceptRedirect) {
       setLastRequestFailureStatus(undefined)
@@ -326,24 +327,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     }
 
     if (is403Error && hasAuth && !isolateAuthenticationFailures) {
-      const currentSnackbar = navigationStore.getSnackbar
-      if (
-        !currentSnackbar.status
-        || currentSnackbar.kind !== 'access-denied'
-        || currentSnackbar.infrastructureId !== requestInfrastructure?.id
-      ) {
-        navigationStore.dispatchSnackbar({
-          status: true,
-          timeout: 8000,
-          color: 'warning',
-          btnColor: 'buttonText',
-          baseError: 'Access denied!',
-          extendedError: 'You are not allowed to perform this action.',
-          infrastructureId: requestInfrastructure?.id,
-          kind: 'access-denied',
-        })
-      }
-
+      showAccessDeniedSnackbar(requestInfrastructure?.id, responseDetails)
       return { success: false, status: statusCode, details: errorMessage }
     }
 
@@ -352,6 +336,32 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
       showRequestError(error, errorMessage, statusCode, networkRequest)
     }
     return { success: false, status: statusCode, details: errorMessage, failureKind: classifyRequestFailure(error, statusCode) }
+  }
+
+  /**
+   * Shows that the infrastructure refused a request, once per infrastructure while the message is shown.
+   * The reason of the response, e.g. the missing role, tells the user whom to ask; without one, a general text.
+   */
+  function showAccessDeniedSnackbar (infrastructureId: string | undefined, responseDetails: string | undefined): void {
+    const currentSnackbar = navigationStore.getSnackbar
+    if (
+      currentSnackbar.status
+      && currentSnackbar.kind === 'access-denied'
+      && currentSnackbar.infrastructureId === infrastructureId
+    ) {
+      return
+    }
+
+    navigationStore.dispatchSnackbar({
+      status: true,
+      timeout: 8000,
+      color: 'warning',
+      btnColor: 'buttonText',
+      baseError: 'Access denied!',
+      extendedError: responseDetails || 'You are not allowed to perform this action.',
+      infrastructureId,
+      kind: 'access-denied',
+    })
   }
 
   function shouldSuppressStatus (
@@ -452,6 +462,8 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
         requestOwnerId,
         requestInfrastructure,
         isolateAuthenticationFailures,
+        undefined,
+        details,
       )
       setLastRequestFailureStatus(status)
       setLastRequestFailureDetails(details)

@@ -362,6 +362,32 @@ describe('RequestHandling.ts', () => {
     )
   })
 
+  it('shows the reason of a 403 from the response body, e.g. the missing role', async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      Response.json({
+        error: 'EDC proxy read role missing',
+        status: 403,
+        code: 'EDC_PROXY_READ_ROLE_MISSING',
+        details: 'Using the EDC proxy "tenant-b" needs one of its readRoles.',
+      }, { status: 403 }),
+    ) as unknown as typeof fetch
+
+    const { useRequestHandling } = await import('@/composables/RequestHandling')
+    const { getRequest } = useRequestHandling()
+
+    const response = await getRequest('/api/catena-x/edc/tenant-b/status', 'fetching EDC proxy status', true)
+
+    expect(response).toEqual(expect.objectContaining({ success: false, status: 403 }))
+    expect(mockDeps.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'warning',
+      baseError: 'Access denied!',
+      extendedError: expect.stringContaining('Code: EDC_PROXY_READ_ROLE_MISSING'),
+    }))
+    expect(mockDeps.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
+      extendedError: expect.stringContaining('Details: Using the EDC proxy "tenant-b" needs one of its readRoles.'),
+    }))
+  })
+
   it.each([
     ['GET', 'getRequest'],
     ['POST', 'postRequest'],
