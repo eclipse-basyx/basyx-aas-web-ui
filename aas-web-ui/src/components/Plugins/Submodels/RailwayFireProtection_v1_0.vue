@@ -113,7 +113,7 @@
       :fullscreen="xs"
       max-width="900"
       scrollable
-      :target="activeOrigin"
+      :transition="dialogTransition"
       @after-leave="onDialogAfterLeave"
     >
       <RailwayFireProtectionDetails
@@ -134,6 +134,7 @@
   } from './RailwayFireProtection_v1_0/types'
   import type { SubmodelElementLike } from './shared/types'
   import { useDisplay } from 'vuetify'
+  import { VDialogTransition } from 'vuetify/components'
   import { useSMHandling } from '@/composables/AAS/SMHandling'
   import { useVisualizationPanelHeight } from '@/composables/useVisualizationPanelHeight'
   import { hazardLevelMeta } from './RailwayFireProtection_v1_0/utils/hazardLevel'
@@ -185,6 +186,16 @@
     sortRequirementsSets(filterRequirementsSets(data.value.requirementsSets, selectedCodes.value)),
   )
 
+  /**
+   * Vuetify's dialog transition, zooming out of the card of the clicked tile. The card goes to the transition only:
+   * as `target` of the dialog it would also block scrolling in the panel around the tiles, which hides the panel's
+   * scrollbar and lets the tiles reflow behind the dialog.
+   */
+  const dialogTransition = computed(() => ({
+    component: VDialogTransition,
+    target: activeOrigin.value,
+  }))
+
   // Watchers
   watch(
     () => [props.submodelElementData?.id, props.submodelElementData?.path, props.submodelElementData?.timestamp],
@@ -229,7 +240,7 @@
     if (dialogOpen.value) {
       return
     }
-    // The dialog's default transition zooms out of its target, the card of the tile
+    // The dialog transition zooms out of the card of the tile
     activeKey = set.key
     activeSet.value = set
     activeOrigin.value = tiles.get(set.key)?.cardElement() ?? undefined

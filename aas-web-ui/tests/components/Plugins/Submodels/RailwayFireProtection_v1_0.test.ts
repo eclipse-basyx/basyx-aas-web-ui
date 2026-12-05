@@ -111,9 +111,10 @@ describe('RailwayFireProtection_v1_0', () => {
       await new Promise(resolve => setTimeout(resolve, 50))
       await flushPromises()
 
-      // The dialog zooms out of the clicked tile
+      // The dialog zooms out of the clicked tile, which is no target of the dialog, so the tiles' panel keeps scrolling
       const details = wrapper.findAllComponents(VDialog).find(dialog => dialog.props('modelValue'))
-      expect(details?.props('target')).toBe(tile.element)
+      expect(details?.props('transition')).toMatchObject({ target: tile.element })
+      expect(details?.props('target')).toBeUndefined()
 
       const dialog = document.body.querySelector('.rfp-details')
       expect(dialog).not.toBeNull()

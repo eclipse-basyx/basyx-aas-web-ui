@@ -27,7 +27,7 @@ https://admin-shell.io/idta/cds/RailwayFireProtection/1
    - The full requirement text and the hazard level, with the original value when it differs from the standard label.
    - One card per linked report: report document (preview for PDFs and images, download), comment, a table of all tests (procedure, result, date, report number) and the laboratory (name, accreditation, author, address, email, phone, website).
    - A note on each report whose reference was repaired, and a warning with the key chain for each reference that couldn't be resolved. External references are shown as links.
-   - The dialog zooms out of its tile and back into it when closed (Vuetify's dialog transition with the tile as `target`). Users who prefer reduced motion get a fade. On phones the dialog is fullscreen.
+   - The dialog zooms out of its tile and back into it when closed (Vuetify's dialog transition). Users who prefer reduced motion get a fade. On phones the dialog is fullscreen.
 4. **FCIL download**, in the header of the requirement sets card
    - Fills the UNIFE *Fire Certificate Inventory List* template with the submodel data and downloads it as an Excel file. See [FCIL export](#fcil-export).
 
