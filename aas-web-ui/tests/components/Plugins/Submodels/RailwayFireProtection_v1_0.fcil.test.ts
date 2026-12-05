@@ -395,6 +395,8 @@ describe('fillFcilTemplate with a test workbook', () => {
   it('fails with a row limit error, not a template error, if the rows do not fit the template', () => {
     const fill = () => fillFcilTemplate(testTemplate(), untestedData(472))
     expect(fill).toThrow(FcilRowLimitError)
+    // The download component recognizes the error by its name, as it loads this module only on demand
+    expect(fill).toThrow(expect.objectContaining({ name: 'FcilRowLimitError' }))
     expect(fill).toThrow('These requirement sets need 472 rows, but the FCIL template has only 471 (rows 11 to 481).')
   })
 
