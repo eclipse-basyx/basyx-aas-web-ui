@@ -97,6 +97,7 @@ Internal backend:
 - `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`: `true` to allow creating, updating and deleting assets, policies and contracts. Default `false`.
 - `CX_EDC_DEFAULT_ALLOW_DATA_PUSH`: `true` to allow sending data to the push assets of partner connectors. Default `false`.
 - `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES`, `CX_EDC_DEFAULT_DATA_PUSH_ROLES`: comma-separated roles for these writes. Required with `jwt` when the matching flag is `true`, ignored with `none`.
+- `CX_EDC_DEFAULT_READ_ROLES`: optional comma-separated roles for any request to the EDC, on top of `CX_EDC_BFF_REQUIRED_ROLES`. They matter for a BFF with [several proxies](../../Docs/CatenaXEdcBffDevelopment.md#multiple-proxies); with the one proxy of this example, `CX_EDC_BFF_REQUIRED_ROLES` is enough.
 
 Consumer EDC:
 

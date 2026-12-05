@@ -15,7 +15,7 @@ Start from the setup that matches what you want to do. Each one links to a compl
 | Develop locally against a test EDC, with all features | `none` | allowed for everyone | [2. Run the BFF](#2-run-the-bff) |
 | Run the CatenaXplorer inside a trusted network, browsing only | `none` | off | [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md), with the default `.env.example` |
 | Let users sign in: everyone browses, only some write | `jwt` | per role | [CatenaXplorer EDC Standalone, Optional User Authentication](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication), with `.env.jwt.example` |
-| Serve several EDCs from one UI, for the same users | `none` or `jwt` | per proxy | [Multiple proxies](#multiple-proxies) |
+| Serve several EDCs, e.g. one per tenant: each user reaches only the proxies of their roles | `jwt` | per proxy and role | [Multiple proxies](#multiple-proxies) |
 
 How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting).
 
@@ -249,7 +249,9 @@ flowchart TD
   required -- no --> e403required["403 JWT_ROLE_MISSING"]
   required -- yes --> proxy{"Proxy {proxyId} configured?"}
   proxy -- no --> e404["404"]
-  proxy -- yes --> kind{"What does the request do?"}
+  proxy -- yes --> readRole{"jwt: one of the proxy's readRoles?<br/>(when set)"}
+  readRole -- no --> e403readRole["403 EDC_PROXY_READ_ROLE_MISSING"]
+  readRole -- "yes, or auth mode none" --> kind{"What does the request do?"}
   kind -- "status" --> status["Proxy status with the user's write permissions"]
   kind -- "query assets, policies, contracts" --> management["Management API of the EDC, with the proxy's API key"]
   kind -- "create, update, delete" --> writeFlag{"allowManagementWrites?"}
@@ -268,24 +270,24 @@ flowchart TD
   allowlists -- yes --> partner["Consumer EDC and partner data plane"]
 ```
 
-The token checks run once per request and are the same for every proxy. Everything after them depends on the proxy in the request path. A user chooses the proxy ID in the browser, so a proxy gives no protection by itself: its flags and roles restrict writes and pushes, but every user who passes the token checks can read through every proxy, including the assets, policies and contracts of its EDC. Proxies don't separate users or tenants. To separate them, run one BFF per group of users, each with its own `CX_EDC_BFF_REQUIRED_ROLES`.
+The token checks run once per request and are the same for every proxy. Everything after them depends on the proxy in the request path. A user chooses the proxy ID in the browser, so a proxy gives no protection by itself: only its roles and flags do. A proxy without `readRoles` serves every user who passes the token checks, including the assets, policies and contracts of its EDC. To separate users or tenants, give each proxy its own `readRoles`.
 
 ### Auth modes
 
 | | `none` | `jwt` (default) |
 | --- | --- | --- |
 | Who is asking | Unknown: the BFF trusts every client that reaches it | The user of the bearer token, checked against the JWKS and, when set, issuer and audience |
-| Reading | Everyone | Every user with one of `CX_EDC_BFF_REQUIRED_ROLES`, or every user with a valid token when it isn't set |
-| Writes and data push | Everyone, once the flag of the proxy is set; roles are ignored | Users with one of the proxy's roles for it, once its flag is set |
+| Reading | Everyone, through every proxy; `readRoles` are ignored | Every user with one of `CX_EDC_BFF_REQUIRED_ROLES` (when set) and, on a proxy with `readRoles`, one of them |
+| Writes and data push | Everyone, once the flag of the proxy is set; roles are ignored | Users who may read through the proxy and have one of its roles for the write, once its flag is set |
 | Use for | Local development, or a UI that only trusted users can reach | Every UI that users reach through a shared network |
 
-Roles are matched against the `roles`, `realm_access.roles` and `resource_access.*.roles` claims and the `scope` of the token. In Keycloak, assign them as realm or client roles.
+The roles add up: every request needs one of `CX_EDC_BFF_REQUIRED_ROLES`, a request to a proxy with `readRoles` one of them as well, and a write one of the proxy's roles for it on top. Roles are matched against the `roles`, `realm_access.roles` and `resource_access.*.roles` claims and the `scope` of the token. In Keycloak, assign them as realm or client roles; a composite role, e.g. `edc-admin` containing `tenant-a`, saves assigning both.
 
 With `jwt`, the UI has to send a token: set the `security` of the infrastructure in `basyx-infra.yml` to `oauth2`, with the issuer and client of your identity provider. Without it, every request fails with `401 MISSING_BEARER_TOKEN`. The [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication) example shows both sides.
 
 ### Writes
 
-Reading the catalog, the DTR and Submodels and fetching data works with every configured proxy. Two kinds of writes are disabled by default, in every auth mode, and are allowed per proxy. With `CX_EDC_BFF_AUTH_MODE=jwt`, a write also needs one of the proxy's roles for it:
+Reading the catalog, the DTR and Submodels and fetching data works with every proxy the user may read through. Two kinds of writes are disabled by default, in every auth mode, and are allowed per proxy. With `CX_EDC_BFF_AUTH_MODE=jwt`, a write also needs one of the proxy's roles for it:
 
 | Write | Flag (variable for the default proxy) | Roles with `jwt` (variable for the default proxy) | Refused with | Why it needs an opt-in |
 | --- | --- | --- | --- | --- |
@@ -325,10 +327,11 @@ The BFF reads environment variables. Variables named `CX_EDC_DEFAULT_*` configur
 | `CX_EDC_DEFAULT_DSP_ENDPOINT` | `dspEndpoint` | | Own DSP endpoint metadata. |
 | `CX_EDC_DEFAULT_DATA_PLANE_PROXY_URL` | `dataPlaneProxyUrl` | | Data plane proxy metadata for later phases. |
 
-### Writes of the default proxy
+### Access of the default proxy
 
 | Variable | JSON field | Default | Purpose |
 | --- | --- | --- | --- |
+| `CX_EDC_DEFAULT_READ_ROLES` | `readRoles` | | Comma-separated roles/scopes (a list in JSON), one of which a user needs for any request to the proxy, with `jwt`. When unset, every user who passes the token checks may use the proxy. Ignored with `none`. |
 | `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES` | `allowManagementWrites` | `false` | `true` allows creating, updating and deleting assets, policies and contracts, in every auth mode. |
 | `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES` | `managementWriteRoles` | | Comma-separated roles/scopes (a list in JSON), one of which a user needs for management writes. Required with `jwt` when management writes are allowed, ignored with `none`. |
 | `CX_EDC_DEFAULT_ALLOW_DATA_PUSH` | `allowDataPush` | `false` | `true` allows sending data to the push assets of partner connectors, in every auth mode. |
@@ -384,13 +387,14 @@ For multiple proxy IDs, use `CX_EDC_PROXY_CONFIG_JSON` or `CX_EDC_PROXY_CONFIG_F
     "partner-test": {
       "managementUrl": "https://consumer-test.example/management",
       "apiKey": "<EDC_MANAGEMENT_API_KEY>",
-      "participantId": "TEST_PARTICIPANT_ID"
+      "participantId": "TEST_PARTICIPANT_ID",
+      "readRoles": ["edc-partner-test"]
     }
   }
 }
 ```
 
-The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy entries. Every user of the BFF can use every proxy for reading, see [How a request is checked](#how-a-request-is-checked); only writes and pushes are restricted per proxy. The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the `default` entry, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`; without a `default` entry they create one only together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
+The infrastructure `catenaX.edc.proxyId` selects one of these server-side proxy entries. In this example, every user of the BFF may use `default`, but only users with `edc-partner-test` may use `partner-test`. A proxy without `readRoles` serves every user, see [How a request is checked](#how-a-request-is-checked). The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the `default` entry, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`; without a `default` entry they create one only together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
 
 ## 7. Secrets in Assets
 
@@ -420,6 +424,7 @@ The BFF prints the reason and exits. In the UI container, `docker compose logs` 
 | 401 | `JWT_EXPIRED`, `JWT_NOT_ACTIVE_YET`, `INVALID_JWT_FORMAT`, `UNSUPPORTED_JWT_HEADER`, `JWT_SIGNING_KEY_NOT_FOUND`, `INVALID_JWT_SIGNATURE` | The token is not accepted. | Sign in again. Check that `CX_EDC_BFF_AUTH_JWKS_URL` belongs to the identity provider of the UI and that it signs with RS256. |
 | 403 | `JWT_ISSUER_MISMATCH`, `JWT_AUDIENCE_MISMATCH` | `iss` or `aud` of the token differ. | Check `CX_EDC_BFF_AUTH_ISSUER` and `CX_EDC_BFF_AUTH_AUDIENCE`. |
 | 403 | `JWT_ROLE_MISSING` | The token has none of `CX_EDC_BFF_REQUIRED_ROLES`. | Assign one of them to the user. |
+| 403 | `EDC_PROXY_READ_ROLE_MISSING` | The proxy has `readRoles`, and the user has none of them. | Assign one of the proxy's `readRoles` to the user, or select the infrastructure of another proxy. |
 | 403 | `EDC_MANAGEMENT_WRITES_DISABLED`, `EDC_DATA_PUSH_DISABLED` | The write is not allowed for this proxy. | Set `allowManagementWrites` or `allowDataPush`, see [Writes](#writes). |
 | 403 | `EDC_MANAGEMENT_WRITE_ROLE_MISSING`, `EDC_DATA_PUSH_ROLE_MISSING` | The write is allowed, but the user has none of the proxy's roles for it. | Assign one of `managementWriteRoles` or `dataPushRoles` to the user. |
 | 403 | `counterPartyAddress is not allowed by the EDC proxy allowlist` | The partner's DSP endpoint is not on the allowlist. | Add its prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. |

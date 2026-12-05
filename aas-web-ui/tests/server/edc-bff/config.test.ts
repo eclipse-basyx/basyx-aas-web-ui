@@ -183,13 +183,14 @@ describe('EDC BFF config', () => {
     })
   })
 
-  it('loads the write and push roles per proxy from the JSON config and the default proxy variables', () => {
+  it('loads the read, write and push roles per proxy from the JSON config and the default proxy variables', () => {
     const proxies = loadProxyConfigMap({
       CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
         proxies: {
           admin: {
             managementUrl: 'https://consumer-a.test/management',
             apiKey: 'TEST_API_KEY_A',
+            readRoles: ['tenant-a'],
             managementWriteRoles: ['edc-admin', ' edc-admin '],
             dataPushRoles: ['edc-push'],
           },
@@ -197,12 +198,18 @@ describe('EDC BFF config', () => {
       }),
       CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
       CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_READ_ROLES: 'tenant-default',
       CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES: 'edc-admin, edc-editor',
       CX_EDC_DEFAULT_DATA_PUSH_ROLES: 'edc-push',
     })
 
-    expect(proxies.get('admin')).toMatchObject({ managementWriteRoles: ['edc-admin'], dataPushRoles: ['edc-push'] })
+    expect(proxies.get('admin')).toMatchObject({
+      readRoles: ['tenant-a'],
+      managementWriteRoles: ['edc-admin'],
+      dataPushRoles: ['edc-push'],
+    })
     expect(proxies.get('default')).toMatchObject({
+      readRoles: ['tenant-default'],
       managementWriteRoles: ['edc-admin', 'edc-editor'],
       dataPushRoles: ['edc-push'],
     })

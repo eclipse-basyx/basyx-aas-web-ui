@@ -16,7 +16,13 @@ import {
   restoreAssetSecrets,
 } from './assetSecrets.js'
 import { authorizeRequest, createAuthError } from './auth.js'
-import { isDataPushAllowed, isManagementWriteAllowed, loadRuntimeConfig, redactProxyConfig } from './config.js'
+import {
+  isDataPushAllowed,
+  isManagementWriteAllowed,
+  isProxyReadAllowed,
+  loadRuntimeConfig,
+  redactProxyConfig,
+} from './config.js'
 import {
   buildCatalogRequestBody,
   buildConnectorDiscoveryRequestBody,
@@ -145,7 +151,7 @@ async function handleRequest (
   }
 
   const route = parseRoute(request)
-  // The proxy ID comes from the browser: the write permissions are checked per proxy, against these roles
+  // The proxy ID comes from the browser: the permissions are checked per proxy, against these roles
   const principal = await authorizeRequest(request, config.auth)
 
   const proxy = config.proxies.get(route.proxyId)
@@ -156,6 +162,8 @@ async function handleRequest (
     })
     return
   }
+
+  assertProxyReadAllowed(proxy, principal)
 
   if (route.action === 'status' && request.method === 'GET') {
     writeJsonResponse(response, 200, redactProxyConfig(proxy, route.proxyId, principal))
@@ -253,6 +261,21 @@ async function handleManagementResourceRoute (
   }
 
   return false
+}
+
+/**
+ * Every request through a proxy uses its Management API key, so in auth mode `jwt` a proxy with `readRoles`
+ * serves only users with one of them, e.g. to separate tenants. Write and push roles come on top of them.
+ */
+function assertProxyReadAllowed (proxy: EdcProxyConfig, principal: EdcBffPrincipal | undefined): void {
+  if (!isProxyReadAllowed(proxy, principal)) {
+    throw createHttpError(
+      'EDC proxy read role missing',
+      403,
+      `Using the EDC proxy "${proxy.id}" needs one of its readRoles.`,
+      'EDC_PROXY_READ_ROLE_MISSING',
+    )
+  }
 }
 
 /**

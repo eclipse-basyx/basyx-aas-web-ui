@@ -30,6 +30,7 @@ function createProxyConfig (): EdcProxyConfig {
     allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
     allowedDataPlaneAddresses: ['https://counterparty-data.test', 'https://fresh-data-plane.test', 'https://data-plane.test'],
     allowInsecureCounterPartyAddresses: false,
+    readRoles: [],
     allowManagementWrites: false,
     managementWriteRoles: [],
     allowDataPush: false,

@@ -11,6 +11,8 @@ export interface EdcProxyConfig {
   allowedCounterPartyAddresses: string[]
   allowedDataPlaneAddresses: string[]
   allowInsecureCounterPartyAddresses: boolean
+  /** With auth mode `jwt`, every request to this proxy needs one of these roles. Empty: every user who passes the token checks. */
+  readRoles: string[]
   allowManagementWrites: boolean
   /** With auth mode `jwt`, a management write needs one of these roles in addition to `allowManagementWrites` */
   managementWriteRoles: string[]

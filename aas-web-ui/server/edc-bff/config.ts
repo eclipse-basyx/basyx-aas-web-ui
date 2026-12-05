@@ -23,6 +23,7 @@ interface RawProxyConfig {
   allowedCounterPartyAddresses?: unknown
   allowedDataPlaneAddresses?: unknown
   allowInsecureCounterPartyAddresses?: unknown
+  readRoles?: unknown
   allowManagementWrites?: unknown
   managementWriteRoles?: unknown
   allowDataPush?: unknown
@@ -153,6 +154,11 @@ export function redactProxyConfig (
   }
 }
 
+/** Whether the user may use the proxy at all. Without `readRoles`, every user who passes the token checks may. */
+export function isProxyReadAllowed (proxy: EdcProxyConfig, principal: EdcBffPrincipal | undefined): boolean {
+  return proxy.readRoles.length === 0 || hasAnyRole(principal, proxy.readRoles)
+}
+
 export function isManagementWriteAllowed (proxy: EdcProxyConfig | undefined, principal: EdcBffPrincipal | undefined): boolean {
   return Boolean(proxy?.allowManagementWrites) && hasAnyRole(principal, proxy?.managementWriteRoles ?? [])
 }
@@ -247,6 +253,7 @@ function readShorthandProxyConfig (env: Env): RawProxyConfig {
     participantId: env.CX_EDC_DEFAULT_PARTICIPANT_ID,
     dspEndpoint: env.CX_EDC_DEFAULT_DSP_ENDPOINT,
     dataPlaneProxyUrl: env.CX_EDC_DEFAULT_DATA_PLANE_PROXY_URL,
+    readRoles: env.CX_EDC_DEFAULT_READ_ROLES,
     allowManagementWrites: env.CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES,
     managementWriteRoles: env.CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES,
     allowDataPush: env.CX_EDC_DEFAULT_ALLOW_DATA_PUSH,
@@ -286,6 +293,8 @@ function normalizeProxyConfig (
     allowInsecureCounterPartyAddresses:
       parseBoolean(rawProxy.allowInsecureCounterPartyAddresses)
       || parseBoolean(env.CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES),
+    // A list in the JSON config, comma-separated in a variable
+    readRoles: uniqueValues(normalizeStringList(rawProxy.readRoles)),
     // Creating, updating and deleting assets, policies and contracts is opt-in per proxy, in every auth mode
     allowManagementWrites: parseBoolean(rawProxy.allowManagementWrites),
     // A list in the JSON config, comma-separated in a variable

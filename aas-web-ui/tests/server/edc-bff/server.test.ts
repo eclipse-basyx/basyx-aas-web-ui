@@ -66,6 +66,7 @@ function createTestProxy (id: string, upstreamPort: number, overrides: Partial<E
     allowedDataPlaneAddresses,
     // The mock data plane listens on http://127.0.0.1
     allowInsecureCounterPartyAddresses: allowedDataPlaneAddresses.length > 0,
+    readRoles: [],
     allowManagementWrites: false,
     managementWriteRoles: [],
     allowDataPush: false,
@@ -165,6 +166,7 @@ describe('EDC BFF server', () => {
           allowedCounterPartyAddresses: [],
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
+          readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
           allowDataPush: false,
@@ -212,6 +214,7 @@ describe('EDC BFF server', () => {
           allowedCounterPartyAddresses: [],
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
+          readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
           allowDataPush: false,
@@ -286,6 +289,7 @@ describe('EDC BFF server', () => {
           allowedCounterPartyAddresses: [],
           allowedDataPlaneAddresses: [],
           allowInsecureCounterPartyAddresses: false,
+          readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
           allowDataPush: false,
@@ -701,6 +705,56 @@ describe('EDC BFF server', () => {
     ])
   })
 
+  it('serves a proxy with read roles only to users with one of them, e.g. to separate tenants', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
+    const upstream = await startUpstreamServer(record => record.url === '/certs' ? { keys: [signingKey.jwk] } : undefined)
+    const baseUrl = await startBffServer(upstream.port, [], {
+      auth: { mode: 'jwt', jwksUrl: `http://127.0.0.1:${upstream.port}/certs`, requiredRoles: [] },
+      readRoles: ['tenant-a'],
+      allowManagementWrites: true,
+      managementWriteRoles: ['edc-admin'],
+      otherProxies: [createTestProxy('tenant-b', upstream.port, { readRoles: ['tenant-b'] })],
+    })
+    const tenantBUrl = baseUrl.replace(/\/default$/, '/tenant-b')
+    const send = async (url: string, roles: string[], method = 'GET') => fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${await createJwt(signingKey, { realm_access: { roles } })}` },
+    })
+
+    const ownStatus = await send(`${baseUrl}/status`, ['tenant-a'])
+    const otherStatus = await send(`${tenantBUrl}/status`, ['tenant-a'])
+    const otherQuery = await fetch(`${tenantBUrl}/assets/request`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${await createJwt(signingKey, { realm_access: { roles: ['tenant-a'] } })}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    })
+    // A write role doesn't replace the read role
+    const writeWithoutReadRole = await send(`${baseUrl}/assets/a1`, ['edc-admin'], 'DELETE')
+    const writeWithBothRoles = await send(`${baseUrl}/assets/a1`, ['tenant-a', 'edc-admin'], 'DELETE')
+
+    expect(ownStatus.status).toBe(200)
+    for (const response of [otherStatus, otherQuery, writeWithoutReadRole]) {
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toMatchObject({ code: 'EDC_PROXY_READ_ROLE_MISSING' })
+    }
+    expect(writeWithBothRoles.status).toBe(204)
+    expect(upstream.requests.filter(request => request.url !== '/certs')).toMatchObject([
+      { method: 'DELETE', url: '/management/v3/assets/a1' },
+    ])
+  })
+
+  it('ignores read roles in auth mode none', async () => {
+    const upstream = await startUpstreamServer(() => undefined)
+    const baseUrl = await startBffServer(upstream.port, [], { readRoles: ['tenant-a'] })
+
+    const response = await fetch(`${baseUrl}/status`)
+
+    expect(response.status).toBe(200)
+  })
+
   it('serves DTR descriptor pages through the EDC flow without exposing secrets', async () => {
     upstreamServer = createHttpServer((request, response) => {
       response.setHeader('Content-Type', 'application/json')
@@ -771,6 +825,7 @@ describe('EDC BFF server', () => {
           allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
           allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
+          readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
           allowDataPush: false,
@@ -885,6 +940,7 @@ describe('EDC BFF server', () => {
           allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
           allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
+          readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
           allowDataPush: false,
