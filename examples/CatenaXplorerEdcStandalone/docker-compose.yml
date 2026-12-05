@@ -9,7 +9,7 @@ services:
     ports:
       - "${PUBLIC_UI_PORT:-3000}:3000"
     volumes:
-      - ./basyx-infra.yml:/basyx-infra.yml:ro
+      - ${BASYX_INFRA_FILE:-./basyx-infra.yml}:/basyx-infra.yml:ro
     environment:
       BASE_PATH: "${PUBLIC_BASE_PATH:-/}"
       START_PAGE_ROUTE_NAME: "CatenaXplorer"

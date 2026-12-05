@@ -68,17 +68,20 @@ The default example allows no writes. With `CX_EDC_BFF_AUTH_MODE=none`, a write 
 ## Files
 
 - `docker-compose.yml`: one-container BaSyx UI deployment with the integrated EDC backend enabled.
-- `basyx-infra.yml`: Catena-X infrastructure shown in the UI.
-- `.env.example`: placeholder runtime values for the container.
+- `.env.example`: placeholder runtime values without sign-in.
+- `.env.jwt.example`: placeholder runtime values with sign-in and write roles.
+- `basyx-infra.yml`: Catena-X infrastructure shown in the UI, without sign-in.
+- `basyx-infra.jwt.yml`: the same infrastructure with sign-in, used by `.env.jwt.example`.
 - `.gitignore`: prevents a local `.env` file from being committed.
 
 ## Configure Runtime Values
 
-Copy the placeholder file:
+Copy the placeholder file of your setup:
 
-```bash
-cp .env.example .env
-```
+| Setup | Command |
+| --- | --- |
+| No sign-in: the network protects the UI, everyone browses, no writes | `cp .env.example .env` |
+| Sign-in with an identity provider: everyone with a role browses, only some users write | `cp .env.jwt.example .env`, see [Optional User Authentication](#optional-user-authentication) |
 
 Edit `.env`.
 
@@ -89,7 +92,8 @@ UI:
 
 Internal backend:
 
-- `CX_EDC_BFF_AUTH_MODE`: default `none` for internal deployments without a UI identity provider.
+- `CX_EDC_BFF_AUTH_MODE`: `none` in `.env.example` for internal deployments without a UI identity provider, `jwt` in `.env.jwt.example`.
+- `BASYX_INFRA_FILE`: the infrastructure file mounted into the container, `./basyx-infra.yml` by default and `./basyx-infra.jwt.yml` in `.env.jwt.example`.
 - `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`: `true` to allow creating, updating and deleting assets, policies and contracts. Default `false`.
 - `CX_EDC_DEFAULT_ALLOW_DATA_PUSH`: `true` to allow sending data to the push assets of partner connectors. Default `false`.
 - `CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES`, `CX_EDC_DEFAULT_DATA_PUSH_ROLES`: comma-separated roles for these writes. Required with `jwt` when the matching flag is `true`, ignored with `none`.
@@ -116,9 +120,9 @@ EDR polling:
 
 ## Configure the UI Infrastructure
 
-Edit `basyx-infra.yml`.
+Edit `basyx-infra.yml`, or `basyx-infra.jwt.yml` with sign-in.
 
-Keep these settings:
+Keep these settings (with sign-in, `security` is `oauth2`, see [Optional User Authentication](#optional-user-authentication)):
 
 ```yaml
 template: catena-x
@@ -151,9 +155,15 @@ In CatenaXplorer, selecting a partner prepares the new context and clears result
 
 ## Optional User Authentication
 
-If your company does have an identity provider and wants the backend to validate browser users before EDC access, switch from `none` to `jwt`.
+If your company does have an identity provider and wants the backend to validate browser users before EDC access, start from `.env.jwt.example`:
 
-In `.env`:
+```bash
+cp .env.jwt.example .env
+```
+
+Sign-in needs both sides switched together: the backend checks tokens with `CX_EDC_BFF_AUTH_MODE=jwt`, and the UI only sends a token with `security.type: oauth2` in its infrastructure. With only the backend switched, every request fails with `401 MISSING_BEARER_TOKEN`. `.env.jwt.example` switches both: it sets `BASYX_INFRA_FILE=./basyx-infra.jwt.yml`.
+
+The sign-in and role settings in `.env.jwt.example`:
 
 ```bash
 CX_EDC_BFF_AUTH_MODE=jwt
@@ -162,7 +172,7 @@ CX_EDC_BFF_AUTH_ISSUER=https://identity.example.test/realms/catena-x
 CX_EDC_BFF_AUTH_AUDIENCE=basyx-aas-web-ui
 CX_EDC_BFF_REQUIRED_ROLES=catena-xplorer
 
-# Optional: writes, each only for users with one of its roles
+# Writes, each only for users with one of its roles
 CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES=true
 CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES=edc-admin
 CX_EDC_DEFAULT_ALLOW_DATA_PUSH=true
@@ -179,12 +189,12 @@ With these values:
 | `edc-admin` only | no, every request needs `catena-xplorer` | no | no |
 
 - Every request needs one of `CX_EDC_BFF_REQUIRED_ROLES`. A write needs one of its own roles as well.
-- If a write flag is `true` without its roles, the backend doesn't start, and `docker compose logs aas-web-ui` names the missing variable. Leave out the write lines to keep the UI read-only for everyone.
-- The Eclipse Dataspace Connector module offers create, edit and delete, and enables **Send Data**, only to users who may do so.
+- If a write flag is `true` without its roles, the backend doesn't start, and `docker compose logs aas-web-ui` names the missing variable. Set a write flag to `false` to turn that write off for everyone.
+- The Eclipse Dataspace Connector module offers create, edit and delete, and enables **Send Data**, only to users who may do so. Other users see a lock with the reason instead of the create menu.
 
 How the backend checks each request, and which token claims it reads the roles from: [Authorization](../../Docs/CatenaXEdcBffDevelopment.md#5-authorization).
 
-In `basyx-infra.yml`:
+The sign-in of the UI in `basyx-infra.jwt.yml`. Its `issuer` has to match `CX_EDC_BFF_AUTH_ISSUER`, and the access tokens of its client have to contain `CX_EDC_BFF_AUTH_AUDIENCE` in `aud`:
 
 ```yaml
 security:
@@ -243,7 +253,7 @@ The [error table of the BFF guide](../../Docs/CatenaXEdcBffDevelopment.md#8-trou
 
 - This should only happen when `CX_EDC_BFF_AUTH_MODE=jwt`.
 - The browser token is missing, expired, or not accepted by the backend.
-- Check `security.config.issuer` and `security.config.clientId` in `basyx-infra.yml`.
+- Check that `BASYX_INFRA_FILE` points to `./basyx-infra.jwt.yml`, and its `security.config.issuer` and `security.config.clientId`.
 - Check `CX_EDC_BFF_AUTH_JWKS_URL`, `CX_EDC_BFF_AUTH_ISSUER`, `CX_EDC_BFF_AUTH_AUDIENCE`, and required roles in `.env`.
 
 `403` from `/api/catena-x/edc/...`:

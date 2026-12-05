@@ -14,7 +14,7 @@ Start from the setup that matches what you want to do. Each one links to a compl
 | --- | --- | --- | --- |
 | Develop locally against a test EDC, with all features | `none` | allowed for everyone | [2. Run the BFF](#2-run-the-bff) |
 | Run the CatenaXplorer inside a trusted network, browsing only | `none` | off | [CatenaXplorer EDC Standalone](../examples/CatenaXplorerEdcStandalone/README.md), with the default `.env.example` |
-| Let users sign in: everyone browses, only some write | `jwt` | per role | [CatenaXplorer EDC Standalone, Optional User Authentication](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication) |
+| Let users sign in: everyone browses, only some write | `jwt` | per role | [CatenaXplorer EDC Standalone, Optional User Authentication](../examples/CatenaXplorerEdcStandalone/README.md#optional-user-authentication), with `.env.jwt.example` |
 | Serve several EDCs, e.g. one per tenant | `none` or `jwt` | per proxy | [Multiple proxies](#multiple-proxies) |
 
 How the BFF checks a request: [5. Authorization](#5-authorization). Every variable: [6. Configuration Reference](#6-configuration-reference). Error codes: [8. Troubleshooting](#8-troubleshooting).
