@@ -135,7 +135,7 @@
   )
 
   // Methods
-  /** The card is the front face of the flip into the details dialog */
+  /** The card the details dialog zooms out of */
   function cardElement (): HTMLElement | null {
     return (card.value?.$el as HTMLElement | undefined) ?? null
   }

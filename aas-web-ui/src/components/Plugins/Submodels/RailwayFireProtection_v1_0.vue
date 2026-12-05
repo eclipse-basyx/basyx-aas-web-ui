@@ -107,13 +107,13 @@
       </v-card>
     </template>
 
-    <!-- Details of the clicked requirement set: flips and zooms out of its tile -->
+    <!-- Details of the clicked requirement set: zooms out of its tile -->
     <v-dialog
       v-model="dialogOpen"
       :fullscreen="xs"
       max-width="900"
       scrollable
-      :transition="dialogTransition"
+      :target="activeOrigin"
       @after-leave="onDialogAfterLeave"
     >
       <RailwayFireProtectionDetails
@@ -136,7 +136,6 @@
   import { useDisplay } from 'vuetify'
   import { useSMHandling } from '@/composables/AAS/SMHandling'
   import { useVisualizationPanelHeight } from '@/composables/useVisualizationPanelHeight'
-  import RailwayFireProtectionFlipTransition from './RailwayFireProtection_v1_0/components/RailwayFireProtectionFlipTransition.vue'
   import { hazardLevelMeta } from './RailwayFireProtection_v1_0/utils/hazardLevel'
   import {
     emptyRailwayFireProtectionData,
@@ -175,7 +174,7 @@
   const selectedCodes = ref<HazardLevelCode[]>([])
   const dialogOpen = ref(false)
   const activeSet = ref<RequirementsSet | null>(null)
-  const activeOrigin = shallowRef<HTMLElement | null>(null)
+  const activeOrigin = shallowRef<HTMLElement>()
   const tiles = new Map<string, TileHandle>()
   let activeKey = ''
 
@@ -185,11 +184,6 @@
   const visibleSets = computed(() =>
     sortRequirementsSets(filterRequirementsSets(data.value.requirementsSets, selectedCodes.value)),
   )
-
-  const dialogTransition = computed(() => ({
-    component: RailwayFireProtectionFlipTransition,
-    origin: activeOrigin.value,
-  }))
 
   // Watchers
   watch(
@@ -235,17 +229,17 @@
     if (dialogOpen.value) {
       return
     }
-    // The dialog transition turns the tile into the dialog, see RailwayFireProtectionFlipTransition
+    // The dialog's default transition zooms out of its target, the card of the tile
     activeKey = set.key
     activeSet.value = set
-    activeOrigin.value = tiles.get(set.key)?.cardElement() ?? null
+    activeOrigin.value = tiles.get(set.key)?.cardElement() ?? undefined
     dialogOpen.value = true
   }
 
   function onDialogAfterLeave (): void {
     tiles.get(activeKey)?.focus()
     activeSet.value = null
-    activeOrigin.value = null
+    activeOrigin.value = undefined
     activeKey = ''
   }
 </script>

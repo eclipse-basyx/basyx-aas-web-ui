@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createVuetify } from 'vuetify'
+import { VDialog } from 'vuetify/components'
 import RailwayFireProtection from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0.vue'
 // Official IDTA 02102 v1.0 example, source and licence in fixtures/README.md
 import officialExample from './fixtures/railway-fire-protection.idta-example.json'
@@ -104,10 +105,15 @@ describe('RailwayFireProtection_v1_0', () => {
       const wrapper = mountPlugin(withPath(officialExample))
       await flushPromises()
 
-      await wrapper.findAll('[aria-haspopup="dialog"]')[1].trigger('click')
+      const tile = wrapper.findAll('[aria-haspopup="dialog"]')[1]
+      await tile.trigger('click')
       await flushPromises()
       await new Promise(resolve => setTimeout(resolve, 50))
       await flushPromises()
+
+      // The dialog zooms out of the clicked tile
+      const details = wrapper.findAllComponents(VDialog).find(dialog => dialog.props('modelValue'))
+      expect(details?.props('target')).toBe(tile.element)
 
       const dialog = document.body.querySelector('.rfp-details')
       expect(dialog).not.toBeNull()

@@ -144,7 +144,6 @@ declare module 'vue' {
     RailwayFireProtectionDetails: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionDetails.vue')['default']
     RailwayFireProtectionFcilDownload: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionFcilDownload.vue')['default']
     RailwayFireProtectionFcilTemplateDialog: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionFcilTemplateDialog.vue')['default']
-    RailwayFireProtectionFlipTransition: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionFlipTransition.vue')['default']
     RailwayFireProtectionHazardBadge: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionHazardBadge.vue')['default']
     RailwayFireProtectionMassChart: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionMassChart.vue')['default']
     RailwayFireProtectionReport: typeof import('./components/Plugins/Submodels/RailwayFireProtection_v1_0/components/RailwayFireProtectionReport.vue')['default']
