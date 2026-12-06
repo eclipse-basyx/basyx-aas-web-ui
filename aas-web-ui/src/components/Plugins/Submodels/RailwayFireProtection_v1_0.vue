@@ -180,6 +180,7 @@
   const activeOrigin = shallowRef<HTMLElement>()
   const tiles = new Map<string, TileHandle>()
   let activeKey = ''
+  let loadCounter = 0
 
   // Computed properties
   const isMobile = computed(() => navigationStore.getIsMobile)
@@ -211,25 +212,29 @@
 
   // Methods
   async function initializeVisualization (): Promise<void> {
+    // Ignore results of outdated loads, e.g. when the Submodel changes while loading
+    const load = ++loadCounter
     isLoading.value = true
     dialogOpen.value = false
     selectedCodes.value = []
 
-    if (!props.submodelElementData || Object.keys(props.submodelElementData).length === 0) {
-      data.value = emptyRailwayFireProtectionData()
-      isLoading.value = false
-      return
-    }
+    try {
+      const element = props.submodelElementData
+      if (!element || Object.keys(element).length === 0) {
+        data.value = emptyRailwayFireProtectionData()
+        return
+      }
 
-    // setData assigns the `path` of every element, which is needed to request the report files
-    const submodel = await setData(
-      { ...props.submodelElementData },
-      props.submodelElementData.path ?? '',
-      false,
-      props.submodelElementData.timestamp,
-    )
-    data.value = parseRailwayFireProtection(submodel)
-    isLoading.value = false
+      // setData assigns the `path` of every element, which is needed to request the report files
+      const submodel = await setData({ ...element }, element.path ?? '', false, element.timestamp)
+      if (load === loadCounter) {
+        data.value = parseRailwayFireProtection(submodel)
+      }
+    } finally {
+      if (load === loadCounter) {
+        isLoading.value = false
+      }
+    }
   }
 
   function setTileRef (key: string, instance: unknown): void {

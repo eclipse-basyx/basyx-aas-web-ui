@@ -8,9 +8,13 @@ import { useNavigationStore } from '@/store/NavigationStore'
 // Official IDTA 02102 v1.0 example, source and licence in fixtures/README.md
 import officialExample from './fixtures/railway-fire-protection.idta-example.json'
 
-vi.mock('@/composables/AAS/SMHandling', () => ({
+const { setData } = vi.hoisted(() => ({
   // The real implementation additionally assigns the element paths
-  useSMHandling: () => ({ setData: async (element: any) => ({ ...element, timestamp: 'now' }) }),
+  setData: vi.fn(async (element: any) => ({ ...element, timestamp: 'now' })),
+}))
+
+vi.mock('@/composables/AAS/SMHandling', () => ({
+  useSMHandling: () => ({ setData }),
 }))
 
 vi.mock('@/composables/AAS/SubmodelElements/File', () => ({
@@ -75,6 +79,28 @@ describe('RailwayFireProtection_v1_0', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('No requirement sets found in this submodel.')
+  })
+
+  it('keeps the current submodel when an outdated load finishes last', async () => {
+    let finishFirstLoad = () => {}
+    setData.mockImplementationOnce((element: any) => new Promise(resolve => {
+      finishFirstLoad = () => resolve({ ...element, timestamp: 'now' })
+    }))
+    const wrapper = mountPlugin(withPath(officialExample))
+    await flushPromises()
+    expect(wrapper.find('.v-skeleton-loader').exists()).toBe(true)
+
+    await wrapper.setProps({
+      submodelElementData: { id: 'other', idShort: 'RailwayFireProtection', modelType: 'Submodel', path: '/submodels/other', submodelElements: [] } as any,
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('No requirement sets found in this submodel.')
+
+    finishFirstLoad()
+    await flushPromises()
+    expect(wrapper.text()).toContain('No requirement sets found in this submodel.')
+    expect(wrapper.findAll('[aria-haspopup="dialog"]')).toHaveLength(0)
+    expect(wrapper.find('.v-skeleton-loader').exists()).toBe(false)
   })
 
   describe('with the official IDTA 02102 example', () => {
