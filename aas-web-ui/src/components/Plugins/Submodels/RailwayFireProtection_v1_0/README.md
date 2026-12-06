@@ -117,16 +117,15 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | N (Supplier part number) | `ProductArticleNumberOfManufacturer`, otherwise `OrderCodeOfManufacturer` |
 | P (Part name) | `ManufacturerProductDesignation` |
 | Q, R (Material and manufacturer name) | `MaterialName`, `MaterialManufacturer` |
-| S (Material characteristics) | `MaterialCharacteristics`, e.g. `70 – 85` |
 | T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers (a value that isn't one is written as text), each with `Unit`; not in continuation rows |
 | X (Quantity per product) | `1`: the submodel describes one product, so the template's combustible mass per product (Y) equals the combustible mass per unit; not in continuation rows |
 | AJ (Material tested) | `TestedMaterialCombinationDescription` |
 | AK (Product category) | Only if the test methods of the procedures leave exactly one, see below |
 | AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy, in the slot of the test's method |
 | BY (Hazard Level Met) | `HazardLevel`, as the IDTA 02102 label; these are also the entries of the template's list. An unknown value stays empty here, because the list allows no other value, and goes to CA |
-| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `ReportComment`, links to external reports, the note of each repaired report reference and each report reference that could not be resolved, with its keys and why |
+| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `MaterialCharacteristics`, `ReportComment`, links to external reports, the note of each repaired report reference and each report reference that could not be resolved, with its keys and why |
 
-Also cleared: the sample product categories the template ships in AK, and the vehicle's hazard level in O6, which the customer chooses.
+Also cleared: the sample product categories the template ships in AK, and the vehicle's hazard level in O6, which the customer chooses. S (Material characteristics) stays empty: it asks for the thickness or diameter in the final product in mm, but IDTA 02102 defines `MaterialCharacteristics` as a normalized index from 0 to 100, so that goes to CA.
 
 The workbook is edited in its XML ([`xlsxTemplate.ts`](utils/xlsxTemplate.ts)), so formatting, lists, images and the other sheets stay as UNIFE made them. Excel recalculates all formulas on opening.
 

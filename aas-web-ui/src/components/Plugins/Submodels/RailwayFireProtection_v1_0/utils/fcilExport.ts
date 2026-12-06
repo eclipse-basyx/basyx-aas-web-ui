@@ -1,4 +1,4 @@
-import type { FireReport, FireTest, HazardLevel, RailwayFireProtectionData } from '../types'
+import type { FireReport, FireTest, HazardLevel, Material, RailwayFireProtectionData } from '../types'
 import {
   assignTestSlots,
   type FcilCatalogue,
@@ -30,7 +30,8 @@ import {
  * The sheet "FCIL" gets one row per requirement set, with up to six tests. Each test goes to the test slot
  * the template gives its test method; tests without one continue in the next rows. The hazard level values
  * of IDTA 02102 are the ones the template offers in "Hazard Level Met"; an unknown value stays out of that
- * list column and goes to "Comments / Remarks".
+ * list column and goes to "Comments / Remarks". So does `MaterialCharacteristics`, an index from 0 to 100 in
+ * IDTA 02102: the template's "Material characteristics" (S) asks for a thickness or diameter in mm.
  *
  * Only the input cells of the template (yellow) are filled in. The grey columns, such as the requirement
  * set and the test reference numbers, are looked up by the template from the product category; until
@@ -101,6 +102,7 @@ export function fillFcilTemplate (template: Uint8Array, data: RailwayFireProtect
 export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalogue): FcilRow[] {
   const product = productColumns(data)
   const mass = massColumns(data)
+  const material = materialRemarks(data.material)
 
   return sortRequirementsSets(data.requirementsSets).flatMap(set => {
     const reports = requirementsSetReports(set, data.reports)
@@ -124,7 +126,12 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
           : `Requirement set ${set.name}, continued from the row above`,
         ...slots.flatMap((entry, slot) => entry ? [`Test method ${slot + 1}: ${entry.test.procedure}`] : []),
         ...(index === 0
-          ? [...categoryRemarks(categories, tests.length > 0), ...hazardLevelRemarks(set.hazardLevel), ...reportRemarks]
+          ? [
+              ...categoryRemarks(categories, tests.length > 0),
+              ...hazardLevelRemarks(set.hazardLevel),
+              ...material,
+              ...reportRemarks,
+            ]
           : []),
       ]
       return {
@@ -155,7 +162,6 @@ function productColumns (data: RailwayFireProtectionData): FcilRow {
     P: manufacturer?.productDesignation ?? '',
     Q: material?.name ?? '',
     R: material?.manufacturer ?? '',
-    S: characteristicsLabel(material),
     AJ: material?.testedCombination ?? '',
   }
 }
@@ -244,6 +250,14 @@ function categoryRemarks (categories: string[] | null, tested: boolean): string[
 /** The stored value of a hazard level that is no IDTA 02102 value, and so no entry of the template's list in BY */
 function hazardLevelRemarks ({ code, raw }: HazardLevel): string[] {
   return code === 'unknown' && raw.trim() ? [`Hazard level (column BY), not an IDTA 02102 value: ${raw.trim()}`] : []
+}
+
+/** MaterialCharacteristics, which is no thickness or diameter for S, but an index from 0 to 100 */
+function materialRemarks (material: Material | null): string[] {
+  const characteristics = characteristicsLabel(material)
+  return characteristics
+    ? [`Material characteristics (column S), an IDTA 02102 index from 0 to 100, not a thickness: ${characteristics}`]
+    : []
 }
 
 /** Fills in a cell, or fails if it is no input cell (yellow) of the template */

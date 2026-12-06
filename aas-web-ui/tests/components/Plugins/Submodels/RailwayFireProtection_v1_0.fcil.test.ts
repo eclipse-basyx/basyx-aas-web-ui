@@ -118,8 +118,11 @@ function untestedData (count: number): RailwayFireProtectionData {
   }
 }
 
+/** Remark on the `MaterialCharacteristics` of `sampleData` and `untestedData` */
+const CHARACTERISTICS_REMARK = 'Material characteristics (column S), an IDTA 02102 index from 0 to 100, not a thickness: 70 – 85'
+
 /** Columns `fcilRows` fills for a requirement set without tests */
-const UNTESTED_COLUMNS = ['N', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'AJ', 'BY', 'CA']
+const UNTESTED_COLUMNS = ['N', 'P', 'Q', 'R', 'T', 'U', 'V', 'W', 'X', 'AJ', 'BY', 'CA']
 
 /**
  * A workbook with only the cells of the FCIL template that `fillFcilTemplate` checks and writes: document number
@@ -320,7 +323,6 @@ describe.skipIf(!catalogue)('fcilRows', () => {
       P: 'Example power socket module',
       Q: 'Example compound',
       R: 'Example Compounds GmbH',
-      S: '70 – 85',
       T: 12.324,
       U: 'kg',
       V: 1.543,
@@ -336,15 +338,23 @@ describe.skipIf(!catalogue)('fcilRows', () => {
         'Requirement set R24',
         'Test method 1: EN ISO 4589-2',
         'Product category (column AK), candidates by the tests: EL9 - Printed circuit boards (R24); Grouping Rule 2',
+        CHARACTERISTICS_REMARK,
         'R24 fulfilled',
       ].join('\n'),
     })
   })
 
+  it('leaves the thickness (S) empty and lists the MaterialCharacteristics index under remarks', () => {
+    expect(rows.filter(row => 'S' in row)).toEqual([])
+    const data = sampleData()
+    data.material!.characteristics = null
+    expect(fcilRows(data, catalogue!).filter(row => String(row.CA).includes('Material characteristics'))).toEqual([])
+  })
+
   it('keeps a requirement set without tests, with an unknown hazard level under remarks instead of in the list column', () => {
     expect(rows[5]).toMatchObject({
       BY: '',
-      CA: 'Requirement set R26\nHazard level (column BY), not an IDTA 02102 value: something else',
+      CA: `Requirement set R26\nHazard level (column BY), not an IDTA 02102 value: something else\n${CHARACTERISTICS_REMARK}`,
     })
     expect(rows[5]!.AP).toBeUndefined()
   })
@@ -365,7 +375,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
   })
 
   it('fills in the product category only if the test methods leave exactly one', () => {
-    expect(rows[4]).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: 'Requirement set R25\nTest method 1: EN 60695-2-11; T16' })
+    expect(rows[4]).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: `Requirement set R25\nTest method 1: EN 60695-2-11; T16\n${CHARACTERISTICS_REMARK}` })
     expect(rows.filter(row => 'AK' in row)).toHaveLength(1)
   })
 
@@ -373,7 +383,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     const data = sampleData()
     data.reports[2]!.tests = [test('EN 60695-2-11', '960')]
     const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
-    expect(r25).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: 'Requirement set R25\nTest method 1: EN 60695-2-11' })
+    expect(r25).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: `Requirement set R25\nTest method 1: EN 60695-2-11\n${CHARACTERISTICS_REMARK}` })
   })
 
   it('writes each test in the slot of its test method, and tests without one in the next row', () => {
@@ -444,9 +454,9 @@ describe('fillFcilTemplate with a test workbook', () => {
     const fcil = readSheet(files, 'xl/worksheets/sheet2.xml')
     expect(cover('K27').text).toBe('Example power socket module')
     expect(cover('F36').text).toBe('Example Rail Components GmbH')
-    expect(fcil('CA11').text).toBe('Requirement set R000')
+    expect(fcil('CA11').text).toBe(`Requirement set R000\n${CHARACTERISTICS_REMARK}`)
     expect(fcil('T11').text).toBe('12.324')
-    expect(fcil('CA481').text).toBe('Requirement set R470')
+    expect(fcil('CA481').text).toBe(`Requirement set R470\n${CHARACTERISTICS_REMARK}`)
     expect(fcil('O6').text).toBeUndefined()
     expect(fcil('AK11').text).toBeUndefined()
   })
@@ -484,7 +494,7 @@ describe.skipIf(!template)('fillFcilTemplate', () => {
   it('fills the cover sheet and the FCIL rows', () => {
     expect(cover('K27').text).toBe('Example power socket module')
     expect(cover('F36').text).toBe('Example Rail Components GmbH')
-    expect(fcil('CA11').text).toBe('Requirement set R5')
+    expect(fcil('CA11').text).toBe(`Requirement set R5\n${CHARACTERISTICS_REMARK}`)
     expect(fcil('AP14').text).toBe('33')
     expect(fcil('T14').text).toBe('12.324')
     expect(fcil('X14').text).toBe('1')
