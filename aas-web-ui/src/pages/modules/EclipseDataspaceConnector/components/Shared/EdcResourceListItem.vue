@@ -22,7 +22,6 @@
 
     <v-tooltip
       activator="parent"
-      open-delay="600"
       transition="slide-x-transition"
     >
       <!-- ID -->

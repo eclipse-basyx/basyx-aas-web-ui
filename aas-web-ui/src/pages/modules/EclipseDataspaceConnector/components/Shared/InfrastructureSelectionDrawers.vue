@@ -28,7 +28,7 @@
         </v-select>
 
         <!-- Login or logout, only enabled for infrastructures secured with OAuth2 -->
-        <v-tooltip location="bottom" open-delay="600" :text="authTooltip">
+        <v-tooltip location="bottom" :text="authTooltip">
           <template #activator="{ props: tooltipProps }">
             <!-- The span shows the tooltip of the disabled button as well -->
             <span v-bind="tooltipProps">

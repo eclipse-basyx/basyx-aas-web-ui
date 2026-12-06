@@ -47,7 +47,6 @@
                   v-for="createAction in createActions"
                   :key="createAction.title"
                   location="bottom"
-                  open-delay="600"
                 >
                   <template #activator="{ props: tooltipProps }">
                     <v-list-item slim v-bind="tooltipProps" @click="createAction.onClick()">
@@ -70,7 +69,6 @@
             v-else-if="statusLoaded"
             location="bottom"
             max-width="400"
-            open-delay="600"
             :text="readOnlyText"
           >
             <template #activator="{ props: tooltipProps }">

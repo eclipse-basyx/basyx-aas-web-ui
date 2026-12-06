@@ -2,7 +2,7 @@
   <v-card class="d-flex flex-column" color="card" elevation="0">
     <!-- Title bar -->
     <v-card-title class="px-0 py-2 d-flex align-center">
-      <v-tooltip location="bottom" open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: activatorProps }">
           <v-checkbox-btn
             class="flex-grow-0 ml-1 text-body-large"
@@ -32,7 +32,7 @@
         />
       </div>
 
-      <v-tooltip location="bottom" open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: activatorProps }">
           <v-btn
             class="ma-0"

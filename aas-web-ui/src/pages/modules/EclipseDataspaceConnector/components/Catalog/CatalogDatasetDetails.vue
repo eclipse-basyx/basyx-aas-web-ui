@@ -64,7 +64,6 @@
           :disabled="dataPushAllowed"
           location="bottom"
           max-width="400"
-          open-delay="600"
           :text="dataPushDisabledText"
         >
           <template #activator="{ props: tooltipProps }">

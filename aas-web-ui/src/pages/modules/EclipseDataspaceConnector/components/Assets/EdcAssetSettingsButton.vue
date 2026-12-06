@@ -1,6 +1,6 @@
 <template>
   <!-- Toggles the EdcAssetSettingsDrawer, the badge marks configured values -->
-  <v-tooltip location="bottom" open-delay="600" :text="tooltip">
+  <v-tooltip location="bottom" :text="tooltip">
     <template #activator="{ props: tooltipProps }">
       <v-btn
         v-bind="tooltipProps"

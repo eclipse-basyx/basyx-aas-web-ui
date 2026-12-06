@@ -2,7 +2,7 @@
   <v-navigation-drawer class="leftMenu" color="appNavigation" :width="336">
     <v-card color="rgba(0,0,0,0)" elevation="0">
       <v-card-title class="px-0 py-2 d-flex align-center">
-        <v-tooltip location="bottom" open-delay="600">
+        <v-tooltip location="bottom">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               class="ma-0"

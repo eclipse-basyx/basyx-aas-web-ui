@@ -18,7 +18,7 @@
         />
       </div>
 
-      <v-tooltip location="bottom" open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: activatorProps }">
           <v-btn
             class="ma-0"
@@ -131,7 +131,7 @@
               @click="selectAas(item)"
             >
               <!-- Tooltip with idShort and id -->
-              <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+              <v-tooltip activator="parent" transition="slide-x-transition">
                 <!-- AAS ID -->
                 <div v-if="item.id" class="text-body-small">
                   <span class="font-weight-bold">{{ 'ID: ' }}</span>
