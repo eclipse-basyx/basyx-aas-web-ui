@@ -89,7 +89,7 @@ function sampleData (): RailwayFireProtectionData {
       manufacturer: 'Example Compounds GmbH',
       characteristics: { min: '70', max: '85' },
       totalMassPerUnit: '12.324',
-      combustibleMassPerUnit: '1,543',
+      combustibleMassPerUnit: '1.543',
       massUnit: 'kg',
       testedCombination: 'housing and cover plate',
     },
@@ -357,6 +357,23 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     const noMass = sampleData()
     noMass.material = { ...noMass.material!, massUnit: '', totalMassPerUnit: '', combustibleMassPerUnit: '' }
     expect(r24(noMass)).toMatchObject({ X: '', CA: expect.not.stringContaining('Quantity per product') })
+  })
+
+  it('writes a mass with a comma as text and only units of the template list, case ignored', () => {
+    const remark = 'Mass unit (columns U and W), not an entry of the template\'s list: g'
+    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
+
+    const comma = sampleData()
+    comma.material!.combustibleMassPerUnit = '1,234'
+    expect(r24(comma)).toMatchObject({ T: 12.324, V: '1,234' })
+
+    const upperCase = sampleData()
+    upperCase.material!.massUnit = 'KG'
+    expect(r24(upperCase)).toMatchObject({ U: 'kg', W: 'kg', X: 1, CA: expect.not.stringContaining('Mass unit') })
+
+    const grams = sampleData()
+    grams.material!.massUnit = 'g'
+    expect(r24(grams)).toMatchObject({ U: '', W: '', CA: expect.stringContaining(remark) })
   })
 
   it('leaves the thickness (S) empty and lists the MaterialCharacteristics index under remarks', () => {

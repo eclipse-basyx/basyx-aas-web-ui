@@ -104,11 +104,11 @@ export function combustibleShare (material: Material | null): number | 'invalid'
 }
 
 /**
- * Reads the xs:float lexical form such as "12.324", ".5", "+1.5" or "1.0E-4", and a decimal comma such as "0,35";
- * returns null for anything else, including INF and NaN
+ * Reads the xs:float lexical form such as "12.324", ".5", "+1.5" or "1.0E-4"; returns null for anything else,
+ * including INF, NaN and a comma, which xs:float does not know: "1,234" could mean 1.234 or 1234
  */
 export function parseDecimal (value: string): number | null {
-  const normalized = value.trim().replace(',', '.')
+  const normalized = value.trim()
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) {
     return null
   }

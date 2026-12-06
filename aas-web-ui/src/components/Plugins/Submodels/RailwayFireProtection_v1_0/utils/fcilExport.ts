@@ -102,7 +102,7 @@ export function fillFcilTemplate (template: Uint8Array, data: RailwayFireProtect
 export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalogue): FcilRow[] {
   const product = productColumns(data)
   const mass = massColumns(data)
-  const material = [...materialRemarks(data.material), ...quantityRemarks(data.material)]
+  const material = [...materialRemarks(data.material), ...unitRemarks(data.material), ...quantityRemarks(data.material)]
 
   return sortRequirementsSets(data.requirementsSets).flatMap(set => {
     const reports = requirementsSetReports(set, data.reports)
@@ -179,9 +179,9 @@ function massColumns (data: RailwayFireProtectionData): FcilRow {
   return {
     // Numbers, so that the template can calculate the combustible mass per product
     T: parseDecimal(total) ?? total,
-    U: total ? unit : '',
+    U: total ? templateUnit(unit) : '',
     V: parseDecimal(combustible) ?? combustible,
-    W: combustible ? unit : '',
+    W: combustible ? templateUnit(unit) : '',
     // The submodel describes one product: with masses in kg, its combustible mass per product equals the mass per
     // unit. Masses per m, m² or m³ need the product's length, area or volume, which the submodel does not contain.
     X: isPerProduct(unit) ? 1 : '',
@@ -258,6 +258,23 @@ function materialRemarks (material: Material | null): string[] {
   const characteristics = characteristicsLabel(material)
   return characteristics
     ? [`Material characteristics (column S), an IDTA 02102 index from 0 to 100, not a thickness: ${characteristics}`]
+    : []
+}
+
+/** The entries of the template's list of units in U and W */
+const TEMPLATE_UNITS = ['kg', 'kg/m', 'kg/m²', 'kg/m³']
+
+/** The entry of the template's list of units that the unit stands for, case ignored; '' if there is none */
+function templateUnit (unit: string): string {
+  return TEMPLATE_UNITS.find(entry => entry === unit.trim().toLowerCase()) ?? ''
+}
+
+/** A mass unit that is no entry of the template's list, which allows no other value in U and W */
+function unitRemarks (material: Material | null): string[] {
+  const unit = material?.massUnit.trim() ?? ''
+  const hasMass = Boolean(material?.totalMassPerUnit || material?.combustibleMassPerUnit)
+  return hasMass && unit && !templateUnit(unit)
+    ? [`Mass unit (columns U and W), not an entry of the template's list: ${unit}`]
     : []
 }
 

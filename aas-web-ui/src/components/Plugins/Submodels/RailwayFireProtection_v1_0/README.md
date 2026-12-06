@@ -15,7 +15,7 @@ https://admin-shell.io/idta/cds/RailwayFireProtection/1
    - Product designation, manufacturer, order code and article number.
    - Material name and manufacturer, and the tested material combination.
    - `MaterialCharacteristics` (an index from 0 to 100) as a read-only slider, as a range when min and max differ.
-   - Total and combustible mass per unit, with a donut chart of the combustible share. The masses are `xs:float`, so `12.324`, `.5`, `+1.5` and `1.0E-4` are read, and a decimal comma (`1,543`) too. The chart is left out when a mass is missing or isn't a number, and replaced by a note when the combustible mass exceeds the total.
+   - Total and combustible mass per unit, with a donut chart of the combustible share. The masses are `xs:float`, so `12.324`, `.5`, `+1.5` and `1.0E-4` are read. `xs:float` has no decimal comma, so `1,543` isn't a number: it could mean 1.543 or 1543. The chart is left out when a mass is missing or isn't a number, and replaced by a note when the combustible mass exceeds the total.
 2. **Requirement sets**, one tile each
    - Named by the requirement set code in the `Requirement` value (e.g. `R22`), otherwise by its idShort or `Set N`.
    - Sorted naturally by name (R1, R2, … R10), whatever the order in the submodel.
@@ -117,13 +117,13 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | N (Supplier part number) | `ProductArticleNumberOfManufacturer`, otherwise `OrderCodeOfManufacturer` |
 | P (Part name) | `ManufacturerProductDesignation` |
 | Q, R (Material and manufacturer name) | `MaterialName`, `MaterialManufacturer` |
-| T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers (a value that isn't one is written as text), each with `Unit`; not in continuation rows |
+| T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers (a value that isn't one, e.g. `1,543`, is written as text), each with `Unit` if it is an entry of the template's list (kg, kg/m, kg/m², kg/m³; case ignored). Any other unit stays empty here, because the list allows no other value, and goes to CA. Not in continuation rows |
 | X (Quantity per product) | `1` if `Unit` is `kg`: the submodel describes one product, so the template's combustible mass per product (Y) equals the combustible mass per unit. Masses in kg/m, kg/m² or kg/m³ need the product's length, area or volume, which the submodel does not contain: X stays empty and CA says so. Not in continuation rows |
 | AJ (Material tested) | `TestedMaterialCombinationDescription` |
 | AK (Product category) | Only if the test methods of the procedures leave exactly one, see below |
 | AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy, in the slot of the test's method |
 | BY (Hazard Level Met) | `HazardLevel`, as the IDTA 02102 label; these are also the entries of the template's list. An unknown value stays empty here, because the list allows no other value, and goes to CA |
-| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `MaterialCharacteristics`, a missing quantity per product, `ReportComment`, links to external reports, the note of each repaired report reference and each report reference that could not be resolved, with its keys and why |
+| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `MaterialCharacteristics`, a `Unit` that isn't in the template's list, a missing quantity per product, `ReportComment`, links to external reports, the note of each repaired report reference and each report reference that could not be resolved, with its keys and why |
 
 Also cleared: the sample product categories the template ships in AK, and the vehicle's hazard level in O6, which the customer chooses. S (Material characteristics) stays empty: it asks for the thickness or diameter in the final product in mm, but IDTA 02102 defines `MaterialCharacteristics` as a normalized index from 0 to 100, so that goes to CA.
 

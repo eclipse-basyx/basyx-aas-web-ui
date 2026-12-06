@@ -447,7 +447,8 @@ describe('presentation', () => {
     const masses = (total: string, combustible: string) =>
       ({ totalMassPerUnit: total, combustibleMassPerUnit: combustible } as any)
     expect(combustibleShare(masses('12.324', '1.543'))).toBeCloseTo(0.1252, 4)
-    expect(combustibleShare(masses('0,5', '0,25'))).toBe(0.5)
+    // xs:float has no decimal comma
+    expect(combustibleShare(masses('0,5', '0,25'))).toBeNull()
     expect(combustibleShare(masses('2', '0'))).toBe(0)
     // The official IDTA example lists more combustible mass than total mass
     expect(combustibleShare(masses('0.35', '0.36'))).toBe('invalid')
@@ -457,15 +458,15 @@ describe('presentation', () => {
     expect(combustibleShare(null)).toBeNull()
   })
 
-  it('reads masses in the xs:float lexical form and with a decimal comma', () => {
+  it('reads masses in the xs:float lexical form only', () => {
     expect(parseDecimal('12.324')).toBe(12.324)
-    expect(parseDecimal(' 0,35 ')).toBe(0.35)
+    expect(parseDecimal(' 0.35 ')).toBe(0.35)
     expect(parseDecimal('1.0E-4')).toBe(0.0001)
     expect(parseDecimal('.5')).toBe(0.5)
     expect(parseDecimal('5.')).toBe(5)
     expect(parseDecimal('+1.5')).toBe(1.5)
     expect(parseDecimal('-2e3')).toBe(-2000)
-    for (const value of ['', '.', 'e5', '1e', '1.2.3', '0x10', 'INF', '-INF', 'NaN', '1e400', 'approx. 3']) {
+    for (const value of ['', '.', 'e5', '1e', '1.2.3', '0x10', 'INF', '-INF', 'NaN', '1e400', 'approx. 3', '0,35', '1,234']) {
       expect(parseDecimal(value), value).toBeNull()
     }
     expect(combustibleShare({ totalMassPerUnit: '1.0E-3', combustibleMassPerUnit: '.5e-3' } as any)).toBe(0.5)
