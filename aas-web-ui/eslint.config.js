@@ -3,7 +3,6 @@ import jsdoc from 'eslint-plugin-jsdoc'
 import vue from 'eslint-plugin-vue'
 import { noRedundantAutoImportedComponent } from './eslint-rules/no-redundant-auto-imported-component.js'
 import { noRedundantAutoImportedVueApi } from './eslint-rules/no-redundant-auto-imported-vue-api.js'
-import { tooltipOpenDelay } from './eslint-rules/tooltip-open-delay.js'
 
 export default vuetify({
   ts: true,
@@ -19,7 +18,6 @@ export default vuetify({
       rules: {
         'no-redundant-auto-imported-component': noRedundantAutoImportedComponent,
         'no-redundant-auto-imported-vue-api': noRedundantAutoImportedVueApi,
-        'tooltip-open-delay': tooltipOpenDelay,
       },
     },
     jsdoc,
@@ -43,6 +41,5 @@ export default vuetify({
   files: ['src/**/*.vue'],
   rules: {
     'basyx/no-redundant-auto-imported-component': 'error',
-    'basyx/tooltip-open-delay': 'error',
   },
 })

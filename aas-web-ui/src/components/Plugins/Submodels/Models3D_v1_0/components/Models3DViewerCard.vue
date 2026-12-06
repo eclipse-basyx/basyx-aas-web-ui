@@ -64,7 +64,7 @@
     <v-btn-group class="position-absolute top-0 right-0 ma-2" size="small" theme="dark">
       <v-btn v-if="showModel" aria-label="Reset view" icon @click="cadPreview?.resetView()">
         <v-icon>mdi-fit-to-screen-outline</v-icon>
-        <v-tooltip activator="parent" location="bottom" open-delay="600">Reset view</v-tooltip>
+        <v-tooltip activator="parent" location="bottom">Reset view</v-tooltip>
       </v-btn>
 
       <v-btn
@@ -74,7 +74,7 @@
         @click="showImage = !showImage"
       >
         <v-icon>{{ showImage ? 'mdi-rotate-3d-variant' : 'mdi-image-outline' }}</v-icon>
-        <v-tooltip activator="parent" location="bottom" open-delay="600">{{ toggleLabel }}</v-tooltip>
+        <v-tooltip activator="parent" location="bottom">{{ toggleLabel }}</v-tooltip>
       </v-btn>
 
       <v-btn
@@ -84,7 +84,7 @@
         @click="downloadFile(version.digitalFile)"
       >
         <v-icon>mdi-download</v-icon>
-        <v-tooltip activator="parent" location="bottom" open-delay="600">Download 3D model</v-tooltip>
+        <v-tooltip activator="parent" location="bottom">Download 3D model</v-tooltip>
       </v-btn>
     </v-btn-group>
   </v-sheet>

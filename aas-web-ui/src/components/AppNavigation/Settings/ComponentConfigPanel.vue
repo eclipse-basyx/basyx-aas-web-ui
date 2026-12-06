@@ -45,7 +45,7 @@
             @click.stop="$emit('test-connection', endpointField.key)"
           >
             <v-icon>mdi-connection</v-icon>
-            <v-tooltip activator="parent" location="bottom" open-delay="600"> Test Connection </v-tooltip>
+            <v-tooltip activator="parent" location="bottom"> Test Connection </v-tooltip>
           </v-btn>
         </template>
       </v-text-field>

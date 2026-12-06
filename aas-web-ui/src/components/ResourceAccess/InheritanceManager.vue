@@ -68,7 +68,7 @@
         <v-list-item-subtitle>Linked {{ new Date(inheritanceLink.approvedAt).toLocaleString() }}</v-list-item-subtitle>
 
         <template #append>
-          <v-tooltip location="top" open-delay="600" text="Remove link">
+          <v-tooltip location="top" text="Remove link">
             <template #activator="{ props: tooltipProps }">
               <v-btn
                 v-bind="tooltipProps"

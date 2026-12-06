@@ -21,7 +21,6 @@
             "
             :disabled="isMobile"
             location="bottom"
-            open-delay="600"
           >
             <template #activator="{ props }">
               <v-btn
@@ -84,7 +83,7 @@
               />
             </v-col>
 
-            <v-tooltip :disabled="isMobile" location="bottom" open-delay="600">
+            <v-tooltip :disabled="isMobile" location="bottom">
               <template #activator="{ props }">
                 <v-btn
                   v-bind="props"
@@ -98,7 +97,7 @@
               <span>Expand Submodel tree with selected element</span>
             </v-tooltip>
 
-            <v-tooltip :disabled="isMobile" location="bottom" open-delay="600">
+            <v-tooltip :disabled="isMobile" location="bottom">
               <template #activator="{ props }">
                 <v-btn
                   v-bind="props"
@@ -121,7 +120,7 @@
               <v-sheet border>
                 <v-list class="py-0" density="compact">
                   <!-- Open SM dialog -->
-                  <v-tooltip location="end" open-delay="600">
+                  <v-tooltip location="end">
                     <template #activator="{ props }">
                       <v-list-item slim v-bind="props" @click="openEditDialog(true)">
                         <template #prepend>
@@ -134,7 +133,7 @@
                     <span>Create a new Submodel</span>
                   </v-tooltip>
                   <!-- Open JSON insert dialog -->
-                  <v-tooltip location="end" open-delay="600">
+                  <v-tooltip location="end">
                     <template #activator="{ props }">
                       <v-list-item slim v-bind="props" @click="openJsonInsertDialog('Submodel')">
                         <template #prepend>
@@ -149,7 +148,7 @@
 
                   <v-divider />
                   <!-- Paste Submodel from internal clipboard -->
-                  <v-tooltip location="end" open-delay="600">
+                  <v-tooltip location="end">
                     <template #activator="{ props }">
                       <v-list-item
                         :disabled="

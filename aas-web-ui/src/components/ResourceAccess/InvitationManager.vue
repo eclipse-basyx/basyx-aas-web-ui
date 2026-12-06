@@ -152,7 +152,7 @@
         </v-list-item-subtitle>
 
         <template #append>
-          <v-tooltip location="top" open-delay="600" text="Revoke invitation">
+          <v-tooltip location="top" text="Revoke invitation">
             <template #activator="{ props: tooltipProps }">
               <v-btn
                 v-bind="tooltipProps"

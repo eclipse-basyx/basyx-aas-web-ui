@@ -9,7 +9,7 @@
         </v-card>
         <!-- Home button -->
         <v-btn-group v-if="!isMobile" border class="ml-7" density="compact">
-          <v-tooltip location="bottom" open-delay="600">
+          <v-tooltip location="bottom">
             <template #activator="{ props }">
               <v-btn
                 :active="false"
@@ -52,7 +52,7 @@
 
           <v-divider inset vertical />
 
-          <v-tooltip location="bottom" open-delay="600">
+          <v-tooltip location="bottom">
             <template #activator="{ props }">
               <v-btn
                 icon

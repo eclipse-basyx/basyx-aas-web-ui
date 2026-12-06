@@ -113,7 +113,7 @@
                   variant="tonal"
                 >{{ operationDirectionLabel(item.operationVariableDirection) }}</v-chip>
 
-                <v-tooltip v-if="item.validationError" location="bottom" open-delay="600">
+                <v-tooltip v-if="item.validationError" location="bottom">
                   <template #activator="{ props: validationProps }">
                     <v-icon
                       v-bind="validationProps"
@@ -150,7 +150,6 @@
                   <v-tooltip
                     v-if="editorMode && canElementAddSubmodelElement(item) && item.modelType !== 'Operation'"
                     location="bottom"
-                    :open-delay="600"
                     text="Add Submodel Element"
                   >
                     <template #activator="{ props: addSubmodelElementTooltipProps }">
@@ -196,7 +195,6 @@
                   <v-tooltip
                     v-if="!editorMode"
                     location="bottom"
-                    :open-delay="600"
                     text="Copy Path to Clipboard"
                   >
                     <template #activator="{ props: copyPathTooltipProps }">

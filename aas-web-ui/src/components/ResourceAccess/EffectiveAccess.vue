@@ -13,7 +13,6 @@
       v-for="right in granted"
       :key="right.action"
       location="bottom"
-      open-delay="600"
       :text="sourceLabels[right.source]"
     >
       <template #activator="{ props: tooltipProps }">

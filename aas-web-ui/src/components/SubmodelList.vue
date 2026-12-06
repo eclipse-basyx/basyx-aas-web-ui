@@ -92,7 +92,6 @@
                       v-if="!isMobile"
                       activator="parent"
                       :disabled="isMobile"
-                      open-delay="600"
                       transition="slide-x-transition"
                     >
                       <!-- Submodel ID -->
