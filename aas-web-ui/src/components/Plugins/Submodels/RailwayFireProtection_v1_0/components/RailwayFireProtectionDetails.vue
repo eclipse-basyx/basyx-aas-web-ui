@@ -1,5 +1,5 @@
 <template>
-  <v-card border class="rfp-details" rounded="lg">
+  <v-card border class="rfp-details" :rounded="isMobile ? undefined : 'lg'">
     <v-card-title class="d-flex align-center ga-2 bg-cardHeader">
       <span class="text-wrap text-break">{{ requirementsSet.name }}</span>
       <RailwayFireProtectionHazardBadge :code="meta.code" />
@@ -105,6 +105,7 @@
 
 <script lang="ts" setup>
   import type { FireReport, RequirementsSet } from '../types'
+  import { useNavigationStore } from '@/store/NavigationStore'
   import { hazardLevelDisplayText, hazardLevelMeta } from '../utils/hazardLevel'
   import { isWebLink } from '../utils/presentation'
 
@@ -123,6 +124,11 @@
     close: []
   }>()
 
+  // Stores
+  const navigationStore = useNavigationStore()
+
   // Computed properties
+  const isMobile = computed(() => navigationStore.getIsMobile)
+
   const meta = computed(() => hazardLevelMeta(props.requirementsSet.hazardLevel.code))
 </script>

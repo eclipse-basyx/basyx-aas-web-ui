@@ -110,8 +110,8 @@
     <!-- Details of the clicked requirement set: zooms out of its tile -->
     <v-dialog
       v-model="dialogOpen"
-      :fullscreen="xs"
-      max-width="900"
+      :fullscreen="isMobile"
+      :max-width="isMobile ? undefined : 900"
       scrollable
       :transition="dialogTransition"
       @after-leave="onDialogAfterLeave"
@@ -133,10 +133,10 @@
     RequirementsSet,
   } from './RailwayFireProtection_v1_0/types'
   import type { SubmodelElementLike } from './shared/types'
-  import { useDisplay } from 'vuetify'
   import { VDialogTransition } from 'vuetify/components'
   import { useSMHandling } from '@/composables/AAS/SMHandling'
   import { useVisualizationPanelHeight } from '@/composables/useVisualizationPanelHeight'
+  import { useNavigationStore } from '@/store/NavigationStore'
   import { hazardLevelMeta } from './RailwayFireProtection_v1_0/utils/hazardLevel'
   import {
     emptyRailwayFireProtectionData,
@@ -164,9 +164,11 @@
     submodelElementData?: SubmodelElementLike
   }>()
 
+  // Stores
+  const navigationStore = useNavigationStore()
+
   // Composables
   const { setData } = useSMHandling()
-  const { xs } = useDisplay()
   const panelHeight = useVisualizationPanelHeight()
 
   // Reactive data
@@ -180,6 +182,8 @@
   let activeKey = ''
 
   // Computed properties
+  const isMobile = computed(() => navigationStore.getIsMobile)
+
   const hazardLevelCounts = computed(() => countHazardLevels(data.value.requirementsSets))
 
   const visibleSets = computed(() =>

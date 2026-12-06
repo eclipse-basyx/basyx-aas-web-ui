@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createVuetify } from 'vuetify'
 import { VDialog } from 'vuetify/components'
 import RailwayFireProtection from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0.vue'
+import { useNavigationStore } from '@/store/NavigationStore'
 // Official IDTA 02102 v1.0 example, source and licence in fixtures/README.md
 import officialExample from './fixtures/railway-fire-protection.idta-example.json'
 
@@ -41,12 +42,14 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function mountPlugin (submodel: unknown) {
+function mountPlugin (submodel: unknown, { isMobile = false } = {}) {
+  const pinia = createPinia()
+  useNavigationStore(pinia).dispatchIsMobile(isMobile)
   const wrapper = mount(RailwayFireProtection, {
     attachTo: document.body,
     props: { submodelElementData: submodel as any },
     global: {
-      plugins: [createVuetify(), createPinia()],
+      plugins: [createVuetify(), pinia],
       stubs: {
         VisualizationHeader: true,
         PDFPreview: { template: '<div data-test="pdf-preview" />' },
@@ -119,7 +122,9 @@ describe('RailwayFireProtection_v1_0', () => {
       expect(details?.props('target')).toBeUndefined()
 
       // Styled like the other dialogs: bordered card, title bar on the card header background with the close button
+      expect(details?.props('fullscreen')).toBe(false)
       expect(dialog?.classList.contains('v-card--border')).toBe(true)
+      expect(dialog?.classList.contains('rounded-lg')).toBe(true)
       expect(dialog?.querySelector('.v-card-title.bg-cardHeader [aria-label="Close"]')).not.toBeNull()
       const text = dialog?.textContent ?? ''
       expect(text).toContain('R23 requirement for hazard level HL3 according to EN 45545-2')
@@ -129,6 +134,23 @@ describe('RailwayFireProtection_v1_0', () => {
       expect(text).toContain('0,0477')
       expect(text).toContain('Brandhaus Rhein-Main GmbH & Co. KG')
       expect(text).toContain('kontakt@brandhaus-RM.de')
+    })
+
+    it('opens the details fullscreen without rounded corners on mobile devices', async () => {
+      const wrapper = mountPlugin(withPath(officialExample), { isMobile: true })
+      await flushPromises()
+
+      await wrapper.findAll('[aria-haspopup="dialog"]')[0].trigger('click')
+      const card = await vi.waitFor(() => {
+        const element = document.body.querySelector('.rfp-details')
+        expect(element).not.toBeNull()
+        return element
+      })
+
+      const details = wrapper.findAllComponents(VDialog).find(dialog => dialog.props('modelValue'))
+      expect(details?.props('fullscreen')).toBe(true)
+      expect(details?.props('maxWidth')).toBeUndefined()
+      expect(card?.classList.contains('rounded-lg')).toBe(false)
     })
   })
 })
