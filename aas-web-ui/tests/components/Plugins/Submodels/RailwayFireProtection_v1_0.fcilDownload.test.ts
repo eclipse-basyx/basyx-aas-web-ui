@@ -97,14 +97,29 @@ async function clickDownload (wrapper: VueWrapper) {
   await flushPromises()
 }
 
-/** Selects a template file in the dialog */
-async function selectTemplate (wrapper: VueWrapper) {
-  dialog(wrapper).vm.$emit('select', new File([template], 'FCIL template.xlsx'))
+/** Sets a file in the dialog's file input, as choosing one in the browser does */
+async function setTemplateFile (file: File) {
+  const input = document.body.querySelector<HTMLInputElement>('.v-dialog input[type="file"]')!
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  input.dispatchEvent(new Event('change'))
+  await flushPromises()
+}
+
+/** Selects a template file in the dialog and clicks its Download FCIL button */
+async function selectTemplate (file = new File([template], 'FCIL template.xlsx')) {
+  await setTemplateFile(file)
+  dialogButton('Download FCIL').click()
   await flushPromises()
 }
 
 function dialog (wrapper: VueWrapper) {
   return wrapper.findComponent(RailwayFireProtectionFcilTemplateDialog)
+}
+
+/** A button of the dialog, which the dialog renders into the document body */
+function dialogButton (text: string) {
+  return [...document.body.querySelectorAll<HTMLButtonElement>('.v-dialog button')]
+    .find(button => button.textContent?.trim() === text)!
 }
 
 function snackbar () {
@@ -150,6 +165,39 @@ describe('RailwayFireProtectionFcilDownload', () => {
     expect(downloadFile).not.toHaveBeenCalled()
   })
 
+  it('enables Download FCIL in the dialog once a file is selected, and exports with that file', async () => {
+    const wrapper = await mountDownload()
+    await clickDownload(wrapper)
+    expect(dialogButton('Download FCIL').disabled).toBe(true)
+
+    const file = new File([template], 'FCIL template.xlsx')
+    await setTemplateFile(file)
+    expect(dialogButton('Download FCIL').disabled).toBe(false)
+
+    dialogButton('Download FCIL').click()
+    await flushPromises()
+
+    expect(dialog(wrapper).emitted('select')).toEqual([[file]])
+    expect(fillFcilTemplate).toHaveBeenCalledWith(template, data)
+    expect(downloadFile).toHaveBeenCalledWith('FCIL.xlsx', expect.any(Blob))
+  })
+
+  it('forgets the selected file when the dialog is cancelled', async () => {
+    const wrapper = await mountDownload()
+    await clickDownload(wrapper)
+    await setTemplateFile(new File([template], 'FCIL template.xlsx'))
+    expect(dialogButton('Download FCIL').disabled).toBe(false)
+
+    dialogButton('Cancel').click()
+    await flushPromises()
+    expect(dialog(wrapper).props('modelValue')).toBe(false)
+
+    await clickDownload(wrapper)
+    expect(dialog(wrapper).props('modelValue')).toBe(true)
+    expect(dialogButton('Download FCIL').disabled).toBe(true)
+    expect(dialog(wrapper).emitted('select')).toBeUndefined()
+  })
+
   it('keeps the dialog open with the error and remembers nothing if the selected template cannot be used', async () => {
     fillFcilTemplate.mockImplementation(() => {
       throw new Error('The file is no FCIL template.')
@@ -157,7 +205,7 @@ describe('RailwayFireProtectionFcilDownload', () => {
     const wrapper = await mountDownload()
     await clickDownload(wrapper)
 
-    await selectTemplate(wrapper)
+    await selectTemplate()
 
     expect(dialog(wrapper).props('modelValue')).toBe(true)
     expect(dialog(wrapper).props('error')).toBe('The FCIL could not be created: The file is no FCIL template.')
@@ -185,7 +233,7 @@ describe('RailwayFireProtectionFcilDownload', () => {
     const wrapper = await mountDownload()
     await clickDownload(wrapper)
 
-    await selectTemplate(wrapper)
+    await selectTemplate()
 
     expect(dialog(wrapper).props('modelValue')).toBe(false)
     expect(storage.saveFcilTemplate).toHaveBeenCalledWith(template)
@@ -198,7 +246,7 @@ describe('RailwayFireProtectionFcilDownload', () => {
     const wrapper = await mountDownload()
     await clickDownload(wrapper)
 
-    await selectTemplate(wrapper)
+    await selectTemplate()
 
     expect(dialog(wrapper).props('modelValue')).toBe(false)
     expect(downloadFile).toHaveBeenCalledWith('FCIL.xlsx', expect.any(Blob))
