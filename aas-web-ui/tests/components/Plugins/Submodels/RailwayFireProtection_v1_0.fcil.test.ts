@@ -8,6 +8,7 @@ import { strFromU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
   assignTestSlots,
+  type FcilCatalogue,
   productCategoryCandidates,
   readFcilCatalogue,
   testMethods,
@@ -37,9 +38,13 @@ import { downloadFcilTemplate } from '../../../helpers/unifeTemplates'
 import { type TestCell, testWorkbook } from '../../../helpers/xlsxWorkbook'
 
 // UNIFE FCIL template, loaded from unife.org (not redistributable, so not in the repository). Without it, the tests
-// that need it are skipped, except in CI, where loading fails; the tests with a test workbook run either way.
+// that need it are skipped, unless FCIL_TEMPLATE_REQUIRED=1 makes loading fail; the tests with a test workbook or
+// the empty catalogue run either way.
 const template = await downloadFcilTemplate()
 const catalogue = template ? readFcilCatalogue(openXlsx(template.slice())) : undefined
+
+/** A catalogue without requirement sets: no product categories, and tests fill the test slots in order */
+const EMPTY_CATALOGUE: FcilCatalogue = { requirementSets: new Map(), productCategories: [], testSlots: new Map() }
 
 /** A fresh copy of the template */
 function templateBytes (): Uint8Array {
@@ -314,8 +319,9 @@ describe('fcilClassification', () => {
   })
 })
 
-describe.skipIf(!catalogue)('fcilRows', () => {
-  const rows = catalogue ? fcilRows(sampleData(), catalogue) : []
+// Everything but the product categories and the test slots, which come from the template
+describe('fcilRows', () => {
+  const rows = fcilRows(sampleData(), EMPTY_CATALOGUE)
 
   it('writes one row per requirement set, ordered by name, and continues after six tests', () => {
     expect(rows.map(row => String(row.CA).split('\n', 1)[0])).toEqual([
@@ -333,13 +339,6 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows[1]).toMatchObject({ T: 12.324, V: 1.543, X: 1 })
     expect(rows[2]).toMatchObject({ N: 'EX-ARTICLE-001', P: 'Example power socket module', Q: 'Example compound' })
     expect(['T', 'U', 'V', 'W', 'X'].filter(column => column in rows[2]!)).toEqual([])
-  })
-
-  it('fills in only input (yellow) cells of the template', () => {
-    const xlsx = openXlsx(templateBytes())
-    const fcil = worksheet(xlsx, 'FCIL')
-    const columns = new Set(rows.flatMap(row => Object.keys(row)))
-    expect([...columns].filter(column => cellFill(xlsx, fcil, `${column}11`) !== 'rgb:FFFFFF99')).toEqual([])
   })
 
   it('fills in product, material, test and hazard level columns', () => {
@@ -362,7 +361,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
       CA: [
         'Requirement set R24',
         'Test method 1: EN ISO 4589-2',
-        'Product category (column AK), candidates by the tests: EL9 - Printed circuit boards (R24); Grouping Rule 2',
+        'Product category (column AK): none of the template fits these tests',
         CHARACTERISTICS_REMARK,
         'R24 fulfilled',
       ].join('\n'),
@@ -371,7 +370,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
 
   it('writes the quantity per product (X) only for masses in kg, and otherwise says that it is missing', () => {
     const remark = 'Quantity per product (column X): not in the submodel, whose masses are in kg/m²; fill it in to calculate the combustible mass per product (Y)'
-    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
+    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, EMPTY_CATALOGUE).find(row => String(row.CA).startsWith('Requirement set R24'))!
 
     expect(r24(sampleData())).toMatchObject({ X: 1, CA: expect.not.stringContaining('Quantity per product') })
 
@@ -387,7 +386,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
   it('leaves masses that are no xs:float number empty and lists them under remarks', () => {
     const totalRemark = 'Mass per unit (column T), not an xs:float number: approx. 3'
     const combustibleRemark = 'Combustible mass per unit (column V), not an xs:float number: 1,234'
-    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
+    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, EMPTY_CATALOGUE).find(row => String(row.CA).startsWith('Requirement set R24'))!
 
     // As text, Excel would use "1,234" in Y, read by the locale; with V empty, the template counts the total mass
     const comma = sampleData()
@@ -407,7 +406,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
 
   it('writes only units of the template list, case ignored', () => {
     const remark = 'Mass unit (columns U and W), not an entry of the template\'s list: g'
-    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
+    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, EMPTY_CATALOGUE).find(row => String(row.CA).startsWith('Requirement set R24'))!
 
     const upperCase = sampleData()
     upperCase.material!.massUnit = 'KG'
@@ -422,7 +421,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows.filter(row => 'S' in row)).toEqual([])
     const data = sampleData()
     data.material!.characteristics = null
-    expect(fcilRows(data, catalogue!).filter(row => String(row.CA).includes('Material characteristics'))).toEqual([])
+    expect(fcilRows(data, EMPTY_CATALOGUE).filter(row => String(row.CA).includes('Material characteristics'))).toEqual([])
   })
 
   it('keeps a requirement set without tests, with an unknown hazard level under remarks instead of in the list column', () => {
@@ -433,6 +432,54 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows[5]!.AP).toBeUndefined()
   })
 
+  it('says why the product category is missing if no test procedure names a test method or its test standard', () => {
+    expect(rows[1]!.AK).toBeUndefined()
+    expect(rows[1]!.CA).toContain('Product category (column AK): no test procedure names a test method (e.g. T04) or a test standard of one')
+  })
+
+  it('lists the note of a repaired report reference under remarks', () => {
+    const data = sampleData()
+    const note = '“FCIL” was not found in “RailwayFireProtection”. Entry 3 of “Reports” was used instead, based on the key “2”.'
+    data.requirementsSets[4]!.reportLinks = [{ key: 'link', status: 'repaired', reportIndex: 2, url: '', keys: '', note }]
+    const r25 = fcilRows(data, EMPTY_CATALOGUE).find(row => String(row.CA).startsWith('Requirement set R25'))
+    expect(r25?.CA).toContain(`Report reference repaired: ${note}`)
+    expect(r25?.AP).toBe('960')
+  })
+
+  it('lists the keys and the note of an unresolved report reference under remarks', () => {
+    const data = sampleData()
+    const keys = 'Submodel: urn:other › FireProtectionCertificates › Reports › 0'
+    const note = 'The reference names submodel “urn:other”, not this one.'
+    data.requirementsSets[4]!.reportLinks = [
+      { key: 'other', status: 'unresolved', reportIndex: null, url: '', keys, note },
+      { key: 'empty', status: 'unresolved', reportIndex: null, url: '', keys: '', note: 'The reference is empty.' },
+    ]
+    const r25 = fcilRows(data, EMPTY_CATALOGUE).find(row => String(row.CA).startsWith('Requirement set R25'))
+    expect(r25?.CA).toContain(`Report reference not resolved: ${keys} (${note})`)
+    expect(r25?.CA).toContain('Report reference not resolved: The reference is empty.')
+    expect(r25?.AP).toBeUndefined()
+  })
+
+  it('derives the file name from the product', () => {
+    expect(fcilFileName(sampleData())).toBe('FCIL Example power socket module.xlsx')
+  })
+})
+
+describe.skipIf(!catalogue)('fcilRows with the template', () => {
+  const rows = catalogue ? fcilRows(sampleData(), catalogue) : []
+
+  it('lists the product category candidates under remarks if the test methods leave several', () => {
+    expect(rows[3]!.AK).toBeUndefined()
+    expect(rows[3]!.CA).toContain('Product category (column AK), candidates by the tests: EL9 - Printed circuit boards (R24); Grouping Rule 2')
+  })
+
+  it('fills in only input (yellow) cells of the template', () => {
+    const xlsx = openXlsx(templateBytes())
+    const fcil = worksheet(xlsx, 'FCIL')
+    const columns = new Set(rows.flatMap(row => Object.keys(row)))
+    expect([...columns].filter(column => cellFill(xlsx, fcil, `${column}11`) !== 'rgb:FFFFFF99')).toEqual([])
+  })
+
   it('writes in BY only entries of the template\'s list "Hazard Level Met"', () => {
     const xlsx = openXlsx(templateBytes())
     // Data validation of BY11:BY481: the list HazardLevelCompliance, i.e. Classifications!H14:H19
@@ -441,11 +488,6 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     const labels = HAZARD_LEVEL_ORDER.filter(code => code !== 'unknown').map(code => hazardLevelMeta(code).label)
     expect(entries.toSorted()).toEqual(labels.toSorted())
     expect(rows.map(row => row.BY).filter(value => value !== '' && !entries.includes(String(value)))).toEqual([])
-  })
-
-  it('says why the product category is missing if no test procedure names a test method or its test standard', () => {
-    expect(rows[1]!.AK).toBeUndefined()
-    expect(rows[1]!.CA).toContain('Product category (column AK): no test procedure names a test method (e.g. T04) or a test standard of one')
   })
 
   it('fills in the product category only if the test methods leave exactly one', () => {
@@ -480,33 +522,6 @@ describe.skipIf(!catalogue)('fcilRows', () => {
       'Test method 3: EN 17084 Verfahren 1; T11.02',
     ])
     expect(continued).toMatchObject({ AP: 'x', CA: 'Requirement set R22, continued from the row above\nTest method 1: EN 99' })
-  })
-
-  it('lists the note of a repaired report reference under remarks', () => {
-    const data = sampleData()
-    const note = '“FCIL” was not found in “RailwayFireProtection”. Entry 3 of “Reports” was used instead, based on the key “2”.'
-    data.requirementsSets[4]!.reportLinks = [{ key: 'link', status: 'repaired', reportIndex: 2, url: '', keys: '', note }]
-    const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
-    expect(r25?.CA).toContain(`Report reference repaired: ${note}`)
-    expect(r25?.AP).toBe('960')
-  })
-
-  it('lists the keys and the note of an unresolved report reference under remarks', () => {
-    const data = sampleData()
-    const keys = 'Submodel: urn:other › FireProtectionCertificates › Reports › 0'
-    const note = 'The reference names submodel “urn:other”, not this one.'
-    data.requirementsSets[4]!.reportLinks = [
-      { key: 'other', status: 'unresolved', reportIndex: null, url: '', keys, note },
-      { key: 'empty', status: 'unresolved', reportIndex: null, url: '', keys: '', note: 'The reference is empty.' },
-    ]
-    const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
-    expect(r25?.CA).toContain(`Report reference not resolved: ${keys} (${note})`)
-    expect(r25?.CA).toContain('Report reference not resolved: The reference is empty.')
-    expect(r25?.AP).toBeUndefined()
-  })
-
-  it('derives the file name from the product', () => {
-    expect(fcilFileName(sampleData())).toBe('FCIL Example power socket module.xlsx')
   })
 })
 

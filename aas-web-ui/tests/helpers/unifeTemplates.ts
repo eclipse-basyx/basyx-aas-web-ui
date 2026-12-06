@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto'
 /**
  * Downloads the UNIFE "Fire Certificate Inventory List" template (TGFS.06, revision 06, English) from unife.org
  * at test time. UNIFE's terms of use do not allow redistributing it, so it is not part of this repository.
- * Locally, the dependent tests are skipped if the template cannot be loaded; in CI (`CI` set) the test run
- * fails instead, so that a moved or changed file does not leave the export untested.
+ * If the template cannot be loaded, the dependent tests are skipped, also in the build, so that an unreachable
+ * unife.org does not fail unrelated changes. With `FCIL_TEMPLATE_REQUIRED=1`, as in the separate CI job
+ * `fcil-template`, the test run fails instead, so that a moved or changed file does not go unnoticed.
  */
 
 export const FCIL_TEMPLATE_URL
@@ -16,7 +17,8 @@ export const FCIL_TEMPLATE_SHA256 = '0c7de464e46b4841053d82874137d1ddf26a41d7812
 let cached: Promise<Uint8Array | null> | undefined
 
 /**
- * The template, or null if it cannot be loaded or is not the expected file; in CI, it fails instead of returning null.
+ * The template, or null if it cannot be loaded or is not the expected file; with `FCIL_TEMPLATE_REQUIRED=1`, it fails
+ * instead of returning null.
  * Logs a warning on HTTP errors, timeouts, missing network access and another file.
  */
 export function downloadFcilTemplate (timeoutMs = 15_000): Promise<Uint8Array | null> {
@@ -30,8 +32,8 @@ async function loadTemplate (timeoutMs: number): Promise<Uint8Array | null> {
     return template
   }
   const message = `UNIFE FCIL template not available (${template}): ${FCIL_TEMPLATE_URL}`
-  if (inCi()) {
-    throw new Error(`${message}. The FCIL tests need it in CI.`)
+  if (templateRequired()) {
+    throw new Error(`${message}. FCIL_TEMPLATE_REQUIRED is set, so the FCIL tests need it.`)
   }
   console.warn(message)
   return null
@@ -55,8 +57,8 @@ async function fetchTemplate (timeoutMs: number): Promise<Uint8Array | string> {
     : `another file, SHA-256 ${hash} instead of ${FCIL_TEMPLATE_SHA256}; check it and update FCIL_TEMPLATE_SHA256`
 }
 
-/** `CI` is set, as by GitHub Actions, and not to "false" or "0" */
-function inCi (): boolean {
-  const value = process.env.CI?.trim().toLowerCase()
-  return !!value && value !== 'false' && value !== '0'
+/** `FCIL_TEMPLATE_REQUIRED` is set to "1" or "true" */
+function templateRequired (): boolean {
+  const value = process.env.FCIL_TEMPLATE_REQUIRED?.trim().toLowerCase()
+  return value === '1' || value === 'true'
 }
