@@ -1,7 +1,7 @@
 <template>
   <v-card border class="d-flex flex-column h-100 list" rounded>
     <v-card-title class="px-2 py-2 ga-1 d-flex align-center">
-      <v-tooltip location="bottom" :open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: tipProps }">
           <v-btn
             v-bind="{ ...tipProps, ...i18nData('policies.list.refresh') }"
@@ -49,7 +49,7 @@
         </v-list-item>
       </ActionMenu>
 
-      <v-tooltip location="bottom" :open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: tipProps }">
           <v-btn
             v-bind="{ ...tipProps, ...i18nData('policies.list.import') }"
@@ -119,7 +119,7 @@
       >
         <v-icon>{{ ICONS.COLLAPSE }}</v-icon>
 
-        <v-tooltip activator="parent" location="bottom" :open-delay="600">
+        <v-tooltip activator="parent" location="bottom">
           {{ t('policies.list.collapseList') }}
         </v-tooltip>
       </v-btn>

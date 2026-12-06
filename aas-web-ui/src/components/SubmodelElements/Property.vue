@@ -17,7 +17,7 @@
           "
           class="pb-0"
         >
-          <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+          <v-tooltip activator="parent" transition="slide-x-transition">
             <div v-for="(valueId, i) in propertyObject.valueId.keys" :key="i" class="text-body-small">
               <span class="font-weight-bold">{{ '(' + valueId.type + ') ' }}</span>
               {{ valueId.value }}

@@ -87,7 +87,7 @@
             @click="onItemRemove(index)"
           >
             <v-icon :icon="ICONS.REMOVE" />
-            <v-tooltip activator="parent" location="top" open-delay="600">{{ t('forms.list.remove') }}</v-tooltip>
+            <v-tooltip activator="parent" location="top">{{ t('forms.list.remove') }}</v-tooltip>
           </v-btn>
         </template>
 

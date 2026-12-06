@@ -42,7 +42,7 @@
         </v-list-item>
       </ActionMenu>
 
-      <v-tooltip location="bottom" :open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: tipProps }">
           <v-btn
             v-if="staged"

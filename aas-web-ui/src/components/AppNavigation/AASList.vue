@@ -10,7 +10,6 @@
           <v-tooltip
             :disabled="isMobile"
             location="bottom"
-            open-delay="600"
           >
             <template #activator="{ props }">
               <v-btn
@@ -49,7 +48,7 @@
           </div>
 
           <!-- QR Scanner -->
-          <v-tooltip :disabled="isMobile" location="bottom" open-delay="600">
+          <v-tooltip :disabled="isMobile" location="bottom">
             <template #activator="{ props }">
               <v-btn
                 icon="mdi-qrcode-scan"
@@ -77,7 +76,7 @@
               <v-list class="py-0" density="compact">
                 <!-- Open Upload Dialog -->
                 <template v-if="allowUploading">
-                  <v-tooltip :disabled="isMobile" :location="editorMode ? 'end' : 'bottom'" open-delay="600">
+                  <v-tooltip :disabled="isMobile" :location="editorMode ? 'end' : 'bottom'">
                     <template #activator="{ props }">
                       <v-list-item prepend-icon="mdi-upload" slim v-bind="props" @click="uploadAASDialog = true">
                         <template #prepend>
@@ -93,7 +92,7 @@
                   <v-divider />
                 </template>
                 <!-- Open AAS create dialog -->
-                <v-tooltip location="end" open-delay="600">
+                <v-tooltip location="end">
                   <template #activator="{ props }">
                     <v-list-item slim v-bind="props" @click="openEditDialog(true)">
                       <template #prepend>
@@ -190,7 +189,6 @@
                   v-if="!isMobile"
                   activator="parent"
                   :disabled="isMobile"
-                  open-delay="600"
                   transition="slide-x-transition"
                 >
                   <!-- AAS ID -->

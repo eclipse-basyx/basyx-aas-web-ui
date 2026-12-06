@@ -27,7 +27,7 @@
               "
               class="ma-0"
             >
-              <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+              <v-tooltip activator="parent" transition="slide-x-transition">
                 <div
                   v-for="(creator, i) in administrativeInformationObject.creator.keys"
                   :key="i"

@@ -18,7 +18,6 @@
               <v-tooltip
                 v-if="!isOperationVariable || isOutputVariable"
                 activator="parent"
-                open-delay="600"
                 transition="slide-x-transition"
               >
                 <div class="text-body-small">
