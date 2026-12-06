@@ -1,6 +1,10 @@
 import type { FireReport, RequirementsSet } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/types'
 import { describe, expect, it } from 'vitest'
-import { hazardLevelMeta, parseHazardLevel } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/hazardLevel'
+import {
+  HAZARD_LEVEL_ORDER,
+  hazardLevelMeta,
+  parseHazardLevel,
+} from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/hazardLevel'
 import {
   parseRailwayFireProtection,
   requirementSetCode,
@@ -19,6 +23,7 @@ import {
   websiteUrl,
 } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/presentation'
 import { stripQuotes } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/text'
+import { initializeVuetify } from '@/plugins/vuetify'
 // Official IDTA 02102 v1.0 example, source and licence in fixtures/README.md
 import officialExample from './fixtures/railway-fire-protection.idta-example.json'
 
@@ -346,6 +351,15 @@ describe('parseHazardLevel', () => {
   it('provides display metadata', () => {
     expect(hazardLevelMeta('HL2')).toMatchObject({ short: 'HL2', color: 'success', level: 2 })
     expect(hazardLevelMeta('NC')).toMatchObject({ color: 'error', level: 0 })
+  })
+
+  it('uses theme colors only, which the tiles also need as CSS variables for their border', () => {
+    const { themes } = initializeVuetify().theme
+    for (const theme of [themes.value.light, themes.value.dark]) {
+      for (const code of HAZARD_LEVEL_ORDER) {
+        expect(theme.colors, code).toHaveProperty(hazardLevelMeta(code).color)
+      }
+    }
   })
 })
 

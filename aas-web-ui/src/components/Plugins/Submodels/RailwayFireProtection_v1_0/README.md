@@ -41,7 +41,7 @@ The values of `HazardLevel` are defined in IDTA 02102, Table 6. The plugin reads
 | `AFNR` | Approved Functional Necessity Report | info |
 | `MTR` | Missing Test Results | warning |
 | `NC` | Not Compliant | error |
-| `unknown` | No value or an unrecognized value | grey |
+| `unknown` | No value or an unrecognized value | subtitleText |
 
 The filter chips show the levels in this order: HL3, HL2, HL1, AFNR, MTR, NC, unknown.
 

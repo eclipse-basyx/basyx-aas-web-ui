@@ -39,7 +39,7 @@ const META: Record<HazardLevelCode, HazardLevelMeta> = {
     label: 'Unknown hazard level',
     short: '?',
     status: 'Unknown',
-    color: 'grey',
+    color: 'subtitleText',
     icon: 'mdi-help-circle-outline',
     level: 0,
   },
