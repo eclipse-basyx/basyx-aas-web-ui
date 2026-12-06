@@ -407,6 +407,20 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(r25?.AP).toBe('960')
   })
 
+  it('lists the keys and the note of an unresolved report reference under remarks', () => {
+    const data = sampleData()
+    const keys = 'Submodel: urn:other › FireProtectionCertificates › Reports › 0'
+    const note = 'The reference names submodel “urn:other”, not this one.'
+    data.requirementsSets[4]!.reportLinks = [
+      { key: 'other', status: 'unresolved', reportIndex: null, url: '', keys, note },
+      { key: 'empty', status: 'unresolved', reportIndex: null, url: '', keys: '', note: 'The reference is empty.' },
+    ]
+    const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
+    expect(r25?.CA).toContain(`Report reference not resolved: ${keys} (${note})`)
+    expect(r25?.CA).toContain('Report reference not resolved: The reference is empty.')
+    expect(r25?.AP).toBeUndefined()
+  })
+
   it('derives the file name from the product', () => {
     expect(fcilFileName(sampleData())).toBe('FCIL Example power socket module.xlsx')
   })

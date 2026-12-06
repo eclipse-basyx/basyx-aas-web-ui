@@ -124,7 +124,7 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | AK (Product category) | Only if the test methods of the procedures leave exactly one, see below |
 | AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy, in the slot of the test's method |
 | BY (Hazard Level Met) | `HazardLevel`, as the IDTA 02102 label; these are also the entries of the template's list. An unknown value stays empty here, because the list allows no other value, and goes to CA |
-| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `ReportComment`, links to external reports and the note of each repaired report reference |
+| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `ReportComment`, links to external reports, the note of each repaired report reference and each report reference that could not be resolved, with its keys and why |
 
 Also cleared: the sample product categories the template ships in AK, and the vehicle's hazard level in O6, which the customer chooses.
 

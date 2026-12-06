@@ -110,6 +110,8 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
       ...set.reportLinks.filter(link => link.status === 'external' && link.url).map(link => `Report: ${link.url}`),
       ...new Set(set.reportLinks.filter(link => link.status === 'repaired' && link.note)
         .map(link => `Report reference repaired: ${link.note}`)),
+      ...new Set(set.reportLinks.filter(link => link.status === 'unresolved')
+        .map(link => `Report reference not resolved: ${link.keys ? `${link.keys} (${link.note})` : link.note}`)),
     ]
     const testsMethods = tests.map(({ test }) => testMethodsByStandard(test.procedure))
     const level = hazardLevelMeta(set.hazardLevel.code).level
