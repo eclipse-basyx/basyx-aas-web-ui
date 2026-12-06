@@ -75,8 +75,12 @@ async function mountDialog (submodels: any[]) {
   return wrapper
 }
 
-async function create (wrapper: Awaited<ReturnType<typeof mountDialog>>): Promise<void> {
-  await wrapper.find('button').trigger('click')
+function button (wrapper: Awaited<ReturnType<typeof mountDialog>>, text: string) {
+  return wrapper.findAll('button').find(button => button.text() === text)!
+}
+
+async function create (wrapper: Awaited<ReturnType<typeof mountDialog>>, text = 'Create AAS and Submodel Assets'): Promise<void> {
+  await button(wrapper, text).trigger('click')
   await flushPromises()
 }
 
@@ -104,6 +108,53 @@ describe('CreateAssetFromInfrastructureDialog', () => {
     }))
     expect(wrapper.emitted('assets-created')).toEqual([['asset-aas1']])
     expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('creates only the asset of the AAS', async () => {
+    respondWith({ 'asset-aas1': created })
+    const wrapper = await mountDialog([submodel('Nameplate')])
+
+    await create(wrapper, 'Create AAS Asset')
+
+    expect(createdAssetIds()).toEqual(['asset-aas1'])
+    expect(mocks.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'success',
+      text: 'Successfully created 1 Asset.',
+    }))
+    expect(wrapper.emitted('assets-created')).toEqual([['asset-aas1']])
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('creates only the assets of the selected Submodels and selects the first one', async () => {
+    respondWith({ 'asset-Nameplate': created, 'asset-TechnicalData': created })
+    const wrapper = await mountDialog([submodel('Nameplate'), submodel('TechnicalData')])
+
+    await create(wrapper, 'Create Submodel Assets')
+
+    expect(createdAssetIds()).toEqual(['asset-Nameplate', 'asset-TechnicalData'])
+    expect(mocks.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'success',
+      text: 'Successfully created 2 Assets.',
+    }))
+    expect(wrapper.emitted('assets-created')).toEqual([['asset-Nameplate']])
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('disables creating Submodel assets without a selected Submodel', async () => {
+    const wrapper = await mountDialog([])
+
+    expect(button(wrapper, 'Create Submodel Assets').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, 'Create AAS Asset').attributes('disabled')).toBeUndefined()
+    expect(button(wrapper, 'Create AAS and Submodel Assets').attributes('disabled')).toBeUndefined()
+  })
+
+  it('names the Submodel asset in the singular for one selected Submodel', async () => {
+    respondWith({ 'asset-Nameplate': created })
+    const wrapper = await mountDialog([submodel('Nameplate')])
+
+    await create(wrapper, 'Create Submodel Asset')
+
+    expect(createdAssetIds()).toEqual(['asset-Nameplate'])
   })
 
   it('counts an existing asset (409) as no failure', async () => {

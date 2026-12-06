@@ -95,17 +95,49 @@
       </span>
     </template>
 
+    <!-- Create the Assets of only the selected Submodels, of only the AAS or of both -->
     <template #actions>
       <v-btn
         class="text-buttonText"
         color="primary"
-        :disabled="!selectedAas"
-        :loading="creatingAssets"
+        :disabled="!selectedAas || selectedSubmodels.length === 0 || (!!creatingAssets && creatingAssets !== 'submodels')"
+        :loading="creatingAssets === 'submodels'"
+        prepend-icon="mdi-folder"
         rounded="lg"
-        text="Create"
+        :text="`Create Submodel Asset${selectedSubmodels.length === 1 ? '' : 's'}`"
         variant="flat"
-        @click="createEdcAssets"
+        @click="createEdcAssets('submodels')"
       />
+
+      <v-btn
+        class="text-buttonText"
+        color="primary"
+        :disabled="!selectedAas || (!!creatingAssets && creatingAssets !== 'aas')"
+        :loading="creatingAssets === 'aas'"
+        prepend-icon="custom:aasIcon"
+        rounded="lg"
+        text="Create AAS Asset"
+        variant="flat"
+        @click="createEdcAssets('aas')"
+      />
+
+      <v-btn
+        class="text-buttonText"
+        color="primary"
+        :disabled="!selectedAas || (!!creatingAssets && creatingAssets !== 'all')"
+        :loading="creatingAssets === 'all'"
+        rounded="lg"
+        text="Create AAS and Submodel Assets"
+        variant="flat"
+        @click="createEdcAssets('all')"
+      >
+        <!-- The icons of both other buttons, as it creates the Assets of both -->
+        <template #prepend>
+          <v-icon icon="custom:aasIcon" />
+          <span class="mx-1">+</span>
+          <v-icon icon="mdi-folder" />
+        </template>
+      </v-btn>
     </template>
   </InfrastructureDialog>
 </template>
@@ -149,6 +181,8 @@
     proxyId: DEFAULT_EDC_PROXY_ID,
   })
 
+  type CreateScope = 'all' | 'aas' | 'submodels' // Assets created: of the AAS and the selected Submodels, of the AAS only or of the Submodels only
+
   const emit = defineEmits<{
     (event: 'assets-created', assetId?: string): void
   }>()
@@ -178,7 +212,7 @@
   const smRepositoryUrl = ref('') // Start of the baseUrls of the Submodel Assets, empty for the ones of the Submodel endpoints
   const aasOAuth2 = ref<EdcAssetOAuth2>(createEmptyEdcAssetOAuth2()) // OAuth2 of the AAS Repository
   const smOAuth2 = ref<EdcAssetOAuth2>(createEmptyEdcAssetOAuth2()) // OAuth2 of the Submodel Repository
-  const creatingAssets = ref(false)
+  const creatingAssets = ref<CreateScope | null>(null) // Assets currently being created
 
   // Computed Properties
   const dataTabs = computed<Array<JsonPreviewTab>>(() => [
@@ -250,23 +284,27 @@
   )
 
   // Methods
-  async function createEdcAssets (): Promise<void> {
+  async function createEdcAssets (scope: CreateScope): Promise<void> {
     if (!selectedAas.value) return
 
-    const edcAssets = [
-      { name: 'AAS', asset: createAasEdcAsset(selectedAas.value, aasOAuth2.value, aasRepositoryUrl.value) },
-      ...selectedSubmodels.value.map(submodel => ({
+    const aasEdcAssets = scope === 'submodels'
+      ? []
+      : [{ name: 'AAS', asset: createAasEdcAsset(selectedAas.value, aasOAuth2.value, aasRepositoryUrl.value) }]
+    const smEdcAssets = scope === 'aas'
+      ? []
+      : selectedSubmodels.value.map(submodel => ({
         name: `Submodel ${smTitleToDisplay(submodel)}`,
         asset: createSmEdcAsset(selectedAas.value, submodel, smOAuth2.value, smRepositoryUrl.value),
-      })),
-    ].filter((edcAsset, index, all) =>
+      }))
+    const edcAssets = [...aasEdcAssets, ...smEdcAssets].filter((edcAsset, index, all) =>
       // Create each ID once, the EDC fails unpredictably on parallel requests with the same ID
       all.findIndex(other => other.asset['@id'] === edcAsset.asset['@id']) === index,
     )
+    if (edcAssets.length === 0) return
 
-    creatingAssets.value = true
+    creatingAssets.value = scope
     const results = await Promise.all(edcAssets.map(({ asset }) => createAssetInEdc(props.proxyId, asset)))
-    creatingAssets.value = false
+    creatingAssets.value = null
 
     // An already existing asset (409) is no failure, e.g. of a Submodel shared by several AAS
     const failures = edcAssets.flatMap(({ name }, index) => {
@@ -295,7 +333,7 @@
     }
 
     if (failedCount === 0) {
-      // Select the Asset of the AAS, created or already existing
+      // Select the first Asset, created or already existing: the one of the AAS, if created
       emit('assets-created', edcAssets[0]?.asset['@id'])
       createAssetDialog.value = false
     } else if (createdCount > 0) {
