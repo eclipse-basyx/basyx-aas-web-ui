@@ -22,8 +22,10 @@ import {
 import { HAZARD_LEVEL_ORDER, hazardLevelMeta } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/hazardLevel'
 import {
   cellFill,
+  cellText,
   columnName,
   columnNumber,
+  MAX_CELL_LENGTH,
   openXlsx,
   setCell,
   sheetTexts,
@@ -182,6 +184,29 @@ describe('xlsxTemplate', () => {
     const sheet = worksheet(xlsx, 'Sheet')
     expect(['A1', 'A2', 'A3', 'A4', 'A5'].map(reference => cellFill(xlsx, sheet, reference)))
       .toEqual(['rgb:FFFFFF99', 'indexed:43', 'theme:4', '', ''])
+  })
+
+  it('leaves out characters that XML 1.0 does not allow, so that the file still parses', () => {
+    const xlsx = openXlsx(testWorkbook({ Sheet: { A1: {}, A2: {}, A3: {} } }))
+    const sheet = worksheet(xlsx, 'Sheet')
+    setCell(sheet, 'A1', 'a\u0001b\u0000c\u000Bd\u001Fe\uFFFEf\uD800g')
+    setCell(sheet, 'A2', 'tab\tline\nbreak 😀')
+    setCell(sheet, 'A3', '\u0007')
+    const written = openXlsx(xlsxBytes(xlsx))
+    const texts = sheetTexts(written, worksheet(written, 'Sheet'))
+    expect(texts.get('A1')).toBe('abcdefg')
+    expect(texts.get('A2')).toBe('tab\tline\nbreak 😀')
+    expect(texts.has('A3')).toBe(false)
+  })
+
+  it('cuts a text to the character limit of a cell, with an ellipsis and without splitting a surrogate pair', () => {
+    expect(cellText('x'.repeat(MAX_CELL_LENGTH))).toBe('x'.repeat(MAX_CELL_LENGTH))
+    const cut = cellText('x'.repeat(40_000))
+    expect(cut).toHaveLength(MAX_CELL_LENGTH)
+    expect(cut.endsWith('x…')).toBe(true)
+    // The last kept character would be the first half of 😀
+    const emoji = cellText(`${'x'.repeat(MAX_CELL_LENGTH - 2)}😀${'x'.repeat(10)}`)
+    expect(emoji).toBe(`${'x'.repeat(MAX_CELL_LENGTH - 2)}…`)
   })
 
   it('writes out a shared formula into the other cells before overwriting the cell holding its text, in a test workbook', () => {

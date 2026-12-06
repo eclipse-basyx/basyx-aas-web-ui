@@ -41,9 +41,31 @@ export function worksheet (xlsx: XlsxPackage, name: string): Document {
   return xmlPart(xlsx, target.startsWith('/') ? target.slice(1) : `xl/${target}`)
 }
 
+/** Characters that XML 1.0 does not allow: control characters other than tab and line breaks, U+FFFE, U+FFFF
+ * and unpaired surrogates. A part containing one does not parse, and Excel reports the file as corrupt. */
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const INVALID_XML_CHARACTERS = /[\u0000-\u0008\v\f\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+
+/** Excel's limit for the number of characters (UTF-16 code units) in a cell */
+export const MAX_CELL_LENGTH = 32_767
+
+/**
+ * The text as a cell can hold it: without characters that XML 1.0 does not allow, and cut to Excel's limit with
+ * an ellipsis at the end, without splitting a surrogate pair
+ */
+export function cellText (value: string): string {
+  const text = value.replaceAll(INVALID_XML_CHARACTERS, '')
+  if (text.length <= MAX_CELL_LENGTH) {
+    return text
+  }
+  const end = MAX_CELL_LENGTH - 1
+  const cut = /[\uD800-\uDBFF]/.test(text[end - 1]!) ? end - 1 : end
+  return `${text.slice(0, cut)}…`
+}
+
 /**
  * Sets a cell to a number or text, or clears it with `null` or ''; the cell keeps its style.
- * A formula in the cell is replaced; cells sharing that formula keep it.
+ * Text is written as `cellText` returns it. A formula in the cell is replaced; cells sharing that formula keep it.
  */
 export function setCell (sheet: Document, reference: string, value: CellValue): void {
   const cell = cellElement(sheet, reference)
@@ -51,13 +73,14 @@ export function setCell (sheet: Document, reference: string, value: CellValue): 
   cell.replaceChildren()
   cell.removeAttribute('t')
 
-  if (value === null || value === '') {
+  const content = typeof value === 'string' ? cellText(value) : value
+  if (content === null || content === '') {
     return
   }
   const namespace = sheet.documentElement.namespaceURI
-  if (typeof value === 'number') {
+  if (typeof content === 'number') {
     const number = sheet.createElementNS(namespace, 'v')
-    number.textContent = String(value)
+    number.textContent = String(content)
     cell.append(number)
     return
   }
@@ -66,7 +89,7 @@ export function setCell (sheet: Document, reference: string, value: CellValue): 
   const inline = sheet.createElementNS(namespace, 'is')
   const text = sheet.createElementNS(namespace, 't')
   text.setAttributeNS(XML_NS, 'xml:space', 'preserve')
-  text.textContent = value
+  text.textContent = content
   inline.append(text)
   cell.append(inline)
 }
