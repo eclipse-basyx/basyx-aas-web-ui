@@ -14,9 +14,14 @@
         :style="isMobile ? { flex: '1 1 auto', minHeight: '0' } : undefined"
       >
         <p class="text-body-medium">
-          The export fills in the Fire Certificate Inventory List template of UNIFE (TGFS.06, revision 06, English).
+          The export fills in the Fire Certificate Inventory List template of UNIFE (TGFS.06, revision 06).
           UNIFE's terms of use do not allow passing it on, so it is not part of this application: download it from the
           UNIFE website and select it here. This browser remembers it for the next exports.
+        </p>
+
+        <p class="text-body-medium">
+          Only the <strong>English</strong> version works. The German version has other sheet names, list entries and
+          rows, so it is rejected.
         </p>
 
         <div>
@@ -37,7 +42,7 @@
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           density="compact"
           hide-details="auto"
-          label="FCIL template (.xlsx)"
+          label="FCIL template, English (.xlsx)"
           prepend-icon=""
           prepend-inner-icon="mdi-microsoft-excel"
           variant="outlined"
