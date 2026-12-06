@@ -1,6 +1,6 @@
 <template>
   <div class="d-flex align-center ga-1">
-    <v-tooltip location="bottom" open-delay="600">
+    <v-tooltip location="bottom">
       <template #activator="{ props: tooltipProps }">
         <v-btn
           v-bind="tooltipProps"
@@ -18,7 +18,7 @@
       <span>Fire Certificate Inventory List (UNIFE TGFS.06) with these requirement sets, as Excel file</span>
     </v-tooltip>
 
-    <v-tooltip v-if="hasTemplate" location="bottom" open-delay="600">
+    <v-tooltip v-if="hasTemplate" location="bottom">
       <template #activator="{ props: tooltipProps }">
         <v-btn
           v-bind="tooltipProps"

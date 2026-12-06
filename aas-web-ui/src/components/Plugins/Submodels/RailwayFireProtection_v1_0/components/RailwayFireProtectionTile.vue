@@ -22,7 +22,7 @@
         <div class="d-flex flex-wrap align-center ga-2">
           <RailwayFireProtectionHazardBadge :code="meta.code" />
 
-          <v-tooltip v-if="meta.level > 0" location="top" open-delay="600" :text="`Hazard level ${meta.level} of 3`">
+          <v-tooltip v-if="meta.level > 0" location="top" :text="`Hazard level ${meta.level} of 3`">
             <template #activator="{ props: tooltipProps }">
               <v-progress-linear
                 v-bind="tooltipProps"
@@ -48,7 +48,7 @@
           <div v-for="test in shownTests" :key="test.key" class="d-flex align-baseline ga-2 pb-1 border-b">
             <dt class="flex-grow-1 text-truncate text-body-small text-medium-emphasis">
               {{ test.procedure || test.idShort }}
-              <v-tooltip activator="parent" location="top" open-delay="600" :text="test.procedure || test.idShort" />
+              <v-tooltip activator="parent" location="top" :text="test.procedure || test.idShort" />
             </dt>
 
             <dd class="ma-0 text-body-medium font-weight-medium text-no-wrap">{{ test.result || '–' }}</dd>
@@ -64,7 +64,7 @@
         <v-icon icon="mdi-file-document-outline" size="small" />
         <span>{{ reportCountText }}</span>
 
-        <v-tooltip v-if="hasLinkIssue" location="top" open-delay="600" :text="linkIssueText">
+        <v-tooltip v-if="hasLinkIssue" location="top" :text="linkIssueText">
           <template #activator="{ props: tooltipProps }">
             <v-icon
               v-bind="tooltipProps"
