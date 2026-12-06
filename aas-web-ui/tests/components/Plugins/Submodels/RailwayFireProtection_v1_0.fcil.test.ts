@@ -344,6 +344,21 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     })
   })
 
+  it('writes the quantity per product (X) only for masses in kg, and otherwise says that it is missing', () => {
+    const remark = 'Quantity per product (column X): not in the submodel, whose masses are in kg/m²; fill it in to calculate the combustible mass per product (Y)'
+    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
+
+    expect(r24(sampleData())).toMatchObject({ X: 1, CA: expect.not.stringContaining('Quantity per product') })
+
+    const perArea = sampleData()
+    perArea.material!.massUnit = 'kg/m²'
+    expect(r24(perArea)).toMatchObject({ X: '', U: 'kg/m²', CA: expect.stringContaining(remark) })
+
+    const noMass = sampleData()
+    noMass.material = { ...noMass.material!, massUnit: '', totalMassPerUnit: '', combustibleMassPerUnit: '' }
+    expect(r24(noMass)).toMatchObject({ X: '', CA: expect.not.stringContaining('Quantity per product') })
+  })
+
   it('leaves the thickness (S) empty and lists the MaterialCharacteristics index under remarks', () => {
     expect(rows.filter(row => 'S' in row)).toEqual([])
     const data = sampleData()

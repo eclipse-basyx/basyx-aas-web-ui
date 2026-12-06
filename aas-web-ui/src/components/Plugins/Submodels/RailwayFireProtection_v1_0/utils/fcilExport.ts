@@ -102,7 +102,7 @@ export function fillFcilTemplate (template: Uint8Array, data: RailwayFireProtect
 export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalogue): FcilRow[] {
   const product = productColumns(data)
   const mass = massColumns(data)
-  const material = materialRemarks(data.material)
+  const material = [...materialRemarks(data.material), ...quantityRemarks(data.material)]
 
   return sortRequirementsSets(data.requirementsSets).flatMap(set => {
     const reports = requirementsSetReports(set, data.reports)
@@ -182,8 +182,9 @@ function massColumns (data: RailwayFireProtectionData): FcilRow {
     U: total ? unit : '',
     V: parseDecimal(combustible) ?? combustible,
     W: combustible ? unit : '',
-    // The submodel describes one product, so the template's combustible mass per product equals the mass per unit
-    X: 1,
+    // The submodel describes one product: with masses in kg, its combustible mass per product equals the mass per
+    // unit. Masses per m, m² or m³ need the product's length, area or volume, which the submodel does not contain.
+    X: isPerProduct(unit) ? 1 : '',
   }
 }
 
@@ -257,6 +258,20 @@ function materialRemarks (material: Material | null): string[] {
   const characteristics = characteristicsLabel(material)
   return characteristics
     ? [`Material characteristics (column S), an IDTA 02102 index from 0 to 100, not a thickness: ${characteristics}`]
+    : []
+}
+
+/** Masses in kg are per product; kg/m, kg/m² and kg/m³ are per length, area or volume */
+function isPerProduct (unit: string): boolean {
+  return unit.trim().toLowerCase() === 'kg'
+}
+
+/** Why the quantity per product (X) stays empty although there are masses */
+function quantityRemarks (material: Material | null): string[] {
+  const unit = material?.massUnit.trim() ?? ''
+  const hasMass = Boolean(material?.totalMassPerUnit || material?.combustibleMassPerUnit)
+  return hasMass && !isPerProduct(unit)
+    ? [`Quantity per product (column X): not in the submodel, whose masses are in ${unit || 'no unit'}; fill it in to calculate the combustible mass per product (Y)`]
     : []
 }
 
