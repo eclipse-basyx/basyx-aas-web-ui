@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Models3D from '@/components/Plugins/Submodels/Models3D_v1_0.vue'
 import ur5eSubmodel from './fixtures/models3d.ur5e.json'
 
-vi.mock('@/composables/AAS/SMHandling', () => ({
+const { setData } = vi.hoisted(() => ({
   // The real implementation additionally assigns the element paths
-  useSMHandling: () => ({ setData: async (element: any) => ({ ...element, timestamp: 'now' }) }),
+  setData: vi.fn(async (element: any) => ({ ...element, timestamp: 'now' })),
+}))
+
+vi.mock('@/composables/AAS/SMHandling', () => ({
+  useSMHandling: () => ({ setData }),
 }))
 
 vi.mock('@/composables/AAS/ReferableUtils', () => ({
@@ -92,5 +96,24 @@ describe('Models3D_v1_0', () => {
     await wrapper.setProps({ submodelElementData: { ...withModels(2), id: 'other' } })
     await flushPromises()
     expect(wrapper.find('[data-test="model-list"]').exists()).toBe(true)
+  })
+
+  it('keeps the current submodel when an outdated load finishes last', async () => {
+    let finishFirstLoad = () => {}
+    setData.mockImplementationOnce((element: any) => new Promise(resolve => {
+      finishFirstLoad = () => resolve({ ...element, timestamp: 'now' })
+    }))
+    const wrapper = mountPlugin(withModels(1))
+    await flushPromises()
+    expect(wrapper.find('[data-test="loading"]').exists()).toBe(true)
+
+    await wrapper.setProps({ submodelElementData: { ...withModels(2), id: 'other' } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="model-list"]').exists()).toBe(true)
+
+    finishFirstLoad()
+    await flushPromises()
+    expect(wrapper.find('[data-test="model-list"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="loading"]').exists()).toBe(false)
   })
 })
