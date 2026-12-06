@@ -272,6 +272,22 @@ describe('resolveReportLink', () => {
     expect(resolveReportLink({ idShort: 'Empty', value: null }, sm, reports, 0)).toMatchObject({ status: 'unresolved' })
   })
 
+  it('does not repair a valid key path to another element, even if its last key is a report index', () => {
+    const withSet = syntheticSubmodel()
+    withSet.submodelElements[0].value[0].value = [{ modelType: 'SubmodelElementCollection', value: [] }]
+    const reference = modelReference(
+      ['Submodel', SUBMODEL_ID],
+      ['SubmodelElementCollection', 'FireProtectionCertificates'],
+      ['SubmodelElementList', 'RequirementsSets'],
+      ['SubmodelElementCollection', '0'],
+    )
+    expect(resolveReportLink(reference, withSet, withSet.submodelElements[0].value[1].value, 0)).toMatchObject({
+      status: 'unresolved',
+      reportIndex: null,
+      note: 'The reference does not point to a report.',
+    })
+  })
+
   it('treats external references as links', () => {
     const reference = {
       modelType: 'ReferenceElement',

@@ -239,9 +239,12 @@ export function resolveReportLink (
     return { ...link, status: 'resolved', reportIndex: exactIndex }
   }
 
-  const reason = target
-    ? 'The reference does not point to a report.'
-    : `“${failedKey}” was not found in “${parentName}”.`
+  // A valid key path to another element is not repaired: its last key could name a report only by chance
+  if (target) {
+    return { ...link, note: 'The reference does not point to a report.' }
+  }
+
+  const reason = `“${failedKey}” was not found in “${parentName}”.`
 
   // The key after `Reports` names the report (later keys may name an element inside it), otherwise the last key
   const reportsKey = keys.findIndex(k => /^Reports$/i.test(k.value ?? ''))
