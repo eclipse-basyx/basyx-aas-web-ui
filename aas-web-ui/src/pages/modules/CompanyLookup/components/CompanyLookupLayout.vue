@@ -20,7 +20,7 @@
       >
         <v-icon>{{ listCollapsed ? 'mdi-chevron-double-right' : 'mdi-chevron-double-left' }}</v-icon>
 
-        <v-tooltip activator="parent" location="bottom" :open-delay="600">
+        <v-tooltip activator="parent" location="bottom">
           {{ listCollapsed ? t('layout.expandList') : t('layout.collapseList') }}
         </v-tooltip>
       </v-btn>

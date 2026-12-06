@@ -6,7 +6,6 @@
       activator="parent"
       location="bottom"
       max-width="360px"
-      open-delay="600"
       transition="slide-y-transition"
     >
       <div class="text-body-small">
@@ -19,7 +18,6 @@
       activator="parent"
       location="bottom"
       max-width="360px"
-      open-delay="600"
       transition="slide-y-transition"
     >
       <div v-for="(description, i) in descriptionArray" :key="i" class="text-body-small">

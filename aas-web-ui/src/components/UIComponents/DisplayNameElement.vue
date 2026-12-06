@@ -2,7 +2,7 @@
   <v-container class="pa-0" fluid>
     <v-list-item v-if="displayNameArray && Array.isArray(displayNameArray) && displayNameArray.length > 0">
       <!-- Tooltip with DisplayName -->
-      <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+      <v-tooltip activator="parent" transition="slide-x-transition">
         <div v-for="(displayName, i) in displayNameArray" :key="i" class="text-body-small">
           <span class="font-weight-bold">{{ displayName.language + ': ' }}</span>{{ displayName.text }}
         </div>

@@ -34,7 +34,6 @@
     <v-tooltip
       v-if="!hideTooltip"
       activator="parent"
-      open-delay="600"
       transition="slide-x-transition"
     >
       <!-- Submodel ID -->

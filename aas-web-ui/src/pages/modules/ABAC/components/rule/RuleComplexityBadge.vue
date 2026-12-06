@@ -1,5 +1,5 @@
 <template>
-  <v-tooltip location="top" open-delay="600">
+  <v-tooltip location="top">
     <template #activator="{ props: tooltipProps }">
       <v-chip
         v-bind="tooltipProps"

@@ -9,7 +9,7 @@
   >
     <v-icon>{{ ICONS.EXPAND }}</v-icon>
 
-    <v-tooltip activator="parent" location="bottom" :open-delay="600">
+    <v-tooltip activator="parent" location="bottom">
       {{ t('shared.list.expand') }}
     </v-tooltip>
   </v-btn>

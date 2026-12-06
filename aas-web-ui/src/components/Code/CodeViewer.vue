@@ -6,7 +6,7 @@
       <v-spacer />
 
       <template v-if="hasContent">
-        <v-tooltip location="bottom" open-delay="600">
+        <v-tooltip location="bottom">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
