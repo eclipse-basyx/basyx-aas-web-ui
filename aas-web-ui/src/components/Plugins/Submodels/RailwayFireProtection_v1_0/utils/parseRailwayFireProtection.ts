@@ -254,7 +254,7 @@ export function resolveReportLink (
 
 const REQUIREMENT_SET_CODE = /\bR\d+\b/
 
-/** The EN 45545-2 requirement set code at the start of or inside a `Requirement` value, e.g. "R22"; '' if there is none */
+/** The requirement set code at the start of or inside a `Requirement` value, e.g. "R22"; '' if there is none */
 export function requirementSetCode (requirement: string): string {
   return requirement.match(REQUIREMENT_SET_CODE)?.[0] ?? ''
 }

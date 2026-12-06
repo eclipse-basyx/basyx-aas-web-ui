@@ -166,8 +166,8 @@ describe('parseRailwayFireProtection', () => {
   it('names a requirement set by the R code in its Requirement value', () => {
     const sm = syntheticSubmodel()
     sm.submodelElements[0].value[0].value = [
-      { idShort: 'RequirementsSet00', modelType: 'SubmodelElementCollection', value: [property('Requirement', '"R7 requirement for hazard level HL2 according to EN 45545-2"')] },
-      { modelType: 'SubmodelElementCollection', value: [property('Requirement', 'Requirement set R24 (EN 45545-2)')] },
+      { idShort: 'RequirementsSet00', modelType: 'SubmodelElementCollection', value: [property('Requirement', '"R7 requirement for hazard level HL2"')] },
+      { modelType: 'SubmodelElementCollection', value: [property('Requirement', 'Requirement set R24 (HL1)')] },
       { idShort: 'R11', modelType: 'SubmodelElementCollection', value: [property('Requirement', 'Interior surface, HL3')] },
       { modelType: 'SubmodelElementCollection', value: [] },
     ]
@@ -178,8 +178,8 @@ describe('parseRailwayFireProtection', () => {
 describe('requirementSetCode', () => {
   it('extracts the first R code and ignores other codes', () => {
     expect(requirementSetCode('R22 requirement for hazard level HL3 according to EN 45545-2')).toBe('R22')
-    expect(requirementSetCode('According to EN 45545-2, R1 and R10')).toBe('R1')
-    expect(requirementSetCode('HL3, EN 45545-2, PR22, R2a')).toBe('')
+    expect(requirementSetCode('According to ISO 5659-2, R1 and R10')).toBe('R1')
+    expect(requirementSetCode('HL3, ISO 5659-2, PR22, R2a')).toBe('')
     expect(requirementSetCode('')).toBe('')
   })
 })

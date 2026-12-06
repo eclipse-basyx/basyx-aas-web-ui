@@ -1,7 +1,7 @@
 # Railway Fire Protection visualization
 
 Submodel plugin for [IDTA 02102 *Fire Protection on Railway Vehicles* v1.0](https://github.com/admin-shell-io/submodel-templates/tree/main/published/Fire%20Protection%20on%20Railway%20Vehicles/1/0).
-It shows the fire protection data of a railway component per EN 45545-2: which requirement sets the product meets, at which hazard level, and the test reports that prove it.
+It shows the fire protection data of a railway component: which requirement sets the product meets, at which hazard level, and the test reports that prove it.
 
 The entry component is [`RailwayFireProtection_v1_0.vue`](../RailwayFireProtection_v1_0.vue), one level up. Like every plugin in `Plugins/Submodels`, it is registered in `main.ts` through its `semanticId` and shown in the visualization panel for every submodel whose semanticId matches:
 
@@ -92,7 +92,7 @@ The official IDTA 02102 example has a few flaws, so the parser is lenient:
 
 ## FCIL export
 
-The *Download FCIL* button fills the UNIFE [*EN 45545 – Fire Certificate Inventory List Template*](https://www.unife.org/activities/standards-and-regulation/firesafetylist/) (UNIFE Doc TGFS.06, revision 06, English). Rail suppliers use that Excel workbook to list their combustible materials and the test reports that prove EN 45545-2 compliance.
+The *Download FCIL* button fills the UNIFE [*Fire Certificate Inventory List* template](https://www.unife.org/activities/standards-and-regulation/firesafetylist/) (UNIFE Doc TGFS.06, revision 06, English). Rail suppliers use that Excel workbook to list their combustible materials and the test reports that prove their fire protection.
 
 ### The template is not part of this repository
 
@@ -108,7 +108,7 @@ The template never leaves the user's browser.
 
 Only the template's input cells, which it marks in light yellow, are written. [`fcilExport.ts`](utils/fcilExport.ts) checks the fill of every cell before writing it and fails otherwise. The grey cells are the template's own lookups, e.g. the requirement set (AM) and the test reference numbers, and keep their formulas.
 
-The sheet *FCIL* gets one row per requirement set, in the order of the tiles, starting in row 11. Each row has room for six test methods of six columns each (AN–AS for test method 1, AT–AY for 2, … BR–BW for 6); further tests continue in the next row. A continuation row repeats the product and material names but leaves the masses (T–X) empty, because the template calculates the combustible mass per product (Y) in every row and would count it again. The template prepares rows 11 to 481, so at most 471 rows fit. If the requirement sets need more, the export writes nothing and says so instead of asking for another template.
+The sheet *FCIL* gets one row per requirement set, in the order of the tiles, starting in row 11. Each row has room for six test methods of six columns each (AN–AS for test method 1, AT–AY for 2, … BR–BW for 6). If the template knows the requirement set, each test goes to the slot whose test reference (looked up by the template) is its test method, as in the template's *Requirements* sheet: for R22, T01 in slot 1, T10.03 in 2 and T12 or T11.02 in 3, whatever the order of the tests in the submodel. Slots without a test stay empty. Tests without a slot, because their method is unknown or its slot is taken, continue in the next row, where the template shows no test references. If none of the tests has a slot, they fill the slots in order. A continuation row repeats the product and material names but leaves the masses (T–X) empty, because the template calculates the combustible mass per product (Y) in every row and would count it again. The template prepares rows 11 to 481, so at most 471 rows fit. If the requirement sets need more, the export writes nothing and says so instead of asking for another template.
 
 | Cell | Content |
 | --- | --- |
@@ -121,10 +121,10 @@ The sheet *FCIL* gets one row per requirement set, in the order of the tiles, st
 | T, U and V, W (Mass and combustible mass per unit) | `TotalMassPerUnit` and `CombustibleMassPerUnit` as numbers (a value that isn't one is written as text), each with `Unit`; not in continuation rows |
 | X (Quantity per product) | `1`: the submodel describes one product, so the template's combustible mass per product (Y) equals the combustible mass per unit; not in continuation rows |
 | AJ (Material tested) | `TestedMaterialCombinationDescription` |
-| AK (Product category) | Only if the test methods the procedures name leave exactly one, see below |
-| AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy |
+| AK (Product category) | Only if the test methods of the procedures leave exactly one, see below |
+| AP–AS per test method (result, laboratory, report number, date) | `TestResult`, `LabName` of the report, `TestReportNumber` (otherwise the report's numbers), `TestDate` as dd/mm/yyyy, in the slot of the test's method |
 | BY (Hazard Level Met) | `HazardLevel`, as the IDTA 02102 label; these are also the entries of the template's list. An unknown value stays empty here, because the list allows no other value, and goes to CA |
-| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, the candidates by test standard number, an unknown `HazardLevel` as stored, `ReportComment`, links to external reports and the note of each repaired report reference |
+| CA (Comments / Remarks) | The requirement set, the test procedures by test method, the product category candidates or why there are none, an unknown `HazardLevel` as stored, `ReportComment`, links to external reports and the note of each repaired report reference |
 
 Also cleared: the sample product categories the template ships in AK, and the vehicle's hazard level in O6, which the customer chooses.
 
@@ -134,13 +134,11 @@ The workbook is edited in its XML ([`xlsxTemplate.ts`](utils/xlsxTemplate.ts)), 
 
 The template looks up the requirement set (AM) and the test methods from the product category, so [`fcilClassification.ts`](utils/fcilClassification.ts) works backwards from the tests:
 
-1. **Test procedure → test method.** Only a code in the procedure counts (the official example writes `DIN EN ISO 5659-2; T10.03`).
-2. **Test methods → requirement sets.** A requirement set fits if, at the row's hazard level, every method it requires has a test and every test belongs to it. Methods in parentheses or without a limit (`CITG: -`) are optional; `T02/T04` accepts either. These rules come from the template's *Requirements* sheet. If the template knows the requirement set named in `Requirement` (e.g. `R10`), only that one is kept.
-3. **Requirement sets → product categories**, from the template's *EN45545 classifications* sheet. The names are written exactly as in the template's list.
+1. **Test procedure → test method.** A code in the procedure counts (the official example writes `DIN EN ISO 5659-2; T10.03`). A procedure without one, e.g. `EN ISO 9239-1`, stands for the methods of its test standard, by the number of the standard (EN ISO 9239-1 → T04, EN ISO 5659-2 → T10.01–T10.04). Editions are ignored. NF X70-100, named for T12 in older test reports, is read as T12, UL 94 as T17.
+2. **Test methods → requirement sets.** A requirement set fits if, at the row's hazard level, every method it requires has a test and every test belongs to it. Methods in parentheses or without a limit (`CITG: -`) are optional; `T02/T04` accepts either. These rules come from the template's *Requirements* sheet. For R22 and R23, the requirement in the third slot accepts CITG or CITnlp, but the test reference names only T12 (CITnlp). T11.02, the CITG test the template pairs with T10.03 elsewhere (e.g. R10), is accepted there too; the official example tests R22 with it. If the template knows the requirement set named in `Requirement` (e.g. `R10`), only that one is kept.
+3. **Requirement sets → product categories**, from the template's sheet of product categories. The names are written exactly as in the template's list.
 
-If exactly one product category is left, it goes into AK and the template fills the grey columns. Otherwise the candidates are listed in CA; if none of the test procedures names a test method, CA says so. Often more than one is left: R10 at HL3 with T04, T10.03 and T11.02 leaves IN1C and IN15, R24 at HL1 with T01 leaves EL9 (R24) and *Grouping Rule 2*, R26 at HL2 with T17 leaves EL9 (R26) and EL10.
-
-A procedure without a code, e.g. `EN ISO 9239-1`, is matched by the number of its test standard (EN ISO 9239-1 → T04), and CA lists the product categories the steps above leave with these methods. They never go into AK: the list of test standards isn't part of the template, and hasn't been checked against EN 45545-2 Table 4 yet.
+If exactly one product category is left, it goes into AK and the template fills the grey columns. Otherwise the candidates are listed in CA; if no test procedure names a test method or a test standard of one, CA says so. Often more than one is left: R10 at HL3 with T04, T10.03 and T11.02 leaves IN1C and IN15, R24 at HL1 with T01 leaves EL9 (R24) and *Grouping Rule 2*, R26 at HL2 with T17 leaves EL9 (R26) and EL10. The tests alone can't decide these; the product type and where it sits in the vehicle do.
 
 Limitations:
 

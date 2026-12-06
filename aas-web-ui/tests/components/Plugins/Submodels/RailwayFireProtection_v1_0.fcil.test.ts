@@ -7,6 +7,7 @@ import type {
 import { strFromU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
+  assignTestSlots,
   productCategoryCandidates,
   readFcilCatalogue,
   testMethods,
@@ -231,12 +232,37 @@ describe('fcilClassification', () => {
     expect(testMethodsByStandard('ISO 15659-2')).toEqual([])
   })
 
+  it('matches a test standard to its own test methods only, including NF X70-100 and UL 94', () => {
+    expect(testMethodsByStandard('EN 60695-1-40')).toEqual(['T08'])
+    expect(testMethodsByStandard('EN IEC 60332-3-24')).toEqual(['T09.02'])
+    expect(testMethodsByStandard('EN 50305:2020, 9.1.1')).toEqual(['T09.03', 'T09.04', 'T15'])
+    expect(testMethodsByStandard('NF X70-100-2')).toEqual(['T12'])
+    expect(testMethodsByStandard('UL 94, 6th edition')).toEqual(['T17'])
+    expect(testMethodsByStandard('UL94')).toEqual(['T17'])
+  })
+
+  it('puts each test in a slot of its test method, a named method before a test standard', () => {
+    const r1 = [['T02'], ['T03.01'], ['T10.01'], ['T10.02'], ['T11.01'], ['T05']]
+    const smoke = testMethodsByStandard('EN ISO 5659-2')
+    expect(assignTestSlots(r1, [smoke, ['T10.01'], ['T02'], ['T99']])).toEqual([3, 2, 0, null])
+    expect(assignTestSlots(r1, [['T02'], ['T02']])).toEqual([0, null])
+  })
+
   it.skipIf(!catalogue)('reads required, conditional and alternative test methods from the template', () => {
     expect(catalogue!.requirementSets.get('R10')?.get(3)).toEqual({ required: [['T04'], ['T10.03'], ['T11.02']], optional: [] })
-    // HL1: no MARHE limit ("Marhe: -") and T05 only under Table 5, note a
+    // HL1: no MARHE limit ("Marhe: -") and T05 only under a condition
     expect(catalogue!.requirementSets.get('R1')?.get(1)?.optional).toEqual(['T03.01', 'T05'])
     expect(catalogue!.requirementSets.get('Clause 4.2k)')?.get(1)?.required).toEqual([['T02', 'T04']])
     expect(catalogue!.productCategories).toHaveLength(113)
+  })
+
+  it.skipIf(!catalogue)('reads the test slots of a requirement set over all hazard levels, T11.02 also for T12', () => {
+    // R8 has a single test at HL1
+    expect(catalogue!.testSlots.get('R8')).toEqual([['T04'], ['T03.02'], ['T10.03'], ['T11.02'], [], []])
+    expect(catalogue!.testSlots.get('R22')).toEqual([['T01'], ['T10.03'], ['T12', 'T11.02'], [], [], []])
+    const r22 = productCategoryCandidates(catalogue!, 'R22', 3, [['T01'], ['T10.03'], ['T11.02']])
+    expect(r22).not.toEqual([])
+    expect(r22).toEqual(productCategoryCandidates(catalogue!, 'R22', 3, [['T01'], ['T10.03'], ['T12']]))
   })
 
   it.skipIf(!catalogue)('finds the product categories that fit the tests of the IDTA 02102 example', () => {
@@ -267,7 +293,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows.map(row => String(row.CA).split('\n', 1)[0])).toEqual([
       'Requirement set R5',
       'Requirement set R10',
-      'Requirement set R10, tests 7–8, continued from the row above',
+      'Requirement set R10, continued from the row above',
       'Requirement set R24',
       'Requirement set R25',
       'Requirement set R26',
@@ -309,8 +335,7 @@ describe.skipIf(!catalogue)('fcilRows', () => {
       CA: [
         'Requirement set R24',
         'Test method 1: EN ISO 4589-2',
-        'Product category (column AK): none of the test procedures names an EN 45545-2 test method (e.g. T04)',
-        'Product category (column AK), candidates by test standard number, not checked against EN 45545-2: EL9 - Printed circuit boards (R24); Grouping Rule 2',
+        'Product category (column AK), candidates by the tests: EL9 - Printed circuit boards (R24); Grouping Rule 2',
         'R24 fulfilled',
       ].join('\n'),
     })
@@ -334,23 +359,43 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(rows.map(row => row.BY).filter(value => value !== '' && !entries.includes(String(value)))).toEqual([])
   })
 
-  it('says why the product category is missing if no test procedure names a test method', () => {
+  it('says why the product category is missing if no test procedure names a test method or its test standard', () => {
     expect(rows[1]!.AK).toBeUndefined()
-    expect(rows[1]!.CA).toContain('Product category (column AK): none of the test procedures names an EN 45545-2 test method (e.g. T04)')
-    expect(rows[1]!.CA).not.toContain('by test standard number')
+    expect(rows[1]!.CA).toContain('Product category (column AK): no test procedure names a test method (e.g. T04) or a test standard of one')
   })
 
-  it('fills in the product category only if the named test methods leave exactly one', () => {
+  it('fills in the product category only if the test methods leave exactly one', () => {
     expect(rows[4]).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: 'Requirement set R25\nTest method 1: EN 60695-2-11; T16' })
     expect(rows.filter(row => 'AK' in row)).toHaveLength(1)
   })
 
-  it('leaves a product category matched only by test standard number to the remarks', () => {
+  it('fills in the product category by the test standard if the procedure names no test method', () => {
     const data = sampleData()
     data.reports[2]!.tests = [test('EN 60695-2-11', '960')]
     const r25 = fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R25'))
-    expect(r25?.AK).toBeUndefined()
-    expect(r25?.CA).toContain('Product category (column AK), candidates by test standard number, not checked against EN 45545-2: EL9 - Printed circuit boards (R25)')
+    expect(r25).toMatchObject({ AK: 'EL9 - Printed circuit boards (R25)', CA: 'Requirement set R25\nTest method 1: EN 60695-2-11' })
+  })
+
+  it('writes each test in the slot of its test method, and tests without one in the next row', () => {
+    // The order of the IDTA 02102 example, which tests R22 with T11.02 instead of T12
+    const data = sampleData()
+    data.requirementsSets = [requirementsSet(0, 'R22', 'Compliant: Hazard Level 3', 0)]
+    data.reports = [report(0, [
+      test('EN 17084 Verfahren 1; T11.02', '0.5'),
+      test('DIN EN ISO 5659-2; T10.03', '120'),
+      test('EN 99', 'x'),
+      test('EN ISO 4589-2', '35'),
+    ])]
+    const [r22, continued, ...more] = fcilRows(data, catalogue!)
+    expect(more).toEqual([])
+    expect(r22).toMatchObject({ AP: '35', AV: '120', BB: '0.5' })
+    expect(String(r22!.CA).split('\n').slice(0, 4)).toEqual([
+      'Requirement set R22',
+      'Test method 1: EN ISO 4589-2',
+      'Test method 2: DIN EN ISO 5659-2; T10.03',
+      'Test method 3: EN 17084 Verfahren 1; T11.02',
+    ])
+    expect(continued).toMatchObject({ AP: 'x', CA: 'Requirement set R22, continued from the row above\nTest method 1: EN 99' })
   })
 
   it('lists the note of a repaired report reference under remarks', () => {
