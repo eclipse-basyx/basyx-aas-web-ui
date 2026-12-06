@@ -102,7 +102,12 @@ export function fillFcilTemplate (template: Uint8Array, data: RailwayFireProtect
 export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalogue): FcilRow[] {
   const product = productColumns(data)
   const mass = massColumns(data)
-  const material = [...materialRemarks(data.material), ...unitRemarks(data.material), ...quantityRemarks(data.material)]
+  const material = [
+    ...materialRemarks(data.material),
+    ...massRemarks(data.material),
+    ...unitRemarks(data.material),
+    ...quantityRemarks(data.material),
+  ]
 
   return sortRequirementsSets(data.requirementsSets).flatMap(set => {
     const reports = requirementsSetReports(set, data.reports)
@@ -173,15 +178,16 @@ function productColumns (data: RailwayFireProtectionData): FcilRow {
 function massColumns (data: RailwayFireProtectionData): FcilRow {
   const { material } = data
   const unit = material?.massUnit ?? ''
-  const total = material?.totalMassPerUnit ?? ''
-  const combustible = material?.combustibleMassPerUnit ?? ''
+  const total = parseDecimal(material?.totalMassPerUnit ?? '')
+  const combustible = parseDecimal(material?.combustibleMassPerUnit ?? '')
 
   return {
-    // Numbers, so that the template can calculate the combustible mass per product
-    T: parseDecimal(total) ?? total,
-    U: total ? templateUnit(unit) : '',
-    V: parseDecimal(combustible) ?? combustible,
-    W: combustible ? templateUnit(unit) : '',
+    // Numbers only, so that the template can calculate the combustible mass per product (Y). Excel would use a text
+    // such as "1,234" there too, read by the locale (1234 in English, 1.234 in German), so it goes to CA instead.
+    T: total ?? '',
+    U: total === null ? '' : templateUnit(unit),
+    V: combustible ?? '',
+    W: combustible === null ? '' : templateUnit(unit),
     // The submodel describes one product: with masses in kg, its combustible mass per product equals the mass per
     // unit. Masses per m, m² or m³ need the product's length, area or volume, which the submodel does not contain.
     X: isPerProduct(unit) ? 1 : '',
@@ -259,6 +265,16 @@ function materialRemarks (material: Material | null): string[] {
   return characteristics
     ? [`Material characteristics (column S), an IDTA 02102 index from 0 to 100, not a thickness: ${characteristics}`]
     : []
+}
+
+/** Masses that are no xs:float number, e.g. "1,234", which stay empty in T and V */
+function massRemarks (material: Material | null): string[] {
+  const masses = [
+    ['Mass per unit (column T)', material?.totalMassPerUnit.trim() ?? ''],
+    ['Combustible mass per unit (column V)', material?.combustibleMassPerUnit.trim() ?? ''],
+  ]
+  return masses.filter(([, value]) => value && parseDecimal(value) === null)
+    .map(([column, value]) => `${column}, not an xs:float number: ${value}`)
 }
 
 /** The entries of the template's list of units in U and W */

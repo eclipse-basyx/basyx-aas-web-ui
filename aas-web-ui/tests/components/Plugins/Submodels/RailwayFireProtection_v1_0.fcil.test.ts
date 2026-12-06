@@ -359,13 +359,30 @@ describe.skipIf(!catalogue)('fcilRows', () => {
     expect(r24(noMass)).toMatchObject({ X: '', CA: expect.not.stringContaining('Quantity per product') })
   })
 
-  it('writes a mass with a comma as text and only units of the template list, case ignored', () => {
-    const remark = 'Mass unit (columns U and W), not an entry of the template\'s list: g'
+  it('leaves masses that are no xs:float number empty and lists them under remarks', () => {
+    const totalRemark = 'Mass per unit (column T), not an xs:float number: approx. 3'
+    const combustibleRemark = 'Combustible mass per unit (column V), not an xs:float number: 1,234'
     const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
 
+    // As text, Excel would use "1,234" in Y, read by the locale; with V empty, the template counts the total mass
     const comma = sampleData()
     comma.material!.combustibleMassPerUnit = '1,234'
-    expect(r24(comma)).toMatchObject({ T: 12.324, V: '1,234' })
+    expect(r24(comma)).toMatchObject({ T: 12.324, U: 'kg', V: '', W: '', X: 1, CA: expect.stringContaining(combustibleRemark) })
+    expect(r24(comma).CA).not.toContain('Mass per unit (column T)')
+
+    const total = sampleData()
+    total.material!.totalMassPerUnit = 'approx. 3'
+    expect(r24(total)).toMatchObject({ T: '', U: '', V: 1.543, W: 'kg', CA: expect.stringContaining(totalRemark) })
+
+    const both = sampleData()
+    both.material = { ...both.material!, totalMassPerUnit: 'approx. 3', combustibleMassPerUnit: '1,234' }
+    expect(r24(both)).toMatchObject({ T: '', U: '', V: '', W: '' })
+    expect(r24(both).CA).toContain(`${totalRemark}\n${combustibleRemark}`)
+  })
+
+  it('writes only units of the template list, case ignored', () => {
+    const remark = 'Mass unit (columns U and W), not an entry of the template\'s list: g'
+    const r24 = (data: ReturnType<typeof sampleData>) => fcilRows(data, catalogue!).find(row => String(row.CA).startsWith('Requirement set R24'))!
 
     const upperCase = sampleData()
     upperCase.material!.massUnit = 'KG'
