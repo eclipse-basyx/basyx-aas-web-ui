@@ -172,6 +172,17 @@ function reportIndexByFile (target: string, reportElements: SubmodelElementLike[
 }
 
 /**
+ * Target of an external reference: `base` is the value of the last key before a trailing `FragmentReference` key
+ * (AASd-124), `url` is `base` with the fragment appended after `#`, e.g. `https://x/r.pdf#page=2`.
+ */
+function externalTarget (keys: Key[]): { base: string, url: string } {
+  const fragmentKey = keys.at(-1)?.type === 'FragmentReference' ? keys.at(-1) : undefined
+  const base = (fragmentKey ? keys.at(-2) : keys.at(-1))?.value ?? ''
+  const fragment = (fragmentKey?.value ?? '').trim().replace(/^#/, '')
+  return { base, url: fragment ? `${base}#${fragment}` : base }
+}
+
+/**
  * Resolves one `ReportReference` to an entry of the `Reports` list.
  *
  * The exact key path is tried first. If it is broken (the IDTA 02102 v1.0 example uses `FCIL` instead of
@@ -204,8 +215,8 @@ export function resolveReportLink (
   }
 
   if (reference.value.type === 'ExternalReference' || keys[0].type === 'GlobalReference') {
-    const url = keys.at(-1)?.value ?? ''
-    const fileIndex = reportIndexByFile(url, reportElements)
+    const { base, url } = externalTarget(keys)
+    const fileIndex = reportIndexByFile(base, reportElements)
     return fileIndex === -1
       ? { ...link, status: 'external', url }
       : { ...link, status: 'resolved', reportIndex: fileIndex, url }

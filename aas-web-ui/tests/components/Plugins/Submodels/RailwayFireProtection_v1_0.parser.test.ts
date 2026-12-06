@@ -313,6 +313,31 @@ describe('resolveReportLink', () => {
     })
   })
 
+  it('appends a trailing FragmentReference key to the URL and matches the file without it', () => {
+    // AASd-124: the last key of an external reference may be a FragmentReference
+    const withFragment = (value: string) => ({
+      idShort: 'ReportReference',
+      modelType: 'ReferenceElement',
+      value: {
+        type: 'ExternalReference',
+        keys: [{ type: 'GlobalReference', value }, { type: 'FragmentReference', value: 'page=2' }],
+      },
+    })
+
+    expect(resolveReportLink(withFragment('https://x/r.pdf'), sm, reports, 0)).toMatchObject({
+      status: 'external',
+      reportIndex: null,
+      url: 'https://x/r.pdf#page=2',
+    })
+
+    const fileReports = [reportWithFile('Report0', '/aasx/files/other.pdf'), reportWithFile('Report1', '/aasx/files/report.pdf')]
+    expect(resolveReportLink(withFragment('file://report.pdf'), sm, fileReports, 0)).toMatchObject({
+      status: 'resolved',
+      reportIndex: 1,
+      url: 'file://report.pdf#page=2',
+    })
+  })
+
   it('keeps an external reference external if its file name is ambiguous or it is a web link to another file', () => {
     const fileReports = [reportWithFile('Report0', '/a/report.pdf'), reportWithFile('Report1', '/b/report.pdf')]
     expect(resolveReportLink(externalReference('file://report.pdf'), sm, fileReports, 0)).toMatchObject({
