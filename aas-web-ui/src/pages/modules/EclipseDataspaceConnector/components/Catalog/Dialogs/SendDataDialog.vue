@@ -2,7 +2,7 @@
   <InfrastructureDialog
     v-model="sendDataDialog"
     :show-empty-state="!selectedAas || submodelListFailed"
-    :title="`Send Data to ${catalogDataset?.name || catalogDataset?.['@id']}`"
+    :title="`Send Data to ${edcCatalogDatasetName(catalogDataset) || catalogDataset?.['@id']}`"
   >
     <template #drawers>
       <InfrastructureSelectionDrawers
@@ -94,6 +94,7 @@
   import InfrastructureSelectionDrawers from '@/pages/modules/EclipseDataspaceConnector/components/Shared/InfrastructureSelectionDrawers.vue'
   import JsonPreviewTabs from '@/pages/modules/EclipseDataspaceConnector/components/Shared/JsonPreviewTabs.vue'
   import SelectAasEmptyState from '@/pages/modules/EclipseDataspaceConnector/components/Shared/SelectAasEmptyState.vue'
+  import { edcCatalogDatasetName } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetName'
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import { edcBffPushFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
   import { useNavigationStore } from '@/store/NavigationStore'

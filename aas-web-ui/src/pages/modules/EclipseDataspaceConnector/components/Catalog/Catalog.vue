@@ -44,19 +44,24 @@
           </div>
         </template>
 
-        <template #item-title="{ item }">{{ item.name || item.description }}</template>
+        <template #item-title="{ item }">{{ abbreviateAasTerms(edcCatalogDatasetName(item)) }}</template>
 
         <template #item-subtitle="{ item }">{{ item['@id'] }}</template>
 
         <template #item-tooltip="{ item }">
-          <div v-if="item.name" class="text-body-small mt-1">
-            <span class="font-weight-bold">{{ 'Name: ' }}</span>
-            {{ item.name }}
+          <div v-if="edcPropertyText(item, 'displayName')" class="text-body-small mt-1">
+            <span class="font-weight-bold">{{ 'Display Name: ' }}</span>
+            {{ edcPropertyText(item, 'displayName') }}
           </div>
 
-          <div v-if="item.description" class="text-body-small mt-1">
+          <div v-if="edcPropertyText(item, 'name')" class="text-body-small mt-1">
+            <span class="font-weight-bold">{{ 'Name: ' }}</span>
+            {{ edcPropertyText(item, 'name') }}
+          </div>
+
+          <div v-if="edcPropertyText(item, 'description')" class="text-body-small mt-1">
             <span class="font-weight-bold">{{ 'Description: ' }}</span>
-            {{ item.description }}
+            {{ edcPropertyText(item, 'description') }}
           </div>
         </template>
 
@@ -131,6 +136,7 @@
   import CatalogDatasetDetails from '@/pages/modules/EclipseDataspaceConnector/components/Catalog/CatalogDatasetDetails.vue'
   import SendDataDialog from '@/pages/modules/EclipseDataspaceConnector/components/Catalog/Dialogs/SendDataDialog.vue'
   import EdcResourceListDrawer from '@/pages/modules/EclipseDataspaceConnector/components/Shared/EdcResourceListDrawer.vue'
+  import { abbreviateAasTerms, edcCatalogDatasetName, edcPropertyText } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetName'
   import { useEdcCatalogQuery } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcCatalogQuery'
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import { type EdcVirtualScroll, useEdcPagedList } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
