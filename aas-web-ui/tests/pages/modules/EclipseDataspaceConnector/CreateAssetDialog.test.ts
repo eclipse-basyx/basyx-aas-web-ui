@@ -46,7 +46,7 @@ function mountDialog (fromTemplate = false) {
         'EdcTemplateSelect': {
           props: ['modelValue'],
           emits: ['update:modelValue'],
-          template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option value="" /><option value="default" /><option value="digitalTwinRegistry" /></select>',
+          template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option value="" /><option value="default" /><option value="digitalTwinRegistry" /><option value="pushAsset" /></select>',
         },
       },
     },
@@ -97,6 +97,22 @@ describe('CreateAssetDialog', () => {
 
     await wrapper.find('select').setValue('digitalTwinRegistry')
     expect(wrapper.find('input[data-label="Digital Twin Registry Asset ID *"]').exists()).toBe(true)
+  })
+
+  it('creates a push asset that passes method and body of a push on to its endpoint', async () => {
+    const wrapper = mountDialog(true)
+    await wrapper.find('select').setValue('pushAsset')
+    await wrapper.find('input[data-label="Push Asset ID *"]').setValue('push-asset')
+    await wrapper.find('input[data-label="Push Endpoint *"]').setValue('https://receiver.test/api')
+
+    await createButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(mocks.createAsset.mock.calls[0]![1]).toMatchObject({
+      '@id': 'push-asset',
+      'properties': { id: 'push-asset', displayName: 'Push Endpoint' },
+      'dataAddress': { type: 'HttpData', baseUrl: 'https://receiver.test/api', proxyMethod: 'true', proxyBody: 'true' },
+    })
   })
 })
 

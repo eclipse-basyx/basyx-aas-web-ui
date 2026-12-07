@@ -110,6 +110,7 @@
   import { fillTemplatePlaceholders } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcTemplatePlaceholders'
   import AssetTemplateDefault from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset.json'
   import AssetTemplateDTRegistry from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_digitaltwin_registry.json'
+  import AssetTemplatePush from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_push.json'
   import AssetTemplateSmService from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_submodel_service.json'
 
   const props = withDefaults(defineProps<{
@@ -129,7 +130,7 @@
   // Template attributes the user must fill in before an asset can be created
   const MANDATORY_ATTRIBUTES = new Set(['@id', 'baseUrl'])
 
-  const assetTemplates: EdcTemplate<'default' | 'digitalTwinRegistry' | 'submodelService'>[] = [
+  const assetTemplates: EdcTemplate<'default' | 'digitalTwinRegistry' | 'submodelService' | 'pushAsset'>[] = [
     {
       value: 'default',
       name: 'Default Asset',
@@ -147,6 +148,13 @@
       name: 'Submodel Service',
       description: 'The Submodel service allows to retrieve Submodels of Digital Twins',
       template: AssetTemplateSmService,
+    },
+    {
+      value: 'pushAsset',
+      name: 'Push Asset',
+      // Method and body of a consumer request reach the endpoint only with `proxyMethod` and `proxyBody`
+      description: 'Receives the data other participants push to this endpoint, e.g. an AAS or Submodel',
+      template: AssetTemplatePush,
     },
   ]
 

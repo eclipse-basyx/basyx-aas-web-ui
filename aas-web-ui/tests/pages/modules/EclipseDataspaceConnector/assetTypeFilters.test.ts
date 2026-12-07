@@ -8,6 +8,7 @@ import {
   isPushAsset,
 } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import DigitalTwinRegistryTemplate from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_digitaltwin_registry.json'
+import PushAssetTemplate from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_push.json'
 import SubmodelServiceTemplate from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset_submodel_service.json'
 
 vi.mock('@/composables/AAS/ReferableUtils', () => ({
@@ -84,6 +85,10 @@ describe('assetTypeFilters', () => {
       'aas-referables:displayName': [{ 'aas-langstrings:language': 'en', 'aas-langstrings:text': 'Push' }],
     })).toBe(true)
     expect(matches?.({ '@id': 'asset-1', 'name': 'Push', 'displayName': 'Pull' })).toBe(false)
+  })
+
+  it('finds assets created from the Push Asset template', () => {
+    expect(isPushAsset({ '@id': 'asset-1', 'properties': PushAssetTemplate.properties })).toBe(true)
   })
 
   it('matches push only as a whole word', () => {
