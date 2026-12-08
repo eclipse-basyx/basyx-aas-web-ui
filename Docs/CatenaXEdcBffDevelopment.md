@@ -631,6 +631,7 @@ The BFF also refuses more than before. Callers other than the UI may notice:
 | A data plane that redirects is not followed. | `502 DATA_PLANE_REDIRECT_REFUSED` |
 | Responses of the EDC and of a data plane are read up to 16 MiB. | `502 EDC_RESPONSE_TOO_LARGE`, `502 DATA_PLANE_RESPONSE_TOO_LARGE` |
 | A data plane response has to be text, e.g. JSON: in the charset of its `Content-Type`, and UTF-8 without one. | `502 DATA_PLANE_RESPONSE_NOT_TEXT` |
+| With `CX_EDC_BFF_AUTH_MODE=jwt`, a proxy ID the BFF doesn't know gets the same answer as a proxy the user may not read, no longer `404`. | `403 EDC_PROXY_READ_ROLE_MISSING` |
 | A 401 or 403 of the EDC Management API, e.g. for a wrong API key, is no longer passed on, as the UI would ask the user to sign in again. | `502 EDC_MANAGEMENT_API_UNAUTHORIZED` |
 
 The module's writes and data pushes are off by default and need no change when upgrading. To use them, see
