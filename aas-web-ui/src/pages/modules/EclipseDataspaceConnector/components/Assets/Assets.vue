@@ -19,12 +19,13 @@
       />
     </template>
 
+    <!-- Without a name, the ID is the title instead of the subtitle -->
     <template #item-title="{ item }">
-      {{ abbreviateAasTerms(edcAssetName(item)) }}
+      {{ abbreviateAasTerms(edcAssetName(item)) || item['@id'] }}
     </template>
 
     <template #item-subtitle="{ item }">
-      {{ item['@id'] }}
+      {{ edcAssetName(item) ? item['@id'] : '' }}
     </template>
 
     <template #dialogs="{ proxyId, onCreated }">

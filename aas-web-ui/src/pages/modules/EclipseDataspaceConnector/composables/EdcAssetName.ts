@@ -6,9 +6,9 @@ export function edcAssetName (asset: Partial<CatenaXEdcAsset> | null | undefined
   return nameOf(asset?.properties ?? {})
 }
 
-/** Name of a catalog dataset for the UI, which carries the properties of its asset itself: its display name, else its description */
+/** Name of a catalog dataset for the UI, which carries the properties of its asset itself, in the same order as `edcAssetName` */
 export function edcCatalogDatasetName (dataset: Record<string, any> | null | undefined): string {
-  return edcPropertyText(dataset, 'displayName') || edcPropertyText(dataset, 'description')
+  return nameOf(dataset ?? {})
 }
 
 /**

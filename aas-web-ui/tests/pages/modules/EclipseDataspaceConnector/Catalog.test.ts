@@ -76,8 +76,8 @@ function mountCatalog () {
         'v-select': selectStub,
         'v-virtual-scroll': { props: ['items'], template: '<div><div v-for="item in items" :key="item[\'@id\']"><slot :item="item" /></div></div>' },
         'v-list-item': { emits: ['click'], template: '<div class="dataset" @click="$emit(\'click\')"><slot /></div>' },
-        'v-list-item-title': true,
-        'v-list-item-subtitle': slotStub,
+        'v-list-item-title': { template: '<div class="title"><slot /></div>' },
+        'v-list-item-subtitle': { template: '<div class="subtitle"><slot /></div>' },
         'v-btn': buttonStub,
         'v-empty-state': { props: ['title'], template: '<div class="empty">{{ title }}</div>' },
         'JSONPreview': { props: ['title', 'jsonContent'], template: '<div class="preview" :data-title="title">{{ JSON.stringify(jsonContent) }}</div>' },
@@ -98,6 +98,7 @@ function mountCatalog () {
   return { wrapper, partnerSelect }
 }
 
+// The datasets of the fixtures have no name, so their title is their ID
 function datasetIds (wrapper: VueWrapper<any>): string[] {
   return wrapper.findAll('.dataset').map(dataset => dataset.text())
 }
@@ -150,6 +151,19 @@ describe('Catalog', () => {
     expect(datasetIds(wrapper)).toEqual(['asset-b1'])
     expect(previewTitles(wrapper)).toEqual([])
     expect(wrapper.text()).toContain('Select Catalog Dataset')
+  })
+
+  it('titles a dataset by its name and shows its ID below, or by its ID alone without a name', async () => {
+    mocks.queryCatalogPage.mockResolvedValue({
+      success: true,
+      data: [{ '@id': 'asset-a1', 'edc:name': 'Nameplate Submodel' }, { '@id': 'asset-a2' }],
+      hasMore: false,
+    })
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+
+    const titles = wrapper.findAll('.dataset').map(dataset => [dataset.find('.title').text(), dataset.find('.subtitle').text()])
+    expect(titles).toEqual([['Nameplate SM', 'asset-a1'], ['asset-a2', '']])
   })
 
   it('keeps no catalog of the previous partner when the new one has no address', async () => {

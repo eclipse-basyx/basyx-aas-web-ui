@@ -44,9 +44,10 @@
           </div>
         </template>
 
-        <template #item-title="{ item }">{{ abbreviateAasTerms(edcCatalogDatasetName(item)) }}</template>
+        <!-- Without a name, the ID is the title instead of the subtitle -->
+        <template #item-title="{ item }">{{ abbreviateAasTerms(edcCatalogDatasetName(item)) || item['@id'] }}</template>
 
-        <template #item-subtitle="{ item }">{{ item['@id'] }}</template>
+        <template #item-subtitle="{ item }">{{ edcCatalogDatasetName(item) ? item['@id'] : '' }}</template>
 
         <template #item-tooltip="{ item }">
           <div v-if="edcPropertyText(item, 'displayName')" class="text-body-small mt-1">

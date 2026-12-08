@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { abbreviateAasTerms, edcAssetName, edcCatalogDatasetName, edcPropertyText } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetName'
 
+// Assets and catalog datasets are named in the same order
+const nameCases: Array<[string, Record<string, unknown>, string]> = [
+  ['the display name first', { displayName: 'Display', name: 'Name', description: 'Description' }, 'Display'],
+  ['the name without a display name', { name: 'Name', description: 'Description' }, 'Name'],
+  ['the description without a name', { description: 'Description' }, 'Description'],
+  ['an empty string without any of them', {}, ''],
+]
+
 describe('edcAssetName', () => {
-  it.each([
-    ['the display name first', { displayName: 'Display', name: 'Name', description: 'Description' }, 'Display'],
-    ['the name without a display name', { name: 'Name', description: 'Description' }, 'Name'],
-    ['the description without a name', { description: 'Description' }, 'Description'],
-    ['an empty string without any of them', {}, ''],
-  ])('returns %s', (_case, properties, name) => {
+  it.each(nameCases)('returns %s', (_case, properties, name) => {
     expect(edcAssetName({ '@id': 'asset-1', properties })).toBe(name)
   })
 
@@ -19,11 +22,10 @@ describe('edcAssetName', () => {
 
 describe('edcCatalogDatasetName', () => {
   it.each([
-    ['the display name first', { displayName: 'Display', name: 'Name', description: 'Description' }, 'Display'],
-    ['the description without a display name, not the name', { name: 'Name', description: 'Description' }, 'Description'],
+    ...nameCases,
     ['the prefixed display name', { 'edc:displayName': 'Display', 'description': 'Description' }, 'Display'],
     ['the expanded display name', { 'https://w3id.org/edc/v0.0.1/ns/displayName': 'Display' }, 'Display'],
-    ['an empty string with only a name', { name: 'Name' }, ''],
+    ['the prefixed name without a display name', { 'edc:name': 'Name', 'description': 'Description' }, 'Name'],
   ])('returns %s', (_case, properties, name) => {
     expect(edcCatalogDatasetName({ '@id': 'asset-1', ...properties })).toBe(name)
   })
