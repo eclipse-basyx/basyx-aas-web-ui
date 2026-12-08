@@ -1,7 +1,7 @@
 import mime from 'mime'
-import { v4 as uuidv4 } from 'uuid'
 import { useRequestHandling } from '@/composables/RequestHandling'
 import { useUrlUtils } from '@/composables/UrlUtils'
+import { downloadFile as saveFile } from '@/utils/generalUtils'
 
 export function useSMEFile () {
   // Composables
@@ -176,33 +176,22 @@ export function useSMEFile () {
    * @param {any} file - The file object to check.
    */
   async function downloadFile (file: any): Promise<void> {
-    if (isFile(file) && hasValue(file) && valueUrl(file)) {
-      const path = valueUrl(file).url
-      const context = 'retrieving Attachment File'
-      const disableMessage = false
-      await getRequest(path, context, disableMessage).then((response: any) => {
-        if (response.success) {
-          let filename = getFilename(file)
-
-          // Fallback for filename
-          if ((!filename || filename.trim() === '' || filename.startsWith('.')) && response.type) {
-            const fileExtension = mime.getExtension(response.type) || ''
-            if (fileExtension === '') {
-              return
-            }
-            filename = uuidv4 + fileExtension
-          }
-
-          const Base64File = URL.createObjectURL(response.data as Blob)
-          const link = document.createElement('a')
-          link.href = Base64File
-          link.download = filename
-          document.body.append(link)
-          link.click()
-          link.remove()
-        }
-      })
+    const { url, isExternal } = valueUrl(file)
+    if (!url) {
+      return
     }
+
+    const response = await getRequest(url, 'retrieving Attachment File', false, undefined, undefined, 'blob')
+    if (!response.success || !(response.data instanceof Blob)) {
+      return
+    }
+
+    const disposition = response.raw?.headers.get('Content-Disposition') ?? ''
+    const filename = dispositionFilename(disposition)
+      || (isExternal ? getFilename(file) : basename(file.value))
+      || basename(file.idShort ?? '')
+      || 'attachment'
+    saveFile(filename, response.data)
   }
 
   /**
@@ -311,4 +300,35 @@ export function useSMEFile () {
     downloadFile,
     determineContentType,
   }
+}
+
+function basename (path: string): string {
+  const name = path.split(/[/\\]/).pop()?.trim() ?? ''
+  return name === '.' || name === '..' ? '' : name
+}
+
+function dispositionFilename (header: string): string {
+  let filename = ''
+  // Match whole parameters so a semicolon inside a quoted filename stays part of the name.
+  const parameters = /;\s*([^=;\s]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]*))/g
+  for (const [, key, quoted, token] of header.matchAll(parameters)) {
+    const value = quoted?.replace(/\\(["\\])/g, '$1') ?? token.trim()
+    if (key.toLowerCase() === 'filename') {
+      filename = basename(value)
+    }
+    if (key.toLowerCase() === 'filename*') {
+      const encoded = /^utf-8'[^']*'(.*)$/i.exec(value)
+      if (encoded) {
+        try {
+          const decoded = basename(decodeURIComponent(encoded[1]))
+          if (decoded) {
+            return decoded
+          }
+        } catch {
+          // A malformed extended filename can still have a plain filename fallback.
+        }
+      }
+    }
+  }
+  return filename
 }

@@ -29,7 +29,7 @@
         />
 
         <PDFPreview
-          v-if="submodelElementData?.contentType && submodelElementData.contentType.includes('pdf')"
+          v-if="isPdfContentType(submodelElementData?.contentType)"
           :submodel-element-data="submodelElementData"
         />
 
@@ -109,6 +109,7 @@
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { checkSemanticId } from '@/utils/AAS/SemanticIdUtils'
+  import { isPdfContentType } from '@/utils/FileHandling'
 
   // Vue Router
   const route = useRoute()
