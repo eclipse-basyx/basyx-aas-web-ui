@@ -393,7 +393,7 @@ may still reach the partner, so the UI says so when a push gets no answer.
 
 ### Multiple proxies
 
-For more than one EDC, or to separate tenants, configure the proxies as JSON: in a file named by `CX_EDC_PROXY_CONFIG_FILE`, or inline in `CX_EDC_PROXY_CONFIG_JSON`. Each entry takes the JSON fields of the tables above, and the infrastructure's `catenaX.edc.proxyId` selects one of them.
+For more than one EDC, or to separate tenants, configure the proxies as JSON: in a file named by `CX_EDC_PROXY_CONFIG_FILE`, or inline in `CX_EDC_PROXY_CONFIG_JSON`. Each entry takes the JSON fields of the tables above, and the infrastructure's `catenaX.edc.proxyId` selects one of them. The BFF doesn't start with a field it doesn't know, e.g. `readrole`, or a value of the wrong type: roles and addresses take a string or a list of strings, flags `true` or `false`, timeouts and polling values an integer. A typo must not leave a proxy open to every user.
 
 The `CX_EDC_DEFAULT_*` variables that are set override the matching fields of the entry `default`, e.g. `CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES`. Without an entry `default`, they create one together with `CX_EDC_DEFAULT_MANAGEMENT_URL` or `CX_EDC_DEFAULT_API_KEY`.
 
@@ -520,6 +520,8 @@ The BFF prints the reason and exits. In the UI container, `docker compose logs` 
 | `CX_EDC_BFF_AUTH_JWKS_URL is required when CX_EDC_BFF_AUTH_MODE=jwt` | Set the JWKS URL, or `CX_EDC_BFF_AUTH_MODE=none` for local development. The auth mode defaults to `jwt`. |
 | `CX_EDC_BFF_AUTH_MODE must be "jwt" or "none"` | Fix the value. |
 | `EDC proxy "<id>" sets allowManagementWrites without managementWriteRoles, …` (or `allowDataPush` without `dataPushRoles`) | Set the roles of the proxy, or set the flag to `false`. See [Writes](#writes). |
+| `EDC proxy "<id>" has the unknown key "<key>". Known keys: …` | Fix the spelling of the field in `CX_EDC_PROXY_CONFIG_*`, or remove it, e.g. a comment field. |
+| `EDC proxy "<id>" sets <key> to <value>, but it must be …` | Fix the value in `CX_EDC_PROXY_CONFIG_*`, or the matching `CX_EDC_DEFAULT_*` variable for the default proxy. |
 
 The BFF starts, but warns about a configuration that can't work:
 
@@ -606,6 +608,9 @@ how the BFF reaches partners and their data planes. Before upgrading a BFF that 
    count now. Before, the roles of every client and the `scope` of the token counted as well. A user who had a
    required role only as a scope or as a role of another client gets `403` after the upgrade: assign it as a realm
    role or as a role of that client, or set `CX_EDC_BFF_AUTH_CLIENT_ID` to the client that holds it.
+6. **Check the fields of `CX_EDC_PROXY_CONFIG_*`.** The BFF now refuses to start with a field it doesn't know, e.g. a
+   comment field or a typo, or a value of the wrong type, e.g. a number as role or `yes` as flag. Before, it ignored
+   them. The error names the proxy and the field, see [The BFF doesn't start](#the-bff-doesnt-start).
 
 The BFF also refuses more than before. Callers other than the UI may notice:
 

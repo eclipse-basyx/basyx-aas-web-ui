@@ -33,6 +33,36 @@ interface RawProxyConfig {
   edrPollingIntervalMs?: unknown
 }
 
+// What each key of a proxy in the JSON config may hold. A key the BFF doesn't know, or a value of another type,
+// stops the start: a typo like `readrole` would otherwise leave the proxy open to every user
+const proxyKeyTypes = {
+  id: 'string',
+  managementUrl: 'string',
+  apiKey: 'string',
+  apiKeyHeader: 'string',
+  participantId: 'string',
+  dspEndpoint: 'string',
+  dataPlaneProxyUrl: 'string',
+  allowedCounterPartyAddresses: 'stringList',
+  allowedDataPlaneAddresses: 'stringList',
+  allowInsecureCounterPartyAddresses: 'boolean',
+  readRoles: 'stringList',
+  allowManagementWrites: 'boolean',
+  managementWriteRoles: 'stringList',
+  allowDataPush: 'boolean',
+  dataPushRoles: 'stringList',
+  requestTimeoutMs: 'integer',
+  edrPollingAttempts: 'integer',
+  edrPollingIntervalMs: 'integer',
+} as const satisfies Record<keyof RawProxyConfig, string>
+
+const proxyValueTypeTexts: Record<(typeof proxyKeyTypes)[keyof typeof proxyKeyTypes], string> = {
+  string: 'a string',
+  stringList: 'a string or a list of strings',
+  boolean: 'true or false',
+  integer: 'an integer',
+}
+
 interface RawProxyConfigDocument {
   proxies?: Record<string, RawProxyConfig> | RawProxyConfig[]
 }
@@ -136,6 +166,7 @@ export function loadProxyConfigMap (
   const rawProxies = new Map<string, RawProxyConfig>()
 
   for (const [id, rawProxy] of readConfiguredProxyEntries(env, readFile)) {
+    assertKnownProxyKeys(id, rawProxy)
     rawProxies.set(id, rawProxy)
   }
 
@@ -151,6 +182,8 @@ export function loadProxyConfigMap (
 
   const proxies = new Map<string, EdcProxyConfig>()
   for (const [id, rawProxy] of rawProxies) {
+    // Also the values of the CX_EDC_DEFAULT_* variables, e.g. `yes` for a flag
+    assertValidProxyValues(id, rawProxy)
     const normalizedProxy = normalizeProxyConfig(id, rawProxy, env)
     if (normalizedProxy) {
       proxies.set(normalizedProxy.id, normalizedProxy)
@@ -273,6 +306,46 @@ function normalizeProxyDocument (document: unknown): Array<[string, RawProxyConf
   }
 
   return Object.entries(proxies as Record<string, RawProxyConfig>)
+}
+
+function assertKnownProxyKeys (id: string, rawProxy: unknown): asserts rawProxy is RawProxyConfig {
+  if (!rawProxy || typeof rawProxy !== 'object' || Array.isArray(rawProxy)) {
+    throw new Error(`EDC proxy "${id}" must be a JSON object`)
+  }
+
+  const unknownKey = Object.keys(rawProxy).find(key => !Object.hasOwn(proxyKeyTypes, key))
+  if (unknownKey !== undefined) {
+    throw new Error(`EDC proxy "${id}" has the unknown key "${unknownKey}". Known keys: ${Object.keys(proxyKeyTypes).join(', ')}`)
+  }
+}
+
+function assertValidProxyValues (id: string, rawProxy: RawProxyConfig): void {
+  for (const [key, type] of Object.entries(proxyKeyTypes)) {
+    const value = rawProxy[key as keyof RawProxyConfig]
+    if (value !== undefined && !hasProxyValueType(value, type)) {
+      throw new Error(`EDC proxy "${id}" sets ${key} to ${JSON.stringify(value)}, but it must be ${proxyValueTypeTexts[type]}`)
+    }
+  }
+}
+
+// Strings are accepted for every type, as the CX_EDC_DEFAULT_* variables set the values of the default proxy
+function hasProxyValueType (value: unknown, type: (typeof proxyKeyTypes)[keyof typeof proxyKeyTypes]): boolean {
+  switch (type) {
+    case 'string': {
+      return typeof value === 'string'
+    }
+    case 'stringList': {
+      return typeof value === 'string' || (Array.isArray(value) && value.every(item => typeof item === 'string'))
+    }
+    case 'boolean': {
+      return typeof value === 'boolean' || (typeof value === 'string' && /^(?:true|false)$/i.test(value.trim()))
+    }
+    case 'integer': {
+      return unsetIntegerValues.has(value)
+        || Number.isInteger(value)
+        || (typeof value === 'string' && /^-?\d+$/.test(value.trim()))
+    }
+  }
 }
 
 // Only the variables that are set: an unset or blank one, e.g. from `${VAR:-}` in Docker Compose, keeps the value of the JSON config

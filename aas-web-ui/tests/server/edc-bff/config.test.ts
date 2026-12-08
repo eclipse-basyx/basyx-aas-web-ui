@@ -347,6 +347,50 @@ describe('EDC BFF config', () => {
     )
   })
 
+  it('refuses unknown proxy keys, as a typo like readrole would leave the proxy open to every user', () => {
+    const load = (proxy: unknown) => () => loadProxyConfigMap({ CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({ proxies: { tenantA: proxy } }) })
+
+    expect(load({ managementUrl: 'https://tenant-a-edc.test/management', readrole: ['tenant-a'] }))
+      .toThrow('EDC proxy "tenantA" has the unknown key "readrole". Known keys: id, managementUrl,')
+    expect(load(['tenant-a'])).toThrow('EDC proxy "tenantA" must be a JSON object')
+  })
+
+  it.each([
+    ['readRoles', { tenant: 'tenant-a' }, 'a string or a list of strings'],
+    ['readRoles', 1, 'a string or a list of strings'],
+    ['managementWriteRoles', ['edc-admin', 1], 'a string or a list of strings'],
+    ['allowedDataPlaneAddresses', null, 'a string or a list of strings'],
+    ['allowManagementWrites', 'yes', 'true or false'],
+    ['requestTimeoutMs', '30s', 'an integer'],
+    ['apiKey', { secret: 'TEST_API_KEY' }, 'a string'],
+  ])('refuses %s set to %j', (key, value, expected) => {
+    expect(() => loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({ proxies: { tenantA: { managementUrl: 'https://tenant-a-edc.test/management', [key]: value } } }),
+    })).toThrow(`EDC proxy "tenantA" sets ${key} to ${JSON.stringify(value)}, but it must be ${expected}`)
+  })
+
+  it('accepts roles as a string or a list of strings, and flags and numbers as JSON values or strings', () => {
+    const proxies = loadProxyConfigMap({
+      CX_EDC_PROXY_CONFIG_JSON: JSON.stringify({
+        proxies: {
+          tenantA: { managementUrl: 'https://tenant-a-edc.test/management', readRoles: 'tenant-a, edc-admin', allowDataPush: ' TRUE ', requestTimeoutMs: '5000' },
+          tenantB: { managementUrl: 'https://tenant-b-edc.test/management', readRoles: ['tenant-b'], allowDataPush: false, requestTimeoutMs: 5000 },
+        },
+      }),
+    })
+
+    expect(proxies.get('tenantA')).toMatchObject({ readRoles: ['tenant-a', 'edc-admin'], allowDataPush: true, requestTimeoutMs: 5000 })
+    expect(proxies.get('tenantB')).toMatchObject({ readRoles: ['tenant-b'], allowDataPush: false, requestTimeoutMs: 5000 })
+  })
+
+  it('refuses a CX_EDC_DEFAULT_* flag that is neither true nor false', () => {
+    expect(() => loadProxyConfigMap({
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'yes',
+    })).toThrow('EDC proxy "default" sets allowManagementWrites to "yes", but it must be true or false')
+  })
+
   it('takes the client roles of the audience unless another client is configured', () => {
     const jwt = { CX_EDC_BFF_AUTH_MODE: 'jwt', CX_EDC_BFF_AUTH_JWKS_URL: 'https://identity.test/certs' }
 
