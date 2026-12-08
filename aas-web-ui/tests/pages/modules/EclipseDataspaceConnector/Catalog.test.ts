@@ -166,6 +166,22 @@ describe('Catalog', () => {
     expect(titles).toEqual([['Nameplate SM', 'asset-a1'], ['asset-a2', '']])
   })
 
+  it('stops loading a filter without matches after a few pages, and loads on with Load more', async () => {
+    mocks.queryCatalogPage.mockImplementation(async (_proxyId: string, _partner: CatenaXPartner, _filter: string, page: { offset: number }) =>
+      ({ success: true, data: [], hasMore: true, nextOffset: page.offset + 5000 }))
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+
+    expect(mocks.queryCatalogPage).toHaveBeenCalledTimes(3)
+    expect(wrapper.text()).toContain('No matches in the first 15,000 Catalog Datasets')
+
+    await wrapper.find('button[data-text="Load more"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.queryCatalogPage).toHaveBeenCalledTimes(6)
+    expect(wrapper.text()).toContain('No matches in the first 30,000 Catalog Datasets')
+  })
+
   it('keeps no catalog of the previous partner when the new one has no address', async () => {
     const { wrapper, partnerSelect } = mountCatalog()
     await flushPromises()

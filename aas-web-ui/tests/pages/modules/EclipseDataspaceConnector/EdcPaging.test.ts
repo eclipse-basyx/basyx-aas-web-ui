@@ -105,6 +105,19 @@ describe('EdcPaging', () => {
     await expect(queryFilteredEdcPage(failing, { offset: 0, limit: 50 }, isPush)).resolves.toEqual({ success: false, status: 502 })
   })
 
+  it('sends no further request of a filtered page once its signal is aborted, e.g. by a reload', async () => {
+    const abort = new AbortController()
+    const query = vi.fn(async () => {
+      abort.abort()
+      return { success: true as const, data: idsOf(500) }
+    })
+
+    const result = await queryFilteredEdcPage(query, { offset: 0, limit: 50, signal: abort.signal }, isPush)
+
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(result).toEqual({ success: true, data: [], hasMore: true, nextOffset: 500 })
+  })
+
   it('stops querying all pages at a failure or an endless list', async () => {
     const failing = vi.fn()
       .mockResolvedValueOnce({ success: true, data: idsOf(500) })

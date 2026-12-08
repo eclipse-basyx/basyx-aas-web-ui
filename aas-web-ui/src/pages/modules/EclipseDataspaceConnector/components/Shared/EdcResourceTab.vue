@@ -4,16 +4,20 @@
     <v-layout :style="{ 'height': EDC_TAB_HEIGHT}">
       <EdcResourceListDrawer
         ref="listDrawer"
+        :auto-load-paused="autoLoadPaused"
+        :checked-count="checkedCount"
         :editable="managementWritesAllowed"
         :icon="icon"
         :is-selected="isSelected"
         :items="resources"
         :label="label"
+        :label-plural="labelPlural"
         :list-loading="listLoading"
         :page-loading="pageLoading"
         :reload-tooltip="`Reload ${label} List`"
         @delete="(item: any) => openDialog(deleteDialog, item)"
         @edit="(item: any) => openDialog(updateDialog, item)"
+        @load-more="loadMore()"
         @reload="loadResources()"
         @select="selectResource"
       >
@@ -238,7 +242,10 @@
     listLoading,
     pageLoading,
     requestFailed: listRequestFailed,
+    autoLoadPaused,
+    checkedCount,
     reload,
+    loadMore,
     scrollToItem: scrollToResource,
   } = useEdcPagedList<any>({
     virtualScrollRef,

@@ -1,6 +1,6 @@
 import type { CatenaXEdcFailure } from '@/composables/Client/CatenaXEdcClient'
 import type { EdcVirtualScroll } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
-import type { EdcPageResult } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import type { EdcListPage, EdcPageResult } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
@@ -31,7 +31,7 @@ function virtualScrollOf (clientHeight: number): EdcVirtualScroll {
 
 function mountPagedList (virtualScroll: EdcVirtualScroll | null = null) {
   const requests: Deferred[] = []
-  const queryPage = vi.fn(() => {
+  const queryPage = vi.fn((_page: Omit<EdcListPage, 'search'>) => {
     const request = deferred()
     requests.push(request)
     return request.promise
@@ -144,6 +144,52 @@ describe('useEdcPagedList', () => {
 
     expect(list.items.value).toHaveLength(30)
     expect(queryPage).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops loading by itself after a few pages without an item, and loads on with `loadMore`', async () => {
+    const { list, requests, queryPage } = mountPagedList()
+
+    const reload = list.reload()
+    requests[0]!.resolve({ success: true, data: [], hasMore: true, nextOffset: 5000 })
+    await reload
+    await flushPromises()
+    requests[1]!.resolve({ success: true, data: [], hasMore: true, nextOffset: 10_000 })
+    await flushPromises()
+    requests[2]!.resolve({ success: true, data: [], hasMore: true, nextOffset: 15_000 })
+    await flushPromises()
+
+    expect(queryPage).toHaveBeenCalledTimes(3)
+    expect(list.autoLoadPaused.value).toBe(true)
+    expect(list.checkedCount.value).toBe(15_000)
+
+    list.loadMore()
+    await flushPromises()
+
+    expect(queryPage).toHaveBeenCalledTimes(4)
+    expect(queryPage).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 15_000 }))
+    expect(list.autoLoadPaused.value).toBe(false)
+
+    requests[3]!.resolve({ success: true, data: ['push-1'], hasMore: true, nextOffset: 20_000 })
+    await flushPromises()
+
+    expect(list.items.value).toEqual(['push-1'])
+    expect(list.autoLoadPaused.value).toBe(false)
+  })
+
+  it('stops the requests of the previous list at a reload or `clear`', async () => {
+    const { list, queryPage } = mountPagedList()
+
+    void list.reload()
+    const firstSignal = queryPage.mock.calls[0]![0].signal!
+    void list.reload()
+    const secondSignal = queryPage.mock.calls[1]![0].signal!
+
+    expect(firstSignal.aborted).toBe(true)
+    expect(secondSignal.aborted).toBe(false)
+
+    list.clear()
+
+    expect(secondSignal.aborted).toBe(true)
   })
 
   it('loads no page of the list that `clear` emptied', async () => {

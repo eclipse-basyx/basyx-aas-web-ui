@@ -4,14 +4,18 @@
 
       <EdcResourceListDrawer
         ref="listDrawer"
+        :auto-load-paused="autoLoadPaused"
+        :checked-count="checkedCount"
         icon="mdi-code-json"
         :is-selected="isSelected"
         :items="catalogList"
         label="Catalog Dataset"
+        label-plural="Catalog Datasets"
         :list-loading="listLoading"
         :page-loading="pageLoading"
         :reload-disabled="!selectedBusinessPartner"
         reload-tooltip="Reload Catalog"
+        @load-more="loadMore()"
         @reload="initialize()"
         @select="selectCatalogDataset"
       >
@@ -181,8 +185,11 @@
     listLoading,
     pageLoading,
     requestFailed: catalogRequestFailed,
+    autoLoadPaused,
+    checkedCount,
     reload: reloadCatalog,
     clear: clearCatalog,
+    loadMore,
     scrollToItem: scrollToCatalogDataset,
   } = useEdcPagedList<any>({
     virtualScrollRef,

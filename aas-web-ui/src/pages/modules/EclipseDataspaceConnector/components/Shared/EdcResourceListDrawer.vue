@@ -78,10 +78,28 @@
 
             <!-- Next page, loaded when scrolling near the end of the list -->
             <v-progress-linear v-if="pageLoading" color="primary" indeterminate />
+
+            <div v-else-if="autoLoadPaused" class="d-flex align-center ga-2 px-2 pb-2">
+              <span class="text-body-small">No further matches in the first {{ checkedText }} {{ labelPlural }}</span>
+
+              <v-btn
+                class="ml-auto"
+                size="small"
+                text="Load more"
+                variant="tonal"
+                @click="emit('load-more')"
+              />
+            </div>
           </v-list>
 
           <!-- Without items so far, e.g. of a filter evaluated in the browser, while the next page loads -->
           <v-progress-linear v-else-if="pageLoading" color="primary" indeterminate />
+
+          <!-- A filter evaluated in the browser found no match in the first pages: the next ones load on request -->
+          <div v-else-if="autoLoadPaused" class="pa-4 text-center">
+            <div class="text-body-medium mb-3">No matches in the first {{ checkedText }} {{ labelPlural }}</div>
+            <v-btn text="Load more" variant="tonal" @click="emit('load-more')" />
+          </div>
 
           <!-- Without items, e.g. why the list could not be loaded -->
           <slot v-else name="empty" />
@@ -97,22 +115,28 @@
   import { EDC_LIST_ITEM_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
   import { EDC_FILTERED_LIST_HEIGHT, EDC_LIST_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
 
-  defineProps<{
+  const props = defineProps<{
     items: any[]
     listLoading: boolean
     pageLoading: boolean
     isSelected: (item: any) => boolean
     label: string // e.g. `Asset`, used in the menu texts of the items
+    labelPlural: string // e.g. `Assets`
     icon: string
     reloadTooltip: string
     reloadDisabled?: boolean
     editable?: boolean // Items offer Edit and Delete, only when the EDC BFF allows writes
+    autoLoadPaused?: boolean // The list stopped loading by itself after a few pages without an item
+    checkedCount?: number // Resources requested so far, also those a filter evaluated in the browser left out
   }>()
 
   const emit = defineEmits<{
-    (event: 'reload'): void
+    (event: 'reload' | 'load-more'): void
     (event: 'select' | 'edit' | 'delete', item: any): void
   }>()
+
+  // Computed properties
+  const checkedText = computed(() => (props.checkedCount ?? 0).toLocaleString('en-US'))
 
   // The `v-virtual-scroll` of the list, for `useEdcPagedList`
   defineExpose({ virtualScroll: useTemplateRef<EdcVirtualScroll>('virtualScroll') })

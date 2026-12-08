@@ -385,6 +385,13 @@ When the client closes the connection before the answer, e.g. because a proxy ti
 it polls no more and sends nothing more to the EDC or the data plane. A push that was already posted to the data plane
 may still reach the partner, so the UI says so when a push gets no answer.
 
+The asset type filters *Push Asset*, *Digital Product Passport*, *Asset Administration Shell* and *Submodel* have no
+`querySpec`, so the UI evaluates them in the browser: it requests the Assets or the partner's catalog in up to 10
+pages of 500 entries at a time, until a page of the list is full. For each catalog request, the partner evaluates its
+policies for every dataset. After 3 such batches in a row without a match, up to 15,000 entries, the list stops
+loading by itself and offers *Load more*. A reload or another filter stops the requests of the previous list before
+its next one.
+
 ### Server and network
 
 | Variable | Default | Purpose |

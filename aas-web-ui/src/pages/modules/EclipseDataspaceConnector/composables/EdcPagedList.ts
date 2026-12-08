@@ -6,6 +6,9 @@ import { useLoadGeneration } from '@/composables/LoadGeneration'
 
 export const EDC_LIST_ITEM_HEIGHT = 56
 const prefetchThresholdInRows = 8
+// Pages in a row without an item before the list stops loading by itself, e.g. of a filter evaluated in the browser
+// without matches: 3 pages of a filter request up to 15,000 resources, which a provider evaluates against its policies
+const maxPagesWithoutItems = 3
 
 // The `v-virtual-scroll` of the list, it scrolls to an item by its index
 export interface EdcVirtualScroll extends ComponentPublicInstance {
@@ -15,7 +18,8 @@ export interface EdcVirtualScroll extends ComponentPublicInstance {
 /**
  * A list of EDC resources or catalog datasets in a `v-virtual-scroll`, loading the next page when scrolling near its end.
  * The cursor of a page is the offset of the next one. A page that leaves the end of the list in sight, e.g. one with few
- * items of a filter evaluated in the browser, loads the next one without scrolling.
+ * items of a filter evaluated in the browser, loads the next one without scrolling. After a few pages in a row without
+ * an item, it waits for `loadMore` instead (`autoLoadPaused`), and `checkedCount` tells how many resources it checked.
  */
 export function useEdcPagedList<T> (options: {
   virtualScrollRef: Ref<EdcVirtualScroll | null>
@@ -24,6 +28,9 @@ export function useEdcPagedList<T> (options: {
 }) {
   const items = ref([]) as Ref<T[]>
   const requestFailed = ref(false)
+  const checkedCount = ref(0) // Resources requested so far, also those a filter evaluated in the browser left out
+  const pagesWithoutItems = ref(0) // In a row, since the last item, reload or `loadMore`
+  let pageAbort = new AbortController() // Stops the requests of the current pages, e.g. after a reload
   const reloadGeneration = useLoadGeneration() // A reload replaced by a newer one or by `clear` reports that it is outdated
 
   const {
@@ -50,7 +57,7 @@ export function useEdcPagedList<T> (options: {
     fetchPage: async ({ limit, cursor }) => {
       const generation = paginationGeneration.value
       const offset = Number(cursor ?? 0)
-      const result = await options.queryPage({ offset, limit })
+      const result = await options.queryPage({ offset, limit, signal: pageAbort.signal })
       // A reload or `clear` replaced this list in the meantime: neither its pages nor its failure count
       if (generation !== paginationGeneration.value) {
         return { items: [], hasMore: false }
@@ -62,7 +69,10 @@ export function useEdcPagedList<T> (options: {
       }
 
       const hasMore = result.hasMore ?? result.data.length >= limit
-      return { items: result.data, hasMore, nextCursor: String(result.nextOffset ?? offset + result.data.length) }
+      const nextOffset = result.nextOffset ?? offset + result.data.length
+      checkedCount.value = nextOffset
+      pagesWithoutItems.value = result.data.length > 0 ? 0 : pagesWithoutItems.value + 1
+      return { items: result.data, hasMore, nextCursor: String(nextOffset) }
     },
     onPageItems: pageItems => {
       items.value.push(...pageItems)
@@ -70,6 +80,8 @@ export function useEdcPagedList<T> (options: {
   })
 
   let scrollIntervalId: ReturnType<typeof setInterval> | undefined
+
+  const autoLoadPaused = computed(() => hasMorePages.value && pagesWithoutItems.value >= maxPagesWithoutItems)
 
   // After each page, once the list shows its items
   watch([isLoadingInitialPage, pageLoading], () => loadNextPageIfInSight(), { flush: 'post' })
@@ -80,6 +92,7 @@ export function useEdcPagedList<T> (options: {
   }
 
   onBeforeUnmount(() => {
+    pageAbort.abort()
     unbindVirtualScrollListener()
     stopScrolling()
   })
@@ -104,7 +117,7 @@ export function useEdcPagedList<T> (options: {
   function loadNextPageIfInSight (): void {
     // The virtual scroll appears with the first items, which may be on a later page
     bindVirtualScrollListener()
-    if (hasMorePages.value && !isLoadingInitialPage.value && !pageLoading.value && isEndInSight()) {
+    if (hasMorePages.value && !autoLoadPaused.value && !isLoadingInitialPage.value && !pageLoading.value && isEndInSight()) {
       void fetchNextPage()
     }
   }
@@ -114,8 +127,7 @@ export function useEdcPagedList<T> (options: {
    */
   async function reload (): Promise<boolean> {
     const generation = reloadGeneration.start()
-    items.value = []
-    requestFailed.value = false
+    resetList()
     await initialize()
     reloadGeneration.finish(generation)
     return reloadGeneration.isCurrent(generation)
@@ -128,8 +140,25 @@ export function useEdcPagedList<T> (options: {
     reloadGeneration.invalidate()
     invalidatePaginationGeneration()
     resetPaginationState(false) // No page follows, also not one in sight of the empty list
+    resetList()
+  }
+
+  /**
+   * Loads the next page of a list that stopped loading by itself, and goes on by itself for a few pages without items.
+   */
+  function loadMore (): void {
+    pagesWithoutItems.value = 0
+    void fetchNextPage()
+  }
+
+  // The pages still loading of the previous list send no further requests
+  function resetList (): void {
+    pageAbort.abort()
+    pageAbort = new AbortController()
     items.value = []
     requestFailed.value = false
+    checkedCount.value = 0
+    pagesWithoutItems.value = 0
   }
 
   /**
@@ -153,5 +182,16 @@ export function useEdcPagedList<T> (options: {
     }, 50)
   }
 
-  return { items, listLoading: isLoadingInitialPage, pageLoading, requestFailed, reload, clear, scrollToItem }
+  return {
+    items,
+    listLoading: isLoadingInitialPage,
+    pageLoading,
+    requestFailed,
+    autoLoadPaused,
+    checkedCount,
+    reload,
+    clear,
+    loadMore,
+    scrollToItem,
+  }
 }

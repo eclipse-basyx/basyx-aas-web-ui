@@ -79,7 +79,7 @@ describe('EdcResourceTab', () => {
     const wrapper = mountTab(queryPage)
     await flushPromises()
 
-    expect(queryPage).toHaveBeenCalledWith('proxy-a', { offset: 0, limit: 50, search: undefined })
+    expect(queryPage).toHaveBeenCalledWith('proxy-a', { offset: 0, limit: 50, search: undefined, signal: expect.any(AbortSignal) })
     expect(wrapper.findAll('.item').map(item => item.text())).toEqual(['asset-1', 'asset-2'])
   })
 
@@ -95,7 +95,7 @@ describe('EdcResourceTab', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
 
-    expect(queryPage).toHaveBeenLastCalledWith('proxy-a', { offset: 0, limit: 50, search: 'dtr' })
+    expect(queryPage).toHaveBeenLastCalledWith('proxy-a', { offset: 0, limit: 50, search: 'dtr', signal: expect.any(AbortSignal) })
     expect(wrapper.findAll('.item').map(item => item.text())).toEqual(['dtr-1'])
   })
 
@@ -125,7 +125,7 @@ describe('EdcResourceTab', () => {
     mocks.infrastructureStore.getSelectedInfrastructure = { catenaX: { edc: { proxyId: 'proxy-b' } } }
     await flushPromises()
 
-    expect(queryPage).toHaveBeenLastCalledWith('proxy-b', { offset: 0, limit: 50, search: undefined })
+    expect(queryPage).toHaveBeenLastCalledWith('proxy-b', { offset: 0, limit: 50, search: undefined, signal: expect.any(AbortSignal) })
     expect(wrapper.findAll('.item').map(item => item.text())).toEqual(['asset-b'])
     expect(wrapper.find('.preview').exists()).toBe(false)
     expect(wrapper.find('.update-dialog').exists()).toBe(false)

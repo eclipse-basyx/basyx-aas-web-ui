@@ -6,11 +6,12 @@ import { EDC_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/na
  * Lists load page by page, also with a filter evaluated in the browser; lookups across all resources load all pages.
  */
 
-/** One page of a list, `search` filters by a part of the ID */
+/** One page of a list, `search` filters by a part of the ID. `signal` stops a page of several requests, e.g. after a reload */
 export interface EdcListPage {
   offset: number
   limit: number
   search?: string
+  signal?: AbortSignal
 }
 
 /**
@@ -79,7 +80,7 @@ export async function queryEdcPage<T> (
 /**
  * Queries one page of a list filtered in the browser by `matches`. Requests pages of the EDC until `page.limit` resources
  * match, the list ends or a few requests found too few, so a rare match doesn't load the whole list at once.
- * `nextOffset` continues after the last requested page.
+ * `nextOffset` continues after the last requested page. An aborted `page.signal` sends no further request.
  */
 export async function queryFilteredEdcPage<T> (
   query: EdcQuery<T>,
@@ -92,6 +93,9 @@ export async function queryFilteredEdcPage<T> (
   let offset = page.offset
 
   for (let request = 0; request < maxFilteredPageRequests && matchingResources.length < page.limit; request++) {
+    if (page.signal?.aborted) {
+      break
+    }
     const result = await query(edcQuerySpec({ ...options, search: page.search }, offset, limit))
     if (!result.success) {
       return result
