@@ -99,7 +99,7 @@ describe('CreateAssetDialog', () => {
     expect(wrapper.find('input[data-label="Digital Twin Registry Asset ID *"]').exists()).toBe(true)
   })
 
-  it('creates a push asset that passes method and body of a push on to its endpoint', async () => {
+  it('creates a push asset that POSTs the body of a push to its endpoint, without method, path or query of the consumer', async () => {
     const wrapper = mountDialog(true)
     await wrapper.find('select').setValue('pushAsset')
     await wrapper.find('input[data-label="Push Asset ID *"]').setValue('push-asset')
@@ -111,7 +111,15 @@ describe('CreateAssetDialog', () => {
     expect(mocks.createAsset.mock.calls[0]![1]).toMatchObject({
       '@id': 'push-asset',
       'properties': { id: 'push-asset', displayName: 'Push Endpoint' },
-      'dataAddress': { type: 'HttpData', baseUrl: 'https://receiver.test/api', proxyMethod: 'true', proxyBody: 'true' },
+      'dataAddress': {
+        type: 'HttpData',
+        baseUrl: 'https://receiver.test/api',
+        method: 'POST',
+        proxyBody: 'true',
+        proxyMethod: 'false',
+        proxyPath: 'false',
+        proxyQueryParams: 'false',
+      },
     })
   })
 })

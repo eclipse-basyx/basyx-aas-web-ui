@@ -152,7 +152,8 @@
     {
       value: 'pushAsset',
       name: 'Push Asset',
-      // Method and body of a consumer request reach the endpoint only with `proxyMethod` and `proxyBody`
+      // The endpoint gets a POST with the body of a consumer request, but neither its method, path nor query parameters,
+      // so a partner can't read or delete through it what else the endpoint's server offers
       description: 'Receives the data other participants push to this endpoint, e.g. an AAS or Submodel',
       template: AssetTemplatePush,
     },
