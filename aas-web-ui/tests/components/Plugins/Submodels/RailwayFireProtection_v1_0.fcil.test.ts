@@ -125,6 +125,34 @@ function untestedData (count: number): RailwayFireProtectionData {
   }
 }
 
+/**
+ * A requirement set for air filters (R5, product category IN13) at HL3 with its four tests in another order than the
+ * template's test slots; `Requirement` names R5 or, as IDTA 02102 allows, only describes the product
+ */
+function airFilterData (requirement: 'R5 requirement' | 'air filter, HL3'): RailwayFireProtectionData {
+  const set = requirementsSet(0, requirement.startsWith('R5') ? 'R5' : 'RequirementsSet__00__', 'Compliant: Hazard Level 3', 0)
+  return {
+    ...sampleData(),
+    requirementsSets: [{ ...set, requirement }],
+    reports: [report(0, [
+      test('EN 17084; T11.02', '0.5'),
+      test('EN ISO 5659-2; T10.03', '120'),
+      test('ISO 5660-1; T03.02', '45'),
+      test('EN ISO 11925-2; T05', 'pass'),
+    ])],
+  }
+}
+
+/** The part of the template's catalogue that `airFilterData` needs: R5 at HL3, its test slots and its category */
+const AIR_FILTER_CATALOGUE: FcilCatalogue = {
+  requirementSets: new Map([['R5', new Map([[3, { required: [['T05'], ['T03.02'], ['T10.03'], ['T11.02']], optional: [] }]])]]),
+  productCategories: [{ name: 'IN13 - Air filters', requirementSet: 'R5' }],
+  testSlots: new Map([['R5', [['T05'], ['T03.02'], ['T10.03'], ['T11.02'], [], []]]]),
+}
+
+/** Test slots 1–4 of the template's R5: T05, T03.02, T10.03, T11.02 */
+const AIR_FILTER_SLOTS = { AK: 'IN13 - Air filters', AP: 'pass', AV: '45', BB: '120', BH: '0.5' }
+
 /** Remark on the `MaterialCharacteristics` of `sampleData` and `untestedData` */
 const CHARACTERISTICS_REMARK = 'Material characteristics (column S), an IDTA 02102 index from 0 to 100, not a thickness: 70 – 85'
 
@@ -463,6 +491,20 @@ describe('fcilRows', () => {
   it('derives the file name from the product', () => {
     expect(fcilFileName(sampleData())).toBe('FCIL Example power socket module.xlsx')
   })
+
+  it('writes the tests in the slots of the product category\'s requirement set if Requirement names none', () => {
+    const named = fcilRows(airFilterData('R5 requirement'), AIR_FILTER_CATALOGUE)
+    const unnamed = fcilRows(airFilterData('air filter, HL3'), AIR_FILTER_CATALOGUE)
+    expect(named).toMatchObject([AIR_FILTER_SLOTS])
+    expect(unnamed).toMatchObject([AIR_FILTER_SLOTS])
+    expect(String(unnamed[0]!.CA).split('\n').slice(0, 5)).toEqual([
+      'Requirement set RequirementsSet__00__',
+      'Test method 1: EN ISO 11925-2; T05',
+      'Test method 2: ISO 5660-1; T03.02',
+      'Test method 3: EN ISO 5659-2; T10.03',
+      'Test method 4: EN 17084; T11.02',
+    ])
+  })
 })
 
 describe.skipIf(!catalogue)('fcilRows with the template', () => {
@@ -522,6 +564,12 @@ describe.skipIf(!catalogue)('fcilRows with the template', () => {
       'Test method 3: EN 17084 Verfahren 1; T11.02',
     ])
     expect(continued).toMatchObject({ AP: 'x', CA: 'Requirement set R22, continued from the row above\nTest method 1: EN 99' })
+  })
+
+  it('writes the tests in the slots of the product category\'s requirement set if Requirement names none', () => {
+    // R5 is one of the requirement sets whose tests leave a single product category even without its name
+    expect(fcilRows(airFilterData('air filter, HL3'), catalogue!)).toMatchObject([AIR_FILTER_SLOTS])
+    expect(fcilRows(airFilterData('R5 requirement'), catalogue!)).toMatchObject([AIR_FILTER_SLOTS])
   })
 })
 

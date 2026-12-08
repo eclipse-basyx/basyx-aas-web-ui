@@ -168,18 +168,28 @@ export function assignTestSlots (slots: string[][], testsMethods: string[][]): A
   return assigned
 }
 
-/**
- * Product categories that fit the tests, each given by the test methods it can stand for
- * (`testMethods` or `testMethodsByStandard`): their requirement set requires no method without a test,
- * and each test belongs to it. Tests without a method are left out; `null` if no test is left.
- * The requirement set named in the submodel narrows the result if the template knows it.
- */
+/** Names of the product categories that fit the tests, see `fittingProductCategories` */
 export function productCategoryCandidates (
   catalogue: FcilCatalogue,
   requirementSet: string,
   hazardLevel: number,
   testsMethods: string[][],
 ): string[] | null {
+  return fittingProductCategories(catalogue, requirementSet, hazardLevel, testsMethods)?.map(category => category.name) ?? null
+}
+
+/**
+ * Product categories that fit the tests, each given by the test methods it can stand for
+ * (`testMethods` or `testMethodsByStandard`): their requirement set requires no method without a test,
+ * and each test belongs to it. Tests without a method are left out; `null` if no test is left.
+ * The requirement set named in the submodel narrows the result if the template knows it.
+ */
+export function fittingProductCategories (
+  catalogue: FcilCatalogue,
+  requirementSet: string,
+  hazardLevel: number,
+  testsMethods: string[][],
+): ProductCategory[] | null {
   const tests = testsMethods.filter(methods => methods.length > 0)
   if (tests.length === 0) {
     return null
@@ -201,9 +211,7 @@ export function productCategoryCandidates (
     ? fitting.filter(name => name === requirementSet)
     : fitting
 
-  return catalogue.productCategories
-    .filter(category => sets.includes(category.requirementSet))
-    .map(category => category.name)
+  return catalogue.productCategories.filter(category => sets.includes(category.requirementSet))
 }
 
 function lastRow (texts: Map<string, string>): number {

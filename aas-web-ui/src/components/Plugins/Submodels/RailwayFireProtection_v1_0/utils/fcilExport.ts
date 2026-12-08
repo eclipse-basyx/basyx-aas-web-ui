@@ -2,7 +2,7 @@ import type { FireReport, FireTest, HazardLevel, Material, RailwayFireProtection
 import {
   assignTestSlots,
   type FcilCatalogue,
-  productCategoryCandidates,
+  fittingProductCategories,
   readFcilCatalogue,
   testMethodsByStandard,
 } from './fcilClassification'
@@ -122,9 +122,14 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
     ]
     const testsMethods = tests.map(({ test }) => testMethodsByStandard(test.procedure))
     const level = hazardLevelMeta(set.hazardLevel.code).level
-    const categories = productCategoryCandidates(catalogue, set.name, level, testsMethods)
+    const fitting = fittingProductCategories(catalogue, set.name, level, testsMethods)
+    const categories = fitting?.map(category => category.name) ?? null
+    const category = fitting?.length === 1 ? fitting[0] : undefined
+    // The template shows the test references of the requirement set it looks up from the product category (AK), so
+    // with a category, the tests go to the slots of its requirement set, even if `Requirement` names none
+    const testSlots = catalogue.testSlots.get(category?.requirementSet ?? set.name)
 
-    return testRows(tests, testsMethods, catalogue.testSlots.get(set.name)).map((slots, index) => {
+    return testRows(tests, testsMethods, testSlots).map((slots, index) => {
       const remarks = [
         index === 0
           ? `Requirement set ${set.name}`
@@ -142,7 +147,7 @@ export function fcilRows (data: RailwayFireProtectionData, catalogue: FcilCatalo
       return {
         ...product,
         ...(index === 0 ? mass : {}),
-        ...(index === 0 && categories?.length === 1 ? { AK: categories[0] } : {}),
+        ...(index === 0 && category ? { AK: category.name } : {}),
         ...testColumns(slots),
         // The IDTA 02102 value, which is also an entry of the template's list; the list allows no other value
         BY: set.hazardLevel.code === 'unknown' ? '' : hazardLevelMeta(set.hazardLevel.code).label,
@@ -195,8 +200,8 @@ function massColumns (data: RailwayFireProtectionData): FcilRow {
 }
 
 /**
- * Tests by row and test slot. If the template knows the requirement set, each test goes to the slot of its test
- * method in the first row, where the template shows that test reference and its limit; the other tests continue
+ * Tests by row and test slot. If the template knows the requirement set (by its name or by the product category),
+ * each test goes to the slot of its test method in the first row, where the template shows that test reference and its limit; the other tests continue
  * in the next rows, which show none. If no test has a slot, the tests fill the slots in order.
  */
 function testRows (tests: TestOfReport[], testsMethods: string[][], slots: string[][] | undefined): Array<Array<TestOfReport | undefined>> {
