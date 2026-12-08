@@ -539,3 +539,31 @@ describe('presentation', () => {
     expect(stripQuotes(' "quoted" ')).toBe('quoted')
   })
 })
+
+describe('stripQuotes', () => {
+  it.each([
+    ['"Compliant: Hazard Level 3"', 'Compliant: Hazard Level 3'],
+    ['\'single\'', 'single'],
+    ['“English”', 'English'],
+    ['‘English single’', 'English single'],
+    ['„Deutsch“', 'Deutsch'],
+    ['‚Deutsch einfach‘', 'Deutsch einfach'],
+    ['« français »', 'français'],
+    ['»Deutsch«', 'Deutsch'],
+  ])('removes the pair of quotes around %j', (value, expected) => {
+    expect(stripQuotes(value)).toBe(expected)
+  })
+
+  it.each([
+    // The quotes at the start and the end belong to different quotations or are an inch sign
+    '"Flex" hose 3/4"',
+    '"Ds max" 74,0 "pass"',
+    '\'O\'Brien\'',
+    // No pair
+    '"mixed”',
+    '«mixed"',
+    '"',
+  ])('keeps %j as it is', value => {
+    expect(stripQuotes(value)).toBe(value)
+  })
+})

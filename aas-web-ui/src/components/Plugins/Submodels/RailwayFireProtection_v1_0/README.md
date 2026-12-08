@@ -80,7 +80,7 @@ Multi-language values are shown in English, otherwise in the first language avai
 The official IDTA 02102 example has a few flaws, so the parser is lenient:
 
 - **Lookup by idShort first.** A child is found by its idShort (a numeric suffix such as `Report01` is accepted), and only then by its semanticId (`…/<name>`, optionally followed by version and revision). The example gives some elements the wrong semanticId, e.g. `LabInformation` has the one of `ReportComment`. The lookup is [`child`](../shared/submodelElements.ts), shared with the Models3D plugin.
-- **Quoted values.** One pair of surrounding quotes is removed, since the example stores some strings with literal quotes (`"Compliant: Hazard Level 3"`).
+- **Quoted values.** One pair of surrounding quotes is removed, since the example stores some strings with literal quotes (`"Compliant: Hazard Level 3"`). Only a pair counts (`"…"`, `'…'`, `“…”`, `‘…’`, `„…“`, `‚…‘`, `«…»`, `»…«`), and only if the text inside contains neither of its quotes, so `"Flex" hose 3/4"` and `"Ds max" 74,0 "pass"` stay as they are.
 - **Broken report references.** Each `ReportReference` is resolved by [`resolveReportLink`](utils/parseRailwayFireProtection.ts) to one of four statuses:
 
   | Status | When |
