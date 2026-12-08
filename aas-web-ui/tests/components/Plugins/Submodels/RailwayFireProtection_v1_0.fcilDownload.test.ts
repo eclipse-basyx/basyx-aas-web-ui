@@ -212,6 +212,22 @@ describe('RailwayFireProtectionFcilDownload', () => {
     expect(storage.saveFcilTemplate).not.toHaveBeenCalled()
   })
 
+  it('rejects a selected file larger than 10 MB without reading it', async () => {
+    const wrapper = await mountDownload()
+    await clickDownload(wrapper)
+    const file = new File([template], 'large.xlsx')
+    Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 + 1 })
+    const arrayBuffer = vi.spyOn(file, 'arrayBuffer')
+
+    await selectTemplate(file)
+
+    expect(dialog(wrapper).props('error'))
+      .toBe('The FCIL could not be created: The file is larger than 10 MB; the FCIL template has about 0.6 MB.')
+    expect(arrayBuffer).not.toHaveBeenCalled()
+    expect(fillFcilTemplate).not.toHaveBeenCalled()
+    expect(storage.saveFcilTemplate).not.toHaveBeenCalled()
+  })
+
   it('shows a row limit error in the snackbar instead of asking for another template', async () => {
     storage.loadFcilTemplate.mockResolvedValue(template)
     fillFcilTemplate.mockImplementation(() => {

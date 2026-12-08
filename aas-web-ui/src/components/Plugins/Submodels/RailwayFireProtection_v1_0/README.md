@@ -99,7 +99,7 @@ The *Download FCIL* button fills the UNIFE [*Fire Certificate Inventory List* te
 UNIFE grants no licence for the template, and its [terms of use](https://www.unife.org/terms-of-use/) forbid copying and distributing its content; the workbook also contains the registered UNIFE logo. The plugin therefore doesn't ship it:
 
 1. The first export opens a dialog that links to the UNIFE page. The user downloads the template there and selects it.
-2. The selected file is checked: the *Cover Sheet* must name `TGFS.06` and `Revision: 06`. The cell layout differs between revisions and languages, so other files are rejected, including the German version.
+2. The selected file is checked: the *Cover Sheet* must name `TGFS.06` and `Revision: 06`. The cell layout differs between revisions and languages, so other files are rejected, including the German version. A file larger than 10 MB is rejected before it is read, and one whose entries declare more than 50 MB before it is unpacked, since the browser would allocate that much at once; the template has 0.6 MB, 2.5 MB unpacked.
 3. The export runs in the browser. Only if it succeeds, or fails only because the requirement sets need more rows than the template has (see [Filled cells](#filled-cells)), is the template remembered in the browser's IndexedDB ([`templateStorage.ts`](utils/templateStorage.ts)), so later exports download directly. *Choose another FCIL template* replaces it. Where IndexedDB is unavailable, e.g. in a private window, the export still runs, a warning says that the template could not be remembered, and it is asked for again next time.
 
 The template never leaves the user's browser.

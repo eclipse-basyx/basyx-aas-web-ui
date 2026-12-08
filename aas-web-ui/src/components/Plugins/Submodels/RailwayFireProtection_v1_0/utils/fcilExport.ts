@@ -20,6 +20,7 @@ import {
   worksheet,
   xlsxBytes,
   type XlsxPackage,
+  XlsxSizeError,
 } from './xlsxTemplate'
 
 /**
@@ -240,7 +241,11 @@ function openFcilTemplate (template: Uint8Array): XlsxPackage {
     if (cover.get('M5')?.includes('TGFS.06') && cover.get('M6')?.trim().startsWith('Revision: 06')) {
       return xlsx
     }
-  } catch {
+  } catch (error) {
+    // Rejected before unpacking, which says more than that it is the wrong file
+    if (error instanceof XlsxSizeError) {
+      throw error
+    }
     // Not a ZIP file, no workbook or no cover sheet
   }
   throw wrongFile

@@ -49,6 +49,9 @@
   import { downloadFile } from '@/utils/generalUtils'
   import { loadFcilTemplate, saveFcilTemplate } from '../utils/templateStorage'
 
+  /** Larger files are rejected before they are read; the FCIL template has about 0.6 MB */
+  const MAX_TEMPLATE_FILE_SIZE = 10 * 1024 * 1024
+
   defineOptions({
     name: 'RailwayFireProtectionFcilDownload',
   })
@@ -100,6 +103,9 @@
     isGenerating.value = true
     dialogError.value = ''
     try {
+      if (file.size > MAX_TEMPLATE_FILE_SIZE) {
+        throw new Error(`The file is larger than ${MAX_TEMPLATE_FILE_SIZE / 1024 / 1024} MB; the FCIL template has about 0.6 MB.`)
+      }
       const template = new Uint8Array(await file.arrayBuffer())
       // Exporting first also checks the file, so that only a usable template is remembered.
       // Too many rows is no fault of the template, which has passed the checks by then.

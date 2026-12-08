@@ -4,7 +4,7 @@ import type {
   RailwayFireProtectionData,
   RequirementsSet,
 } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/types'
-import { strFromU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
   assignTestSlots,
@@ -33,6 +33,7 @@ import {
   shiftFormula,
   worksheet,
   xlsxBytes,
+  XlsxSizeError,
 } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/xlsxTemplate'
 import { downloadFcilTemplate } from '../../../helpers/unifeTemplates'
 import { type TestCell, testWorkbook } from '../../../helpers/xlsxWorkbook'
@@ -578,6 +579,31 @@ describe.skipIf(!catalogue)('fcilRows with the template', () => {
     // R5 is one of the requirement sets whose tests leave a single product category even without its name
     expect(fcilRows(airFilterData('air filter, HL3'), catalogue!)).toMatchObject([AIR_FILTER_SLOTS])
     expect(fcilRows(airFilterData('R5 requirement'), catalogue!)).toMatchObject([AIR_FILTER_SLOTS])
+  })
+})
+
+/** A ZIP file whose only entry declares `size` bytes unpacked in the central directory, whatever it holds */
+function zipDeclaring (size: number): Uint8Array {
+  const zip = zipSync({ 'xl/workbook.xml': strToU8('<workbook/>') })
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+  for (let offset = 0; offset + 4 <= zip.length; offset++) {
+    if (view.getUint32(offset, true) === 0x02_01_4B_50) {
+      // Central directory file header: uncompressed size at offset 24
+      view.setUint32(offset + 24, size, true)
+    }
+  }
+  return zip
+}
+
+describe('openXlsx', () => {
+  it('rejects a file whose entries declare more than the limit, before unpacking them', () => {
+    expect(() => openXlsx(zipDeclaring(0x80_00_00_00))).toThrow(XlsxSizeError)
+    expect(() => openXlsx(zipDeclaring(0x80_00_00_00))).toThrow('The file unpacks to more than 50 MB.')
+    expect(openXlsx(zipDeclaring(11)).files['xl/workbook.xml']).toHaveLength(11)
+  })
+
+  it('reports the size limit instead of a wrong file when filling the template', () => {
+    expect(() => fillFcilTemplate(zipDeclaring(0x80_00_00_00), sampleData())).toThrow('The file unpacks to more than 50 MB.')
   })
 })
 

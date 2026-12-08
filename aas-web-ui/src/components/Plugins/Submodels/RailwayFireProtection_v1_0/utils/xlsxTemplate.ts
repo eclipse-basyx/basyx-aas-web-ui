@@ -23,8 +23,34 @@ export interface XlsxPackage {
 
 interface CellAddress { column: number, row: number }
 
-export function openXlsx (bytes: Uint8Array): XlsxPackage {
-  return { files: unzipSync(bytes), documents: new Map() }
+/**
+ * Limit for the unpacked size of an XLSX file, far above the 2.5 MB of the FCIL template. A ZIP file can declare
+ * any size for its entries, and fflate allocates each entry at its declared size.
+ */
+export const MAX_UNPACKED_SIZE = 50 * 1024 * 1024
+
+/** The entries of an XLSX file declare more than `MAX_UNPACKED_SIZE` in total */
+export class XlsxSizeError extends Error {
+  constructor (limit: number) {
+    super(`The file unpacks to more than ${limit / 1024 / 1024} MB.`)
+    this.name = 'XlsxSizeError'
+  }
+}
+
+/** Unpacks an XLSX file; fails with `XlsxSizeError` before allocating more than `maxUnpackedSize` */
+export function openXlsx (bytes: Uint8Array, maxUnpackedSize = MAX_UNPACKED_SIZE): XlsxPackage {
+  let unpackedSize = 0
+  const files = unzipSync(bytes, {
+    // Called with the declared size of each entry before it is allocated
+    filter: ({ originalSize }) => {
+      unpackedSize += originalSize
+      if (unpackedSize > maxUnpackedSize) {
+        throw new XlsxSizeError(maxUnpackedSize)
+      }
+      return true
+    },
+  })
+  return { files, documents: new Map() }
 }
 
 /** The worksheet with the given tab name */
