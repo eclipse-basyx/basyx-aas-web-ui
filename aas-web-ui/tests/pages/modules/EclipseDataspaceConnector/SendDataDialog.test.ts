@@ -62,6 +62,7 @@ function mountDialog () {
         'v-layout': slotStub,
         'v-main': slotStub,
         'v-container': slotStub,
+        'v-alert': slotStub,
         'v-divider': true,
         'v-spacer': true,
         'v-btn': { props: ['text', 'disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')">{{ text }}</button>' },
@@ -108,7 +109,7 @@ describe('SendDataDialog', () => {
     expect(mocks.pushData).toHaveBeenCalledWith('proxy-a', expect.objectContaining({
       counterPartyId: 'BPNL-A',
       assetId: 'push-asset',
-      data: { modelType: 'Submodel', id: 'urn:sm:1', idShort: 'Nameplate', submodelElements: [] },
+      data: { modelType: 'Submodel', id: 'urn:sm:1', idShort: 'Nameplate' }, // Without the empty list
     }))
   })
 
@@ -125,7 +126,7 @@ describe('SendDataDialog', () => {
         id: 'urn:aas:1',
         submodels: [{ type: 'ModelReference', keys: [{ type: 'Submodel', value: 'urn:sm:1' }] }],
       }],
-      submodels: [{ modelType: 'Submodel', id: 'urn:sm:1', idShort: 'Nameplate', submodelElements: [] }],
+      submodels: [{ modelType: 'Submodel', id: 'urn:sm:1', idShort: 'Nameplate' }],
     })
     expect(JSON.stringify(environment)).not.toContain('.internal')
   })
@@ -141,9 +142,12 @@ describe('SendDataDialog', () => {
     expect(environment.assetAdministrationShells[0]).not.toHaveProperty('submodels')
   })
 
-  it('sends an AAS Environment that aas-core verifies without errors', async () => {
+  it('sends an AAS Environment that aas-core verifies without errors, also from empty lists', async () => {
     selection.aas.assetInformation = { assetKind: 'Instance', globalAssetId: 'urn:asset:1' }
-    delete selection.submodels[0].submodelElements // An empty list is invalid
+    // Empty lists as a repository may return them, which the metamodel doesn't allow
+    selection.aas.description = []
+    selection.submodels[0].description = []
+    selection.submodels[0].submodelElements = [{ modelType: 'SubmodelElementCollection', idShort: 'Empty', value: [] }]
     const wrapper = mountDialog()
     await flushPromises()
 
@@ -153,5 +157,20 @@ describe('SendDataDialog', () => {
     expect(environmentOrError.error).toBeNull()
     const errors = [...aasCore.verification.verify(environmentOrError.mustValue())].map(error => error.message)
     expect(errors).toEqual([])
+    expect(wrapper.text()).not.toContain('does not conform to the AAS metamodel')
+  })
+
+  it('warns about an AAS Environment that does not conform to the AAS metamodel, but still sends it', async () => {
+    selection.aas.assetInformation = { assetKind: 'Instance', globalAssetId: 'urn:asset:1' }
+    selection.submodels[0].idShort = 'Name plate' // No valid idShort
+    const wrapper = mountDialog()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('The AAS Environment does not conform to the AAS metamodel. Validation found 1 issue. The partner may refuse the data.')
+    expect(wrapper.text()).toContain('submodels[0].idShort: ')
+
+    await clickButton(wrapper, 'Send AAS')
+
+    expect(mocks.pushData).toHaveBeenCalled()
   })
 })

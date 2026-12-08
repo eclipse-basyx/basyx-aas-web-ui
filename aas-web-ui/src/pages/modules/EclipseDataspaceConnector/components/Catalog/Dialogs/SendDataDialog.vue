@@ -56,6 +56,19 @@
       />
     </template>
 
+    <!-- Sending stays possible: the partner may accept the data, e.g. if it came from its own repository like this -->
+    <v-alert
+      v-if="environmentIssues.length > 0"
+      border="start"
+      class="ma-2"
+      color="warning"
+      density="compact"
+      variant="tonal"
+    >
+      <div class="font-weight-bold mb-1">{{ environmentIssuesSummary }} The partner may refuse the data.</div>
+      <div v-for="issue in environmentIssues" :key="issue" class="text-caption">{{ issue }}</div>
+    </v-alert>
+
     <template #actions>
       <v-btn
         class="text-buttonText"
@@ -88,7 +101,9 @@
   import type { JsonPreviewTab } from '@/pages/modules/EclipseDataspaceConnector/components/Shared/JsonPreviewTabs.vue'
   import type { AasUnavailableReason } from '@/pages/modules/EclipseDataspaceConnector/components/Shared/SelectAasEmptyState.vue'
   import type { CatenaXPartner } from '@/types/Infrastructure'
+  import { jsonization } from '@aas-core-works/aas-core3.1-typescript'
   import { useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
+  import { buildVerificationSummary, verifyForEditor } from '@/composables/MetamodelVerification'
   import { DEFAULT_EDC_PROXY_ID } from '@/composables/SelectedEdcConfig'
   import InfrastructureDialog from '@/pages/modules/EclipseDataspaceConnector/components/Shared/InfrastructureDialog.vue'
   import InfrastructureSelectionDrawers from '@/pages/modules/EclipseDataspaceConnector/components/Shared/InfrastructureSelectionDrawers.vue'
@@ -98,6 +113,7 @@
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import { edcBffPushFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
   import { useNavigationStore } from '@/store/NavigationStore'
+  import { withoutEmptyLists } from '@/utils/AAS/EmptyLists'
   import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
   import { withoutRuntimeFields } from '@/utils/AAS/RuntimeFields'
 
@@ -128,7 +144,8 @@
   const sendingData = ref<'environment' | 'submodel' | null>(null) // Data currently being sent
 
   // Computed Properties
-  // The previews show what is sent: without the fields the UI adds at runtime, e.g. `endpoints` with internal repository URLs
+  // The previews show what is sent: without the fields the UI adds at runtime, e.g. `endpoints` with internal repository URLs,
+  // and without empty lists, which the metamodel doesn't allow, e.g. `submodelElements: []` of an empty Submodel
   // AAS Environment of the selected AAS with only the selected Submodels (all of them initially)
   const environmentTab = computed<JsonPreviewTab>(() => ({
     value: 'environment',
@@ -143,8 +160,13 @@
     title: 'Submodel',
     previewTitle: 'Submodel',
     previewIcon: 'mdi-folder',
-    json: withoutRuntimeFields(selectedSubmodels.value[0]),
+    json: forSending(selectedSubmodels.value[0]),
   }))
+
+  // The AAS Environment against the AAS metamodel, e.g. a Submodel element without a required field. It contains the Submodel
+  const environmentVerification = computed(() => verifyEnvironment(environmentTab.value.json))
+  const environmentIssues = computed(() => environmentVerification.value.issues)
+  const environmentIssuesSummary = computed(() => environmentVerification.value.summary)
 
   // Methods
   function createEnvironment (): unknown {
@@ -155,15 +177,35 @@
     const selectedIds = new Set(selectedSubmodels.value.map(sm => sm.id))
     const submodelRefs: Array<any> = Array.isArray(aas.submodels) ? aas.submodels : []
     const selectedRefs = submodelRefs.filter(submodelRef => selectedIds.has(extractIdFromReference(submodelRef, 'Submodel')))
-    // Cleaned one by one, as on the environment `withoutRuntimeFields` would also remove `conceptDescriptions`
+    // Cleaned one by one, as on the environment `withoutRuntimeFields` would also remove `conceptDescriptions`.
+    // Without a selected one, `submodels` of the AAS is an empty list and left out
     const { submodels: _submodels, ...cleanAas } = withoutRuntimeFields(aas)
-    // The metamodel allows `submodels` and `conceptDescriptions` only with at least one item, so empty lists are left out
     return {
-      assetAdministrationShells: [{
-        ...cleanAas,
-        ...(selectedRefs.length > 0 ? { submodels: selectedRefs } : {}),
-      }],
-      submodels: selectedSubmodels.value.map(submodel => withoutRuntimeFields(submodel)),
+      assetAdministrationShells: [withoutEmptyLists({ ...cleanAas, submodels: selectedRefs })],
+      submodels: selectedSubmodels.value.map(submodel => forSending(submodel)),
+    }
+  }
+
+  function forSending (identifiable: unknown): unknown {
+    return withoutEmptyLists(withoutRuntimeFields(identifiable))
+  }
+
+  // At most a few issues, as they are only a hint
+  function verifyEnvironment (json: unknown): { summary: string, issues: Array<string> } {
+    if (!json) return { summary: '', issues: [] }
+
+    const environment = jsonization.environmentFromJsonable(json as jsonization.JsonValue)
+    if (environment.error !== null) {
+      return {
+        summary: 'The AAS Environment does not conform to the AAS metamodel.',
+        issues: [[environment.error.path.toString(), environment.error.message].filter(Boolean).join(': ')],
+      }
+    }
+
+    const result = verifyForEditor(environment.mustValue(), { maxErrors: 5 })
+    return {
+      summary: `The AAS Environment does not conform to the AAS metamodel. ${buildVerificationSummary(result)}`.trim(),
+      issues: result.issues.map(issue => [issue.path, issue.message].filter(Boolean).join(': ')),
     }
   }
 
