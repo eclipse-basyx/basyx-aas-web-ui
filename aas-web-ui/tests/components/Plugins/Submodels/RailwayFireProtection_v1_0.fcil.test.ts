@@ -20,7 +20,7 @@ import {
   fcilRows,
   fillFcilTemplate,
 } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/fcilExport'
-import { HAZARD_LEVEL_ORDER, hazardLevelMeta } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/hazardLevel'
+import { HAZARD_LEVEL_ORDER, hazardLevelMeta, parseHazardLevel } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/hazardLevel'
 import {
   cellFill,
   cellText,
@@ -490,6 +490,14 @@ describe('fcilRows', () => {
 
   it('derives the file name from the product', () => {
     expect(fcilFileName(sampleData())).toBe('FCIL Example power socket module.xlsx')
+  })
+
+  it('writes a hazard level text that only mentions a level to the remarks, not to BY', () => {
+    const data = sampleData()
+    data.requirementsSets = [{ ...data.requirementsSets[0]!, hazardLevel: parseHazardLevel('Hazard Level 3 not reached') }]
+    const [row] = fcilRows(data, EMPTY_CATALOGUE)
+    expect(row!.BY).toBe('')
+    expect(row!.CA).toContain('Hazard level (column BY), not an IDTA 02102 value: Hazard Level 3 not reached')
   })
 
   it('writes the tests in the slots of the product category\'s requirement set if Requirement names none', () => {

@@ -33,7 +33,7 @@ https://admin-shell.io/idta/cds/RailwayFireProtection/1
 
 ## Hazard levels
 
-The values of `HazardLevel` are defined in IDTA 02102, Table 6. The plugin reads the `valueId` first. Without a matching `valueId`, it reads the value text, ignoring case and surrounding quotes and accepting both `HL3` and `Hazard Level 3`.
+The values of `HazardLevel` are defined in IDTA 02102, Table 6. The plugin reads the `valueId` first. Without a matching `valueId`, the value text must be one of the six values of Table 6, ignoring case, surrounding quotes and runs of whitespace. Any other text is `unknown`, also if it mentions a level, such as `Hazard Level 3 not reached` or `HL3`: the FCIL export writes it to *Comments / Remarks*, not to *Hazard Level Met*.
 
 | Code | Meaning | Color |
 | --- | --- | --- |

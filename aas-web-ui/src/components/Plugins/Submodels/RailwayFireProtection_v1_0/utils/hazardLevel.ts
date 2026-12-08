@@ -87,9 +87,15 @@ export const HAZARD_LEVEL_ORDER: HazardLevelCode[] = ['HL3', 'HL2', 'HL1', 'AFNR
 /** A `valueId` of IDTA 02102 Table 6, e.g. `…/HazardLevelValue/HL3/1/0`; group 1 is the code */
 const VALUE_ID = /\/HazardLevelValue\/(HL[1-3]|AFNR|MTR|NC)(?:\/|$)/i
 
+/** The values of IDTA 02102 Table 6, which are the labels, in lower case */
+const VALUES = new Map<string, HazardLevelCode>(
+  (['HL1', 'HL2', 'HL3', 'AFNR', 'MTR', 'NC'] as const).map(code => [META[code].label.toLowerCase(), code]),
+)
+
 /**
- * Determines the hazard level of a `HazardLevel` Property. The `valueId` (IDTA 02102 Table 6) wins;
- * otherwise the value text is matched tolerantly (case, quotes, "HL3" and "Hazard Level 3" spellings).
+ * Determines the hazard level of a `HazardLevel` Property. The `valueId` (IDTA 02102 Table 6) wins; otherwise the
+ * value text must be one of the six values of Table 6, ignoring case, surrounding quotes and runs of whitespace.
+ * Any other text is `unknown`, also if it mentions a level, e.g. "Hazard Level 3 not reached" or "HL2 pending".
  */
 export function parseHazardLevel (value: string, valueIds: string[] = []): HazardLevel {
   const raw = stripQuotes(value)
@@ -101,22 +107,7 @@ export function parseHazardLevel (value: string, valueIds: string[] = []): Hazar
     }
   }
 
-  const text = raw.toLowerCase()
-  let code: HazardLevelCode = 'unknown'
-  if (/\bnot[\s-]+compliant\b|\bnon[\s-]*compliant\b/.test(text)) {
-    code = 'NC'
-  } else if (/\bmissing\b.+\btest\b/.test(text)) {
-    code = 'MTR'
-  } else if (/\bfunctional\s+necessity\b/.test(text)) {
-    code = 'AFNR'
-  } else {
-    const level = text.match(/hazard\s*level\s*([1-3])\b|\bhl\s*([1-3])\b/)
-    if (level) {
-      code = `HL${level[1] ?? level[2]}` as HazardLevelCode
-    }
-  }
-
-  return { code, raw }
+  return { code: VALUES.get(raw.replaceAll(/\s+/g, ' ').toLowerCase()) ?? 'unknown', raw }
 }
 
 export function hazardLevelMeta (code: HazardLevelCode): HazardLevelMeta {

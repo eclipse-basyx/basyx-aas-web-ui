@@ -371,14 +371,19 @@ describe('parseHazardLevel', () => {
   it.each([
     ['Compliant: Hazard Level 1', 'HL1'],
     ['"Compliant: Hazard Level 2"', 'HL2'],
-    ['compliant: hazard level 3', 'HL3'],
-    ['HL3', 'HL3'],
+    ['compliant:  hazard level\n3', 'HL3'],
     ['Approved Functional Necessity Report', 'AFNR'],
     ['Missing Test Results', 'MTR'],
     ['Not Compliant', 'NC'],
-    ['Non-compliant', 'NC'],
     ['', 'unknown'],
     ['Hazard Level 4', 'unknown'],
+    // Only the six values of IDTA 02102 Table 6: a text that mentions a level does not claim it
+    ['HL3', 'unknown'],
+    ['Non-compliant', 'unknown'],
+    ['Hazard Level 3 not reached', 'unknown'],
+    ['Hazard level 1 requirements failed', 'unknown'],
+    ['HL2 pending', 'unknown'],
+    ['No missing test results', 'unknown'],
   ])('maps %j to %s', (value, code) => {
     expect(parseHazardLevel(value).code).toBe(code)
   })
