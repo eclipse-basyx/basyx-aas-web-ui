@@ -795,6 +795,29 @@ describe('EDC BFF server', () => {
     ])
   })
 
+  it('refuses a read role that comes from another client or from the scope', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
+    const upstream = await startUpstreamServer(record => record.url === '/certs' ? { keys: [signingKey.jwk] } : undefined)
+    const baseUrl = await startBffServer(upstream.port, [], {
+      auth: { mode: 'jwt', jwksUrl: `http://127.0.0.1:${upstream.port}/certs`, clientId: 'basyx-aas-web-ui', requiredRoles: [] },
+      readRoles: ['tenant-b'],
+    })
+    const status = async (claims: Record<string, unknown>) => fetch(`${baseUrl}/status`, {
+      headers: { Authorization: `Bearer ${await createJwt(signingKey, claims)}` },
+    })
+
+    const otherClient = await status({ resource_access: { 'unrelated-app': { roles: ['tenant-b'] } } })
+    const scope = await status({ scope: 'openid tenant-b' })
+    const scopeArray = await status({ scope: ['openid', 'tenant-b'] })
+    const ownClient = await status({ resource_access: { 'basyx-aas-web-ui': { roles: ['tenant-b'] } } })
+
+    for (const response of [otherClient, scope, scopeArray]) {
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toMatchObject({ code: 'EDC_PROXY_READ_ROLE_MISSING' })
+    }
+    expect(ownClient.status).toBe(200)
+  })
+
   it('ignores read roles in auth mode none', async () => {
     const upstream = await startUpstreamServer(() => undefined)
     const baseUrl = await startBffServer(upstream.port, [], { readRoles: ['tenant-a'] })

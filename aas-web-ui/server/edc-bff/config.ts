@@ -64,10 +64,13 @@ export function loadRuntimeConfig (
 
 export function loadAuthConfig (env: Env = process.env): EdcBffAuthConfig {
   const mode = normalizeAuthMode(env.CX_EDC_BFF_AUTH_MODE)
+  const audience = trimToUndefined(env.CX_EDC_BFF_AUTH_AUDIENCE)
   const auth: EdcBffAuthConfig = {
     mode,
     issuer: trimToUndefined(env.CX_EDC_BFF_AUTH_ISSUER),
-    audience: trimToUndefined(env.CX_EDC_BFF_AUTH_AUDIENCE),
+    audience,
+    // The client whose roles count, by default the audience the tokens are issued for
+    clientId: trimToUndefined(env.CX_EDC_BFF_AUTH_CLIENT_ID) ?? audience,
     jwksUrl: trimToUndefined(env.CX_EDC_BFF_AUTH_JWKS_URL),
     requiredRoles: splitCsv(env.CX_EDC_BFF_REQUIRED_ROLES),
   }

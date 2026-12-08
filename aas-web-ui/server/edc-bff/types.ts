@@ -43,6 +43,7 @@ export interface EdcBffAuthConfig {
   mode: EdcBffAuthMode
   issuer?: string
   audience?: string
+  clientId?: string // Its roles in `resource_access` count as roles of the user
   jwksUrl?: string
   requiredRoles: string[]
 }

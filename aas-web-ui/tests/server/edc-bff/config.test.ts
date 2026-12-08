@@ -322,6 +322,14 @@ describe('EDC BFF config', () => {
     )
   })
 
+  it('takes the client roles of the audience unless another client is configured', () => {
+    const jwt = { CX_EDC_BFF_AUTH_MODE: 'jwt', CX_EDC_BFF_AUTH_JWKS_URL: 'https://identity.test/certs' }
+
+    expect(loadAuthConfig({ ...jwt, CX_EDC_BFF_AUTH_AUDIENCE: 'basyx-aas-web-ui' }).clientId).toBe('basyx-aas-web-ui')
+    expect(loadAuthConfig({ ...jwt, CX_EDC_BFF_AUTH_AUDIENCE: 'basyx-aas-web-ui', CX_EDC_BFF_AUTH_CLIENT_ID: ' edc-bff ' }).clientId).toBe('edc-bff')
+    expect(loadAuthConfig(jwt).clientId).toBeUndefined()
+  })
+
   it('allows only configured counterparty address prefixes', () => {
     const insecureProviderAddress = 'http' + '://counterparty-dsp.test/api/v1/dsp'
     const proxy = loadProxyConfigMap({

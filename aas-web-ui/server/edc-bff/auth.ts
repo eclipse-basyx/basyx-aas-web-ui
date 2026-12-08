@@ -17,10 +17,10 @@ interface JwtPayload {
   exp?: number
   iss?: string
   nbf?: number
-  realm_access?: { roles?: string[] }
-  resource_access?: Record<string, { roles?: string[] }>
-  roles?: string[]
-  scope?: string
+  // Role claims are only read as lists of strings, whatever the token holds
+  realm_access?: { roles?: unknown }
+  resource_access?: Record<string, { roles?: unknown } | undefined>
+  roles?: unknown
 }
 
 const jwksCache = new Map<string, JsonWebKeySet>()
@@ -41,7 +41,7 @@ export async function authorizeRequest (
   }
 
   const payload = await validateJwt(token, authConfig, fetchFn)
-  return { roles: collectRoles(payload) }
+  return { roles: collectRoles(payload, authConfig.clientId) }
 }
 
 /**
@@ -172,7 +172,7 @@ function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): 
     throw createAuthError('JWT audience mismatch', 403)
   }
 
-  if (authConfig.requiredRoles.length > 0 && !hasRequiredRole(payload, authConfig.requiredRoles)) {
+  if (authConfig.requiredRoles.length > 0 && !hasRequiredRole(payload, authConfig)) {
     throw createAuthError('JWT role missing', 403)
   }
 }
@@ -184,18 +184,27 @@ function hasAudience (audienceClaim: string | string[] | undefined, expectedAudi
   return audienceClaim === expectedAudience
 }
 
-function hasRequiredRole (payload: JwtPayload, requiredRoles: string[]): boolean {
-  const roles = collectRoles(payload)
-  return requiredRoles.some(role => roles.has(role))
+function hasRequiredRole (payload: JwtPayload, authConfig: EdcBffAuthConfig): boolean {
+  const roles = collectRoles(payload, authConfig.clientId)
+  return authConfig.requiredRoles.some(role => roles.has(role))
 }
 
-function collectRoles (payload: JwtPayload): Set<string> {
+/**
+ * The roles that only the identity provider assigns: `roles`, the realm roles and the roles of the client the BFF belongs to.
+ * Roles of other clients and the `scope` don't count: other clients' roles are managed for other applications,
+ * and users can request optional scopes themselves.
+ */
+function collectRoles (payload: JwtPayload, clientId: string | undefined): Set<string> {
   return new Set<string>([
-    ...(payload.roles ?? []),
-    ...(payload.realm_access?.roles ?? []),
-    ...Object.values(payload.resource_access ?? {}).flatMap(resource => resource.roles ?? []),
-    ...(payload.scope?.split(' ').filter(Boolean) ?? []),
+    ...stringsOf(payload.roles),
+    ...stringsOf(payload.realm_access?.roles),
+    ...(clientId ? stringsOf(payload.resource_access?.[clientId]?.roles) : []),
   ])
+}
+
+// A claim that isn't a list gives no roles, instead of failing the request
+function stringsOf (value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
 function decodeBase64UrlJson<T> (value: string): T {

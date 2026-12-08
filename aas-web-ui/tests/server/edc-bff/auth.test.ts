@@ -64,29 +64,70 @@ describe('EDC BFF auth', () => {
       .toMatchObject({ status: 500, message: 'Could not parse JWKS' })
   })
 
-  it('returns the roles of the token from all role claims, for the checks per proxy', async () => {
+  it('returns the roles of the token from roles, the realm and the configured client, for the checks per proxy', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',
       jwksUrl: 'https://issuer.example.test/jwks-roles',
+      clientId: 'basyx-aas-web-ui',
       requiredRoles: [],
     }
     const signingKey = await createTestKeyPair('kid-1')
     const token = await createJwt(signingKey, {
       roles: ['plain-role'],
       realm_access: { roles: ['realm-role'] },
-      resource_access: { 'basyx-aas-web-ui': { roles: ['client-role'] } },
-      scope: 'openid edc-scope',
+      resource_access: { 'basyx-aas-web-ui': { roles: ['client-role'] }, 'unrelated-app': { roles: ['tenant-b'] } },
+      scope: 'openid tenant-b',
     })
     const request = { headers: { authorization: `Bearer ${token}` } } as IncomingMessage
     const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
 
     const principal = await authorizeRequest(request, authConfig, fetchMock as typeof fetch)
 
-    expect([...principal!.roles].toSorted()).toEqual(['client-role', 'edc-scope', 'openid', 'plain-role', 'realm-role'])
+    // Roles of other clients and scopes, which users can request themselves, don't count
+    expect([...principal!.roles].toSorted()).toEqual(['client-role', 'plain-role', 'realm-role'])
     expect(hasAnyRole(principal, ['other-role', 'client-role'])).toBe(true)
-    expect(hasAnyRole(principal, ['other-role'])).toBe(false)
+    expect(hasAnyRole(principal, ['tenant-b'])).toBe(false)
     // A proxy without roles allows no user in JWT auth mode
     expect(hasAnyRole(principal, [])).toBe(false)
+  })
+
+  it('takes no client roles without a configured client', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, { resource_access: { 'basyx-aas-web-ui': { roles: ['client-role'] } } })
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    const principal = await authorizeRequest(
+      { headers: { authorization: `Bearer ${token}` } } as IncomingMessage,
+      { mode: 'jwt', jwksUrl: 'https://issuer.example.test/jwks-no-client', requiredRoles: [] },
+      fetchMock as typeof fetch,
+    )
+
+    expect(principal!.roles.size).toBe(0)
+  })
+
+  it('reads role claims that are no list of strings as no roles, instead of failing', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-odd-claims',
+      clientId: 'basyx-aas-web-ui',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, {
+      roles: 'plain-role',
+      realm_access: { roles: { 0: 'realm-role' } },
+      resource_access: { 'basyx-aas-web-ui': { roles: ['client-role', 42, null] } },
+      scope: ['openid', 'tenant-b'],
+    })
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    const principal = await authorizeRequest(
+      { headers: { authorization: `Bearer ${token}` } } as IncomingMessage,
+      authConfig,
+      fetchMock as typeof fetch,
+    )
+
+    expect([...principal!.roles]).toEqual(['client-role'])
   })
 
   it('returns no principal in auth mode none, where only the flags of a proxy decide', async () => {
