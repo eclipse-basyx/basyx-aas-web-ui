@@ -1205,15 +1205,31 @@ async function requestEdrData (
     throw createHttpError(`${failureMessage} (${response.status})`, 502)
   }
 
+  // The charset the data plane declares, e.g. ISO-8859-1 for a CSV of an older system, and strict UTF-8 without one
+  const charset = declaredCharset(response)
+  let decoder: TextDecoder
+  try {
+    decoder = new TextDecoder(charset ?? 'utf8', { fatal: true })
+  } catch {
+    throw createHttpError(
+      `${failureMessage} (unsupported charset)`,
+      502,
+      `The data plane answered in the charset "${charset}", which the BFF can't decode.`,
+      'DATA_PLANE_RESPONSE_NOT_TEXT',
+    )
+  }
+
   let text: string
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(body)
+    text = decoder.decode(body)
   } catch {
-    // Decoding binary content as UTF-8 would garble it, e.g. a PDF or CAD file of the asset
+    // Decoding binary content as text would garble it, e.g. a PDF or CAD file of the asset
     throw createHttpError(
       `${failureMessage} (binary response)`,
       502,
-      'The data plane answered with content that is not UTF-8 text, e.g. a PDF or an image. The BFF passes on only text and JSON.',
+      charset
+        ? `The data plane answered with content that is not text in its charset "${charset}", e.g. a PDF or an image. The BFF passes on only text and JSON.`
+        : 'The data plane answered with content that is not UTF-8 text, e.g. a PDF or an image. The BFF passes on only text and JSON.',
       'DATA_PLANE_RESPONSE_NOT_TEXT',
     )
   }
@@ -1485,6 +1501,10 @@ function isHttpError (error: unknown): boolean {
 }
 
 /** Parses the body text of the response as JSON if its content type says so; throws a SyntaxError if it isn't JSON. */
+function declaredCharset (response: Response): string | undefined {
+  return /;\s*charset\s*=\s*"?([^";\s]+)/i.exec(response.headers.get('content-type') ?? '')?.[1]
+}
+
 function parseBodyText (text: string, response: Response): unknown {
   if (text.trim() === '') {
     return {}

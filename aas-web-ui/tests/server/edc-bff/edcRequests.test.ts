@@ -1034,6 +1034,28 @@ describe('EDC BFF request helpers', () => {
       .toMatchObject({ status: 502, message: 'Data plane fetch failed (500)' })
   })
 
+  it('decodes text of a data plane in the charset it declares', async () => {
+    // "Grüße" in ISO-8859-1, which is no valid UTF-8
+    const latin1 = new Uint8Array([0x47, 0x72, 0xFC, 0xDF, 0x65])
+    const options = (contentType: string) => ({
+      fetchFn: createDataPlaneFetchMock(
+        'https://data-plane.test/api/public',
+        async () => new Response(latin1, { headers: { 'Content-Type': contentType } }),
+      ) as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    await expect(fetchData(createProxyConfig(), dataRequest, options('text/csv; charset="ISO-8859-1"')))
+      .resolves
+      .toMatchObject({ data: 'Grüße' })
+    await expect(fetchData(createProxyConfig(), dataRequest, options('text/csv')))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_NOT_TEXT', message: 'Data plane fetch failed (binary response)' })
+    await expect(fetchData(createProxyConfig(), dataRequest, options('text/csv; charset=x-unknown')))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_NOT_TEXT', message: 'Data plane fetch failed (unsupported charset)' })
+  })
+
   it('decodes UTF-8 text of a data plane split across chunks', async () => {
     const text = new TextEncoder().encode('Grüße')
     const dataPlane = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({

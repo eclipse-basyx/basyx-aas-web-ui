@@ -622,7 +622,7 @@ The BFF also refuses more than before. Callers other than the UI may notice:
 | `catalog` accepts only the search by ID and the asset type filter of the UI, no free `querySpec`. The CatenaXplorer sends none. | `400 EDC_QUERY_SPEC_UNSUPPORTED` |
 | A data plane that redirects is not followed. | `502 DATA_PLANE_REDIRECT_REFUSED` |
 | Responses of the EDC and of a data plane are read up to 16 MiB. | `502 EDC_RESPONSE_TOO_LARGE`, `502 DATA_PLANE_RESPONSE_TOO_LARGE` |
-| A data plane response has to be UTF-8 text, e.g. JSON. | `502 DATA_PLANE_RESPONSE_NOT_TEXT` |
+| A data plane response has to be text, e.g. JSON: in the charset of its `Content-Type`, and UTF-8 without one. | `502 DATA_PLANE_RESPONSE_NOT_TEXT` |
 | A 401 or 403 of the EDC Management API, e.g. for a wrong API key, is no longer passed on, as the UI would ask the user to sign in again. | `502 EDC_MANAGEMENT_API_UNAUTHORIZED` |
 
 The module's writes and data pushes are off by default and need no change when upgrading. To use them, see
