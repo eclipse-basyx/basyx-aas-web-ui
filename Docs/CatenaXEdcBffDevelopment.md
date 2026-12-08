@@ -526,6 +526,7 @@ The BFF starts, but warns about a configuration that can't work:
 | Warning | Fix |
 | --- | --- |
 | `EDC proxy "<id>" has no data plane allowlist, …` | Set `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES` or `allowedDataPlaneAddresses` of the proxy. Without it, every DTR, Submodel and data transfer request of the proxy fails with `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`. |
+| `EDC proxy "<id>" sets allowManagementWrites with CX_EDC_BFF_AUTH_MODE=none, …` (or `allowDataPush`) | Every client that reaches the BFF may write through the proxy. Use `CX_EDC_BFF_AUTH_MODE=jwt` with roles, see [Writes](#writes), or set the flag to `false`. Expected in local development, e.g. with the VS Code launch configuration. |
 
 ### Requests fail
 

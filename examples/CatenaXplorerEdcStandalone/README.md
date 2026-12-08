@@ -63,7 +63,7 @@ Important rules:
 
 The default example sets `CX_EDC_BFF_AUTH_MODE=none`. That means the internal backend trusts requests that reach the UI container. This is appropriate only when access to the UI itself is controlled by the deployment environment.
 
-The default example allows no writes. With `CX_EDC_BFF_AUTH_MODE=none`, a write flag set to `true` allows that write to every user who reaches the UI: there are no users and no roles to check. To allow writes only to some users, use `jwt` with roles, see [Optional User Authentication](#optional-user-authentication).
+The default example allows no writes. With `CX_EDC_BFF_AUTH_MODE=none`, a write flag set to `true` allows that write to every user who reaches the UI: there are no users and no roles to check. The backend logs a warning for each such flag at startup. To allow writes only to some users, use `jwt` with roles, see [Optional User Authentication](#optional-user-authentication).
 
 ## Files
 

@@ -271,6 +271,30 @@ describe('EDC BFF config', () => {
     }).proxies.get('default')).toMatchObject({ allowManagementWrites: true, allowDataPush: true })
   })
 
+  it('warns about write flags in auth mode none, where every client may write', () => {
+    const env = {
+      CX_EDC_DEFAULT_MANAGEMENT_URL: 'https://consumer-edc.test/management',
+      CX_EDC_DEFAULT_API_KEY: 'TEST_API_KEY',
+      CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES: '*',
+      CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES: 'true',
+      CX_EDC_DEFAULT_ALLOW_DATA_PUSH: 'true',
+    }
+
+    const warnings = getConfigWarnings(loadRuntimeConfig({ ...env, CX_EDC_BFF_AUTH_MODE: 'none' }))
+
+    expect(warnings).toHaveLength(2)
+    expect(warnings[0]).toContain('EDC proxy "default" sets allowManagementWrites with CX_EDC_BFF_AUTH_MODE=none')
+    expect(warnings[1]).toContain('EDC proxy "default" sets allowDataPush with CX_EDC_BFF_AUTH_MODE=none')
+    // With JWT auth the roles decide
+    expect(getConfigWarnings(loadRuntimeConfig({
+      ...env,
+      CX_EDC_BFF_AUTH_MODE: 'jwt',
+      CX_EDC_BFF_AUTH_JWKS_URL: 'https://identity.test/certs',
+      CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES: 'edc-admin',
+      CX_EDC_DEFAULT_DATA_PUSH_ROLES: 'edc-admin',
+    }))).toEqual([])
+  })
+
   it('warns about proxies without a data plane allowlist', () => {
     const config = loadRuntimeConfig({
       CX_EDC_BFF_AUTH_MODE: 'none',
@@ -293,6 +317,7 @@ describe('EDC BFF config', () => {
 
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toContain('EDC proxy "tenantB" has no data plane allowlist')
+    expect(warnings[0]).toContain('502 DATA_PLANE_ADDRESS_NOT_ALLOWED')
     expect(warnings[0]).toContain('CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES')
     // The variable applies to every proxy
     expect(getConfigWarnings(loadRuntimeConfig({
