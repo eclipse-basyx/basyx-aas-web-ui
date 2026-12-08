@@ -139,10 +139,7 @@
                 />
 
                 <PDFPreview
-                  v-else-if="
-                    documentVersion.previewFile.contentType &&
-                      documentVersion.previewFile.contentType.includes('pdf')
-                  "
+                  v-else-if="isPdfContentType(documentVersion.previewFile.contentType)"
                   :submodel-element-data="documentVersion.previewFile"
                 />
 
@@ -205,10 +202,7 @@
                 />
 
                 <PDFPreview
-                  v-else-if="
-                    documentVersion.digitalFile.contentType &&
-                      documentVersion.digitalFile.contentType.includes('pdf')
-                  "
+                  v-else-if="isPdfContentType(documentVersion.digitalFile.contentType)"
                   :submodel-element-data="documentVersion.digitalFile"
                 />
 
@@ -405,6 +399,7 @@
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
   import { useSME } from '@/composables/AAS/SubmodelElements/SubmodelElement'
   import { getSubmodelElementBySemanticId, getSubmodelElementsBySemanticId } from '@/utils/AAS/SemanticIdUtils'
+  import { isPdfContentType } from '@/utils/FileHandling'
   import { getLanguageName } from '@/utils/LocaleUtils'
 
   // Options

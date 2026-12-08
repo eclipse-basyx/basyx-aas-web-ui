@@ -1,3 +1,7 @@
+export function isPdfContentType (contentType: unknown): boolean {
+  return typeof contentType === 'string' && contentType.split(';', 1)[0].trim().toLowerCase() === 'application/pdf'
+}
+
 export function mimeToExtension (mimeType: string): string {
   const mimeTypeToExtension: { [key: string]: string } = {
     'image/jpeg': 'jpg',

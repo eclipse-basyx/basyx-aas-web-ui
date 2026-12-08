@@ -2,7 +2,7 @@
   <div>
     <template v-if="props.file">
       <ImagePreview v-if="isImageFile(props.file)" :submodel-element-data="props.file" />
-      <PDFPreview v-else-if="isPdfFile(props.file)" :submodel-element-data="props.file" />
+      <PDFPreview v-else-if="isPdfContentType(props.file.contentType)" :submodel-element-data="props.file" />
       <CADPreview v-else-if="isCADFile(props.file)" :submodel-element-data="props.file" />
 
       <v-alert
@@ -42,6 +42,7 @@
 <script lang="ts" setup>
   import type { SubmodelElementLike } from '../types'
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
+  import { isPdfContentType } from '@/utils/FileHandling'
 
   defineOptions({
     name: 'FilePreviewRenderer',
@@ -66,10 +67,6 @@
 
   function isImageFile (file: SubmodelElementLike | null | undefined): boolean {
     return getContentType(file).includes('image')
-  }
-
-  function isPdfFile (file: SubmodelElementLike | null | undefined): boolean {
-    return getContentType(file).includes('pdf')
   }
 
   function isCADFile (file: SubmodelElementLike | null | undefined): boolean {
