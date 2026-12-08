@@ -15,7 +15,7 @@
       color="warning"
       variant="tonal"
     >
-      The contracts referencing this asset could not be checked. They are not deleted and would reference a missing asset.
+      The contracts referencing this asset could not be checked. They are checked again when the asset is deleted.
     </v-alert>
 
     <v-alert
@@ -68,6 +68,10 @@
         </v-list-item>
       </v-list>
     </v-alert>
+
+    <div v-if="contractsToDelete.length > 0 || contractsToUpdate.length > 0" class="text-caption mt-2">
+      The contracts are checked again when the asset is deleted, so changes made meanwhile are included.
+    </div>
   </DeleteEdcResourceDialog>
 </template>
 
@@ -109,12 +113,10 @@
   const referencingContractsFailed = ref(false)
 
   // Computed
-  // A contract naming other assets too keeps offering them, see otherNamedAssetIds
-  const contractsToUpdate = computed(() => referencingContracts.value
-    .map(contract => ({ contract, otherAssetIds: otherNamedAssetIds(contract, props.asset['@id']) }))
-    .filter(({ otherAssetIds }) => otherAssetIds.length > 0))
-  const contractsToDelete = computed(() => referencingContracts.value
-    .filter(contract => otherNamedAssetIds(contract, props.asset['@id']).length === 0))
+  // A preview: deleting the asset loads the contracts again and changes those
+  const contractChanges = computed(() => planContractChanges(referencingContracts.value, props.asset['@id']))
+  const contractsToUpdate = computed(() => contractChanges.value.toUpdate)
+  const contractsToDelete = computed(() => contractChanges.value.toDelete)
 
   // Watchers
   watch(
@@ -128,25 +130,41 @@
     },
   )
 
-  /**
-   * Looks up the contracts naming the asset in their assets selector, among all contracts.
-   * A contract with an empty selector selects all assets and is kept.
-   */
   async function loadReferencingContracts (): Promise<void> {
     referencingContracts.value = []
     referencingContractsFailed.value = false
     if (!props.asset?.['@id']) return
 
     referencingContractsLoading.value = true
-    const result = await queryAllEdcPages(querySpec => queryContractDefinitions(props.proxyId, { querySpec }))
+    const contracts = await queryReferencingContracts(props.proxyId, props.asset['@id'])
     referencingContractsLoading.value = false
 
-    if (!result.success) {
+    if (contracts === null) {
       referencingContractsFailed.value = true
       return
     }
-    const assetIds = new Set<string | undefined>([props.asset['@id']])
-    referencingContracts.value = result.data.filter(contract => namesAnyAsset(contract, assetIds))
+    referencingContracts.value = contracts
+  }
+
+  /**
+   * The contracts naming the asset in their assets selector, among all contracts, or null if they can't be loaded.
+   * A contract with an empty selector selects all assets and is kept.
+   */
+  async function queryReferencingContracts (proxyId: string, assetId: string): Promise<any[] | null> {
+    const result = await queryAllEdcPages(querySpec => queryContractDefinitions(proxyId, { querySpec }))
+    if (!result.success) return null
+
+    const assetIds = new Set<string | undefined>([assetId])
+    return result.data.filter(contract => namesAnyAsset(contract, assetIds))
+  }
+
+  // A contract naming other assets too keeps offering them, see otherNamedAssetIds
+  function planContractChanges (contracts: any[], assetId: string): { toUpdate: Array<{ contract: any, otherAssetIds: string[] }>, toDelete: any[] } {
+    const withOtherAssets = contracts.map(contract => ({ contract, otherAssetIds: otherNamedAssetIds(contract, assetId) }))
+    return {
+      toUpdate: withOtherAssets.filter(({ otherAssetIds }) => otherAssetIds.length > 0),
+      toDelete: withOtherAssets.filter(({ otherAssetIds }) => otherAssetIds.length === 0).map(({ contract }) => contract),
+    }
   }
 
   async function deleteAssetAndContracts (proxyId: string, assetId: string): Promise<CatenaXEdcResult> {
@@ -154,16 +172,25 @@
     const result = await deleteAsset(proxyId, assetId)
     if (!result.success) return result
 
+    // Loaded again, not taken from the preview: a contract changed since the dialog opened would be overwritten
+    // with its old version, and one created since then would be missed
+    const contracts = await queryReferencingContracts(proxyId, assetId)
+    if (contracts === null) {
+      showFailureMessage('The Asset was deleted, but the Contracts referencing it could not be checked.', 'Reload the Contracts to find those still referencing it.', 'warning')
+      return { success: true }
+    }
+    const { toDelete, toUpdate } = planContractChanges(contracts, assetId)
+
     // A contract left over still names the deleted asset, which no catalog offers anymore, so it is only reported.
     // A contract deleted meanwhile (404) is no longer left over.
     const leftOverContracts: Array<string> = []
-    for (const contract of contractsToDelete.value) {
+    for (const contract of toDelete) {
       const contractResult = await deleteContractDefinition(proxyId, contract['@id'])
       if (!contractResult.success && contractResult.status !== 404) {
         leftOverContracts.push(`${contract['@id']}: ${edcRequestFailureText(contractResult, 'Contract', 'delete')}`)
       }
     }
-    for (const { contract } of contractsToUpdate.value) {
+    for (const { contract } of toUpdate) {
       const contractResult = await updateContractDefinition(proxyId, contract['@id'], withoutAsset(contract, assetId))
       if (!contractResult.success && contractResult.status !== 404) {
         leftOverContracts.push(`${contract['@id']}: ${edcRequestFailureText(contractResult, 'Contract', 'update')}`)

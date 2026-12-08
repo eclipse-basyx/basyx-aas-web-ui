@@ -93,19 +93,20 @@ describe('DeleteAssetDialog', () => {
 
   it('finds the referencing contracts on all pages, also in "in" and combined criteria', async () => {
     const otherContracts = Array.from({ length: 500 }, (_, index) => contractOf(`other-${index}`, 'other-asset'))
-    mocks.queryContractDefinitions
-      .mockResolvedValueOnce({ success: true, data: otherContracts })
-      .mockResolvedValueOnce({
-        success: true,
-        data: [
-          { '@id': 'contract-in', 'assetsSelector': { operandLeft: 'id', operator: 'in', operandRight: ['asset-1'] } },
-          { '@id': 'contract-combined', 'assetsSelector': [
-            { operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: '=', operandRight: 'asset-1' },
-            { operandLeft: 'type', operator: '=', operandRight: 'data' },
-          ] },
-          { '@id': 'contract-all-assets', 'assetsSelector': [] },
-        ],
-      })
+    // The same pages when the dialog opens and after the asset is deleted
+    mocks.queryContractDefinitions.mockImplementation(async (_, { querySpec }) => querySpec.offset === 0
+      ? { success: true, data: otherContracts }
+      : {
+          success: true,
+          data: [
+            { '@id': 'contract-in', 'assetsSelector': { operandLeft: 'id', operator: 'in', operandRight: ['asset-1'] } },
+            { '@id': 'contract-combined', 'assetsSelector': [
+              { operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: '=', operandRight: 'asset-1' },
+              { operandLeft: 'type', operator: '=', operandRight: 'data' },
+            ] },
+            { '@id': 'contract-all-assets', 'assetsSelector': [] },
+          ],
+        })
     const wrapper = await openDialog()
 
     await clickDelete(wrapper)
@@ -164,16 +165,52 @@ describe('DeleteAssetDialog', () => {
     expect(mocks.deleteContractDefinition).toHaveBeenCalledWith('default', 'contract-1')
   })
 
-  it('warns if the referencing contracts cannot be checked', async () => {
+  it('checks the contracts again when they could not be checked before', async () => {
     mocks.queryContractDefinitions.mockResolvedValueOnce({ success: false, status: 502 })
     const wrapper = await openDialog()
 
-    expect(wrapper.text()).toContain('The contracts referencing this asset could not be checked')
+    expect(wrapper.text()).toContain('The contracts referencing this asset could not be checked. They are checked again when the asset is deleted.')
 
     await clickDelete(wrapper)
 
-    expect(mocks.deleteContractDefinition).not.toHaveBeenCalled()
     expect(mocks.deleteAsset).toHaveBeenCalledWith('default', 'asset-1')
+    expect(mocks.deleteContractDefinition).toHaveBeenCalledWith('default', 'contract-1')
+  })
+
+  it('warns if the contracts cannot be checked after the asset was deleted', async () => {
+    const wrapper = await openDialog()
+    mocks.queryContractDefinitions.mockResolvedValue({ success: false, status: 502 })
+
+    await clickDelete(wrapper)
+
+    expect(mocks.deleteAsset).toHaveBeenCalledWith('default', 'asset-1')
+    expect(mocks.deleteContractDefinition).not.toHaveBeenCalled()
+    expect(mocks.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'warning',
+      baseError: 'The Asset was deleted, but the Contracts referencing it could not be checked.',
+    }))
+    expect(wrapper.emitted('deleted')).toHaveLength(1)
+  })
+
+  it('changes the contracts as they are after the asset was deleted, not as when the dialog opened', async () => {
+    const contractIn = (assetIds: string[]) => ({
+      '@id': 'contract-in',
+      'assetsSelector': { operandLeft: 'id', operator: 'in', operandRight: assetIds },
+    })
+    mocks.queryContractDefinitions.mockResolvedValueOnce({ success: true, data: [contractOf('contract-1'), contractIn(['asset-0', 'asset-1'])] })
+    const wrapper = await openDialog()
+
+    expect(wrapper.text()).toContain('The contracts are checked again when the asset is deleted')
+
+    // Meanwhile contract-in names another asset, and contract-new was created
+    mocks.queryContractDefinitions.mockResolvedValueOnce({
+      success: true,
+      data: [contractOf('contract-1'), contractIn(['asset-0', 'asset-1', 'asset-2']), contractOf('contract-new')],
+    })
+    await clickDelete(wrapper)
+
+    expect(mocks.deleteContractDefinition.mock.calls.map(([, contractId]) => contractId)).toEqual(['contract-1', 'contract-new'])
+    expect(mocks.updateContractDefinition).toHaveBeenCalledWith('default', 'contract-in', contractIn(['asset-0', 'asset-2']))
   })
 
   it('keeps all contracts if an agreement keeps the asset', async () => {
