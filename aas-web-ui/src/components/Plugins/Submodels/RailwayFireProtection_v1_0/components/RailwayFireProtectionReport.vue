@@ -120,6 +120,7 @@
   import type { FireReport } from '../types'
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
   import { useContactInformation_v1_0Utils } from '@/composables/AAS/SubmodelTemplates/ContactInformation_v1_0Utils'
+  import { isPdfContentType } from '@/utils/FileHandling'
   import { fileName, reportTitle, websiteUrl } from '../utils/presentation'
 
   // Types
@@ -145,7 +146,7 @@
 
   // Computed properties
   const contentType = computed(() => (props.report.file?.contentType ?? '').toLowerCase())
-  const isPdf = computed(() => contentType.value.includes('pdf'))
+  const isPdf = computed(() => isPdfContentType(props.report.file?.contentType))
   const isImage = computed(() => contentType.value.startsWith('image/'))
   const canPreview = computed(() => isPdf.value || isImage.value)
 

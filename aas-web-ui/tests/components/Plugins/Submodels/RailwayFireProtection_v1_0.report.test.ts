@@ -45,6 +45,19 @@ describe('RailwayFireProtectionReport', () => {
     expect(wrapper.find('[data-test="pdf-preview"]').exists()).toBe(true)
   })
 
+  it('previews a PDF whose content type has parameters', async () => {
+    const { wrapper } = await openPreview({ value: '/files/report', contentType: 'application/pdf; charset=binary' })
+
+    expect(wrapper.find('[data-test="pdf-preview"]').exists()).toBe(true)
+  })
+
+  it('treats only application/pdf as PDF, as PDFPreview does', async () => {
+    const { wrapper, previewButton } = await openPreview({ value: '/files/report.pdf', contentType: 'application/x-pdf' })
+
+    expect(wrapper.find('.mdi-file-pdf-box').exists()).toBe(false)
+    expect(previewButton).toBeUndefined()
+  })
+
   it('ignores a .pdf file name when the content type says image', async () => {
     const { wrapper } = await openPreview({ value: '/files/scan.pdf', contentType: 'image/png' })
 
