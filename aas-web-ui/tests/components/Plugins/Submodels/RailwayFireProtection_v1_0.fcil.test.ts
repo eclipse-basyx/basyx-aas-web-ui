@@ -37,9 +37,9 @@ import {
 import { downloadFcilTemplate } from '../../../helpers/unifeTemplates'
 import { type TestCell, testWorkbook } from '../../../helpers/xlsxWorkbook'
 
-// UNIFE FCIL template, loaded from unife.org (not redistributable, so not in the repository). Without it, the tests
-// that need it are skipped, unless FCIL_TEMPLATE_REQUIRED=1 makes loading fail; the tests with a test workbook or
-// the empty catalogue run either way.
+// UNIFE FCIL template, loaded from unife.org (not redistributable, so not in the repository) only with
+// FCIL_TEMPLATE_REQUIRED=1, which also makes loading fail if it is unavailable. Without it, the tests that need it are
+// skipped; the tests with a test workbook or the empty catalogue run either way.
 const template = await downloadFcilTemplate()
 const catalogue = template ? readFcilCatalogue(openXlsx(template.slice())) : undefined
 

@@ -59,43 +59,6 @@ jobs:
           cd aas-web-ui
           pnpm build
 
-  # The FCIL tests with the UNIFE template from unife.org, which the build skips if it is unavailable. This job fails
-  # instead, so that a moved or changed template is noticed; it is not meant to be a required check.
-  fcil-template:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-
-      - name: Enable and verify pnpm
-        working-directory: aas-web-ui
-        run: bash ../.github/scripts/setup-pnpm.sh
-
-      - name: Restore pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.local/share/pnpm/store
-          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-store-${{ hashFiles('aas-web-ui/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-pnpm-store-
-
-      - name: Install Dependencies
-        run: |
-          cd aas-web-ui
-          pnpm install --frozen-lockfile
-
-      - name: FCIL tests with the UNIFE template
-        env:
-          FCIL_TEMPLATE_REQUIRED: "1"
-        run: |
-          cd aas-web-ui
-          pnpm exec vitest run tests/components/Plugins/Submodels/RailwayFireProtection_v1_0.fcil.test.ts
-
   integration-preview:
     needs: build
     runs-on: ubuntu-latest

@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto'
 /**
  * Downloads the UNIFE "Fire Certificate Inventory List" template (TGFS.06, revision 06, English) from unife.org
  * at test time. UNIFE's terms of use do not allow redistributing it, so it is not part of this repository.
- * If the template cannot be loaded, the dependent tests are skipped, also in the build, so that an unreachable
- * unife.org does not fail unrelated changes. With `FCIL_TEMPLATE_REQUIRED=1`, as in the separate CI job
- * `fcil-template`, the test run fails instead, so that a moved or changed file does not go unnoticed.
+ * It is downloaded only with `FCIL_TEMPLATE_REQUIRED=1`, as in the workflow `fcil-template.yml`, and the test run fails
+ * if it cannot be loaded, so that a moved or changed file does not go unnoticed. Without it, nothing is downloaded and
+ * the dependent tests are skipped, locally and in the build, so that neither depends on unife.org.
  */
 
 export const FCIL_TEMPLATE_URL
@@ -14,29 +14,27 @@ export const FCIL_TEMPLATE_URL
 /** SHA-256 of the template the tests expect; another file at the URL counts as not available */
 export const FCIL_TEMPLATE_SHA256 = '0c7de464e46b4841053d82874137d1ddf26a41d7812399a91943481906e2c49b'
 
-let cached: Promise<Uint8Array | null> | undefined
+let cached: Promise<Uint8Array> | undefined
 
 /**
- * The template, or null if it cannot be loaded or is not the expected file; with `FCIL_TEMPLATE_REQUIRED=1`, it fails
- * instead of returning null.
- * Logs a warning on HTTP errors, timeouts, missing network access and another file.
+ * The template with `FCIL_TEMPLATE_REQUIRED=1`; it fails on HTTP errors, timeouts, missing network access and another
+ * file. Without it, null, and nothing is downloaded.
  */
 export function downloadFcilTemplate (timeoutMs = 15_000): Promise<Uint8Array | null> {
+  if (!templateRequired()) {
+    return Promise.resolve(null)
+  }
   cached ??= loadTemplate(timeoutMs)
-  return cached.then(bytes => bytes?.slice() ?? null)
+  return cached.then(bytes => bytes.slice())
 }
 
-async function loadTemplate (timeoutMs: number): Promise<Uint8Array | null> {
+async function loadTemplate (timeoutMs: number): Promise<Uint8Array> {
   const template = await fetchTemplate(timeoutMs)
   if (template instanceof Uint8Array) {
     return template
   }
-  const message = `UNIFE FCIL template not available (${template}): ${FCIL_TEMPLATE_URL}`
-  if (templateRequired()) {
-    throw new Error(`${message}. FCIL_TEMPLATE_REQUIRED is set, so the FCIL tests need it.`)
-  }
-  console.warn(message)
-  return null
+  throw new Error(`UNIFE FCIL template not available (${template}): ${FCIL_TEMPLATE_URL}. `
+    + 'FCIL_TEMPLATE_REQUIRED is set, so the FCIL tests need it.')
 }
 
 /** The template, or why it is not available */
