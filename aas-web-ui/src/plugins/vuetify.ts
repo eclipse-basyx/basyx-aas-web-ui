@@ -22,6 +22,9 @@ export function initializeVuetify (primaryLightColor = '#0cb2f0', primaryDarkCol
       VBtn: {
         class: 'text-body-medium',
       },
+      VTooltip: {
+        openDelay: 600,
+      },
     },
     icons: {
       defaultSet: 'mdi',

@@ -1,5 +1,5 @@
 <template>
-  <v-tooltip location="top" max-width="360" open-delay="600">
+  <v-tooltip location="top" max-width="360">
     <template #activator="{ props }">
       <v-btn
         v-bind="props"

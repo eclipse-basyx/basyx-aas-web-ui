@@ -134,7 +134,7 @@
                 variant="outlined"
               >
                 <template #append-inner>
-                  <v-tooltip location="bottom" open-delay="600">
+                  <v-tooltip location="bottom">
                     <template #activator="{ props: tooltipProps }">
                       <v-btn
                         v-bind="tooltipProps"
@@ -155,7 +155,7 @@
           <div class="d-flex align-center justify-space-between ga-2 mt-4 mb-3">
             <div class="text-subtitle-2">Specific Asset IDs</div>
 
-            <v-tooltip location="bottom" open-delay="600">
+            <v-tooltip location="bottom">
               <template #activator="{ props: tooltipProps }">
                 <v-btn
                   v-bind="tooltipProps"
@@ -232,7 +232,7 @@
                   variant="outlined"
                 >
                   <template #append-inner>
-                    <v-tooltip location="bottom" open-delay="600">
+                    <v-tooltip location="bottom">
                       <template #activator="{ props: tooltipProps }">
                         <v-btn
                           v-bind="tooltipProps"

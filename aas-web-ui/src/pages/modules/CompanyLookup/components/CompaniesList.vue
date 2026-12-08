@@ -1,7 +1,7 @@
 <template>
   <v-card class="h-100 d-flex flex-column" variant="flat">
     <v-card-title class="px-2 py-2 d-flex align-center">
-      <v-tooltip location="bottom" :open-delay="600">
+      <v-tooltip location="bottom">
         <template #activator="{ props: tipProps }">
           <v-btn
             v-bind="tipProps"

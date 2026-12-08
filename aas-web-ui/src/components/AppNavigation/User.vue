@@ -10,7 +10,7 @@
         variant="tonal"
       />
 
-      <v-tooltip v-else location="bottom" :open-delay="600" text="Authorization Status">
+      <v-tooltip v-else location="bottom" text="Authorization Status">
         <template #activator="{ props: tooltipProps }">
           <v-icon v-bind="tooltipProps" class="mx-3">mdi-lock-off</v-icon>
         </template>

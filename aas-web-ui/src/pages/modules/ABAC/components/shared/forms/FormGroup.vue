@@ -1,7 +1,7 @@
 <template>
   <v-expansion-panel class="abac-form-group border-s-thin border-e-thin" :value="value">
     <v-expansion-panel-title class="text-title-medium" :class="{ 'text-error': error, 'text-warning': warning && !error }">
-      <v-tooltip v-if="error || warning" location="top" max-width="420" open-delay="600">
+      <v-tooltip v-if="error || warning" location="top" max-width="420">
         <template #activator="{ props: tooltipProps }">
           <span
             v-bind="tooltipProps"

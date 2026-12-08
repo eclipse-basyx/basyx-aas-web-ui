@@ -14,7 +14,7 @@
 
 ## UI Conventions
 
-- Always set `open-delay="600"` on `<v-tooltip>`.
+- Tooltips inherit a 600 ms open delay from Vuetify. Set `open-delay` only when a tooltip needs a different delay.
 - Prefer Vuetify props and components over custom CSS overrides, e.g. `<v-btn-group border size="small">` with `<v-btn icon>` for compact icon toolbars. Use `v-btn-toggle` only if the buttons keep a selected state.
 
 ## Stack

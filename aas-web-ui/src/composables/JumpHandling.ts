@@ -3,7 +3,6 @@ import { useAASHandling } from '@/composables/AAS/AASHandling'
 import { useReferenceComposable } from '@/composables/AAS/ReferenceComposable'
 import { useSMHandling } from '@/composables/AAS/SMHandling'
 import { useNavigationStore } from '@/store/NavigationStore'
-import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
 import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
 
 export function useJumpHandling () {
@@ -14,7 +13,7 @@ export function useJumpHandling () {
   const router = useRouter()
 
   // Composables
-  const { fetchAasDescriptorList, fetchAasList, fetchAas, getAasEndpointById } = useAASHandling()
+  const { fetchAasDescriptorList, fetchAasList, fetchAas, getAasEndpointById, resolveDescriptorEndpoint } = useAASHandling()
   const { fetchSm } = useSMHandling()
   const { referenceTypes, checkReference, getEndpoints } = useReferenceComposable()
 
@@ -28,13 +27,27 @@ export function useJumpHandling () {
     })
   }
 
+  function showNotOpenableWarning (): void {
+    navigationStore.dispatchSnackbar({
+      status: true,
+      timeout: 6000,
+      color: 'warning',
+      btnColor: 'buttonText',
+      text: 'Could not open the target: no AAS endpoint was found for it.',
+    })
+  }
+
+  function getDescriptorEndpoint (aasDescriptor: any): string {
+    return aasDescriptor?.path || resolveDescriptorEndpoint(aasDescriptor)
+  }
+
   function jumpIfSubmodelDescriptorMatches (aasDescriptors: any[], smId: string, targetPath: string): boolean {
     for (const aasDescriptor of aasDescriptors) {
       const smDescriptors = aasDescriptor.submodelDescriptors
       if (smDescriptors && Array.isArray(smDescriptors) && smDescriptors.length > 0) {
         for (const smDescriptor of smDescriptors) {
           if (smDescriptor && Object.keys(smDescriptor).length > 0 && smId === smDescriptor.id) {
-            jumpToAas(extractEndpointHref(aasDescriptor, 'AAS-3.0'), targetPath)
+            jumpToAas(getDescriptorEndpoint(aasDescriptor), targetPath)
             return true
           }
         }
@@ -68,7 +81,7 @@ export function useJumpHandling () {
 
   async function jumpIfFetchedAasMatches (aasDescriptors: any[], smId: string, targetPath: string): Promise<boolean> {
     for (const aasDescriptor of aasDescriptors) {
-      const aasEndpoint = extractEndpointHref(aasDescriptor, 'AAS-3.0')
+      const aasEndpoint = getDescriptorEndpoint(aasDescriptor)
       const aas = await fetchAas(aasEndpoint)
       const submodelRefs = aas.submodels
       if (
@@ -98,6 +111,7 @@ export function useJumpHandling () {
     }
 
     if (smEndpoint.trim() === '') {
+      showNotOpenableWarning()
       return
     }
 
@@ -105,6 +119,7 @@ export function useJumpHandling () {
     // NOTE: Not needed anymore if aas-gui allow for single SMs to be shown independently (https://github.com/eclipse-basyx/basyx-aas-web-ui/issues/158)
     const sm = await fetchSm(smEndpoint)
     if (!sm || Object.keys(sm).length === 0) {
+      showNotOpenableWarning()
       return
     }
 
@@ -123,9 +138,11 @@ export function useJumpHandling () {
       }
     }
 
-    if (hasAasDescriptors) {
-      await jumpIfFetchedAasMatches(aasDescriptors, smId, targetPath)
+    if (hasAasDescriptors && await jumpIfFetchedAasMatches(aasDescriptors, smId, targetPath)) {
+      return
     }
+
+    showNotOpenableWarning()
   }
 
   async function jumpToReference (reference: any): Promise<void> {
@@ -188,7 +205,7 @@ export function useJumpHandling () {
       return
     }
 
-    const aasEndpoint = extractEndpointHref(aasDescriptor, 'AAS-3.0')
+    const aasEndpoint = getDescriptorEndpoint(aasDescriptor)
 
     jumpToAas(aasEndpoint)
   }
@@ -197,20 +214,17 @@ export function useJumpHandling () {
    * Jumps to the Asset Administration Shell (AAS) based on the provided AAS endpoint.
    *
    * If the AAS endpoint is valid, it initiates a jump to the AAS.
-   * If the AAS endpoint is empty or invalid, the function exits without performing any action.
+   * If the AAS endpoint is empty, a warning is shown to the user instead.
    *
-   * @param {string} aasEndpoint - The descriptor of the AAS to jump to.
+   * @param {string} aasEndpoint - The endpoint of the AAS to jump to.
    * @returns {Promise<void>} A promise that resolves when the operation is complete.
    * The function does not return any value.
    */
   async function jumpToAas (aasEndpoint: string, smePath = ''): Promise<void> {
-    if (!aasEndpoint) {
-      return
-    }
-
-    aasEndpoint = aasEndpoint.trim()
+    aasEndpoint = aasEndpoint?.trim() ?? ''
 
     if (aasEndpoint === '') {
+      showNotOpenableWarning()
       return
     }
 
