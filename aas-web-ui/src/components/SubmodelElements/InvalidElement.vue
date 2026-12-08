@@ -48,7 +48,7 @@
 
           <template #append>
             <!-- Tooltip showing all available SubmodelElements -->
-            <v-tooltip open-delay="600" transition="slide-x-transition">
+            <v-tooltip transition="slide-x-transition">
               <template #activator="{ props: invalidElementProps }">
                 <v-icon v-bind="invalidElementProps">mdi-information-outline</v-icon>
               </template>

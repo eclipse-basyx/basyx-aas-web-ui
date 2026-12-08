@@ -84,6 +84,9 @@
     return '/'
   })
 
+  // WASM files and worker are served from a folder that changes with every web-ifc or fragments update
+  const ifcAssetsPath = computed(() => `${staticBasePath.value}${import.meta.env.VITE_IFC_ASSETS_PATH}`)
+
   const ifcContainer = ref<HTMLDivElement | null>(null)
   const propertiesTableContainer = ref<HTMLDivElement | null>(null)
   const isLoading = ref(true)
@@ -197,7 +200,7 @@
       await ifcLoader.setup({
         autoSetWasm: false,
         wasm: {
-          path: `${staticBasePath.value}wasm/`,
+          path: ifcAssetsPath.value,
           absolute: true,
         },
       })
@@ -205,7 +208,7 @@
       // Use the local worker file bundled with the app
       // Use base path to ensure worker is found regardless of deployment configuration
       const fragments = components.get(OBC.FragmentsManager)
-      await fragments.init(`${staticBasePath.value}worker.mjs`)
+      await fragments.init(`${ifcAssetsPath.value}worker.mjs`)
 
       if (world.camera.controls) {
         world.camera.controls.addEventListener('rest', () => fragments.core.update(true))

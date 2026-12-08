@@ -35,7 +35,7 @@
               @keydown.up.stop.prevent="onMove(index, -1)"
             >
               <v-icon :icon="ICONS.DRAG" />
-              <v-tooltip v-if="!dragging" activator="parent" location="top" open-delay="600">{{ t('shared.list.reorderHint') }}</v-tooltip>
+              <v-tooltip v-if="!dragging" activator="parent" location="top">{{ t('shared.list.reorderHint') }}</v-tooltip>
             </button>
 
             <slot :index="index" :item="item" name="after-actions" />

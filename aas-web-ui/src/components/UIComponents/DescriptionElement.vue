@@ -20,7 +20,7 @@
             <span>{{ description.text }}</span>
           </v-col>
           <!-- Tooltip with Description -->
-          <v-tooltip v-if="!multiline" activator="parent" open-delay="600" transition="slide-x-transition">
+          <v-tooltip v-if="!multiline" activator="parent" transition="slide-x-transition">
             <div class="text-body-small">
               <span class="font-weight-bold">{{ description.language + ': ' }}</span>{{ description.text }}
             </div>

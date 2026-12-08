@@ -17,7 +17,7 @@
             <template v-for="(keys, i) in getReferences[referenceKey as 'first' | 'second']?.keys" :key="i">
               <v-list-item>
                 <!-- Tooltip with Reference ID -->
-                <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+                <v-tooltip activator="parent" transition="slide-x-transition">
                   <div class="text-body-small">
                     <span class="font-weight-bold">{{ '(' + keys.type + ') ' }}</span>{{ keys.value }}
                   </div>

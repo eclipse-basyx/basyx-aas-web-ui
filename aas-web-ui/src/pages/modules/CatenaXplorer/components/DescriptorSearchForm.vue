@@ -61,7 +61,7 @@
             <div class="d-flex align-center justify-space-between ga-2">
               <div class="text-subtitle-2">Request as cURL</div>
 
-              <v-tooltip location="bottom" open-delay="600">
+              <v-tooltip location="bottom">
                 <template #activator="{ props: tooltipProps }">
                   <v-btn
                     v-bind="tooltipProps"
