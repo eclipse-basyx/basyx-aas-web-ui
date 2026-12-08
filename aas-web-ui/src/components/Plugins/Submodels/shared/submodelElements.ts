@@ -47,8 +47,16 @@ export function nonEmptyFile (file: SubmodelElementLike | undefined | null): Sub
   return file && typeof file.value === 'string' && file.value.trim() !== '' ? file : null
 }
 
-/** Text in the given language, otherwise the first available text */
+/**
+ * Text in the given language: with exactly its language tag, otherwise with the same primary subtag (`en-US` for
+ * `en`), otherwise the first text. Empty texts are skipped, so that an empty `en` does not hide another language.
+ */
 export function pickLangString (values: LangString[], language = 'en'): string {
-  const entry = values.find(value => value.language?.toLowerCase() === language) ?? values[0]
+  const texts = values.filter(value => value.text?.trim())
+  const tag = language.toLowerCase()
+  const primarySubtag = (languageTag: string | undefined) => languageTag?.toLowerCase().split('-', 1)[0]
+  const entry = texts.find(value => value.language?.toLowerCase() === tag)
+    ?? texts.find(value => primarySubtag(value.language) === primarySubtag(tag))
+    ?? texts[0]
   return entry?.text ?? ''
 }

@@ -1,6 +1,6 @@
 import type { SubmodelElementLike } from '@/components/Plugins/Submodels/shared/types'
 import { describe, expect, it } from 'vitest'
-import { child } from '@/components/Plugins/Submodels/shared/submodelElements'
+import { child, pickLangString } from '@/components/Plugins/Submodels/shared/submodelElements'
 
 function element (idShort: string, semanticId?: string): SubmodelElementLike {
   return semanticId
@@ -60,5 +60,21 @@ describe('child', () => {
     expect(child(undefined, 'Report')).toBeUndefined()
     expect(child(null, 'Report')).toBeUndefined()
     expect(child(collection(element('Other')), 'Report')).toBeUndefined()
+  })
+})
+
+describe('pickLangString', () => {
+  it('prefers the exact language tag, then the same primary subtag, then the first text', () => {
+    expect(pickLangString([{ language: 'de', text: 'X' }, { language: 'en-US', text: 'Y' }])).toBe('Y')
+    expect(pickLangString([{ language: 'en-US', text: 'US' }, { language: 'en', text: 'en' }])).toBe('en')
+    expect(pickLangString([{ language: 'de', text: 'X' }, { language: 'EN', text: 'Y' }])).toBe('Y')
+    expect(pickLangString([{ language: 'de', text: 'X' }, { language: 'fr', text: 'Z' }])).toBe('X')
+  })
+
+  it('skips empty texts', () => {
+    expect(pickLangString([{ language: 'en', text: '' }, { language: 'de', text: 'X' }])).toBe('X')
+    expect(pickLangString([{ language: 'en', text: ' ' }, { language: 'en-GB', text: 'GB' }])).toBe('GB')
+    expect(pickLangString([{ language: 'en', text: '' }])).toBe('')
+    expect(pickLangString([])).toBe('')
   })
 })
