@@ -43,7 +43,15 @@
   import { calendarDateKey } from './timeRange'
   import { type CalendarEndpoint, dateTimeTimespan, timespanHasBounds } from './timespan'
 
-  const props = withDefaults(defineProps<{ rangeObject: any, isEditable?: boolean }>(), { isEditable: true })
+  interface TimespanInput {
+    min?: string
+    max?: string
+    modelType?: string
+    valueType?: string
+    semanticId?: { keys?: { value: string }[] }
+  }
+
+  const props = withDefaults(defineProps<{ rangeObject: TimespanInput, isEditable?: boolean }>(), { isEditable: true })
   const emit = defineEmits<{ 'update-range': [bounds: { min: string, max: string }] }>()
 
   const firstEndpoint = ref<CalendarEndpoint | null>(null)
@@ -66,8 +74,8 @@
       }
       pendingDate.value = ''
       previousSelection = null
-      firstEndpoint.value = timespanHasBounds(props.rangeObject) ? endpointFromTimestamp(min) : null
-      secondEndpoint.value = timespanHasBounds(props.rangeObject) ? endpointFromTimestamp(max) : null
+      firstEndpoint.value = timespanHasBounds(props.rangeObject) && typeof min === 'string' ? endpointFromTimestamp(min) : null
+      secondEndpoint.value = timespanHasBounds(props.rangeObject) && typeof max === 'string' ? endpointFromTimestamp(max) : null
     },
     { immediate: true },
   )

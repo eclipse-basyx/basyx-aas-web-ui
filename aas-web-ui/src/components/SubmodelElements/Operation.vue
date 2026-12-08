@@ -40,13 +40,20 @@
               <!-- Variable Value -->
               <!-- Value Representation depending on the ModelType -->
               <ReadRecordsRangePicker
-                v-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value)"
+                v-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value) && variablesEditable"
                 :disabled="!variablesEditable || loading"
                 :end-value="timespanPickerTimestamp(variable.value.max)"
                 :start-value="timespanPickerTimestamp(variable.value.min)"
                 @editing="rangeEditing = $event"
                 @update-range="updateOperationRange({ min: $event.start, max: $event.end }, variable.value, i)"
               />
+
+              <div v-else-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value)" class="pa-3" role="status">
+                <div class="text-title-small mb-2">Time range</div>
+
+                <div v-if="timespanHasBounds(variable.value)">{{ variable.value.min }} → {{ variable.value.max }}</div>
+                <div v-else class="text-medium-emphasis">No timespan selected.</div>
+              </div>
 
               <Property
                 v-else-if="variable.value.modelType === 'Property'"

@@ -230,7 +230,7 @@
     validateAutoRefreshSelection,
   } from '@/components/Plugins/Submodels/TimeSeries/autoRefresh'
   import { findExternalSegmentData } from '@/components/Plugins/Submodels/TimeSeries/externalSegment'
-  import { readRecordsDatasets, readRecordsOperationPath, readRecordsRequest } from '@/components/Plugins/Submodels/TimeSeries/readRecords'
+  import { readRecordsOperationPath } from '@/components/Plugins/Submodels/TimeSeries/readRecords'
   import {
     cloneTimeRangeSelection,
     DEFAULT_TIME_RANGE,
@@ -245,6 +245,7 @@
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
+  import { useReadRecordsClient } from '@/composables/Client/ReadRecordsClient'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useEnvStore } from '@/store/EnvironmentStore'
   import { useNavigationStore } from '@/store/NavigationStore'
@@ -283,6 +284,7 @@
   const { valueUrl } = useSMEFile()
   const { checkIdShort, descriptionToDisplay, nameToDisplay } = useReferableUtils()
   const { getRequest, postRequest } = useRequestHandling()
+  const { fetchRecords } = useReadRecordsClient()
 
   const timeSeriesData = ref({} as any) // Object to store the data of the time series smt
   const segments = ref([] as Array<any>) // Array to store the segments of the time series smt
@@ -793,11 +795,10 @@
       return
     }
     const requestId = beginAsyncRequest()
-    const headers = new Headers({ 'Content-Type': 'application/json', 'Accept': 'application/json' })
     try {
-      const response = await postRequest(`${path}/invoke`, readRecordsRequest(range, fields), headers, 'reading time-series records', false)
-      if (isCurrentRequest(requestId) && response.success) {
-        applyTimeRange(readRecordsDatasets(response.data, fields), selection, { ...range, stopExclusive: true })
+      const datasets = await fetchRecords(path, range, fields)
+      if (isCurrentRequest(requestId) && datasets) {
+        applyTimeRange(datasets, selection, { ...range, stopExclusive: true })
       }
     } catch (error) {
       if (isCurrentRequest(requestId)) {

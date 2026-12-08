@@ -88,6 +88,15 @@ function mountOperation (operationObject: Record<string, any> = defaultOperation
 }
 
 describe('Operation.vue', () => {
+  it('shows a summary without picker editing actions in the read-only viewer', async () => {
+    const wrapper = mountOperation(readRecordsOperation(), true)
+    await wrapper.setProps({ isEditable: false })
+    expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(false)
+    expect(wrapper.text()).toContain('No timespan selected.')
+    await wrapper.setProps({ isEditable: true })
+    expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(true)
+    wrapper.unmount()
+  })
   function readRecordsOperation () {
     return {
       ...defaultOperation, idShort: 'ReadRecords',
