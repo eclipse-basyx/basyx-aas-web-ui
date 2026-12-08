@@ -227,9 +227,6 @@
   onMounted(() => {
     initialize()
   })
-  onActivated(() => {
-    scrollToCatalogDataset(isSelected)
-  })
 
   async function initialize (): Promise<void> {
     selectedCatalogDataset.value = null

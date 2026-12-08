@@ -260,10 +260,6 @@
     loadResources()
   })
 
-  onActivated(() => {
-    scrollToResource(isSelected)
-  })
-
   /**
    * Loads the first page again. The selection points to the reloaded resource, so the JSON view shows updates,
    * also for a resource beyond the first page, and drops deleted resources.

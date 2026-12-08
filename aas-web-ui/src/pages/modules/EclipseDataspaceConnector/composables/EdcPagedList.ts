@@ -79,9 +79,6 @@ export function useEdcPagedList<T> (options: {
     scrollIntervalId = undefined
   }
 
-  // A list on a tab that was hidden while it loaded
-  onActivated(() => loadNextPageIfInSight())
-
   onBeforeUnmount(() => {
     unbindVirtualScrollListener()
     stopScrolling()
@@ -89,7 +86,7 @@ export function useEdcPagedList<T> (options: {
 
   /**
    * Whether the end of the list is in sight, so the user can't scroll to load the next page.
-   * Without items the list shows its empty state instead of the virtual scroll. A hidden list has no height.
+   * Without items the list shows its empty state instead of the virtual scroll. A list not laid out yet has no height.
    * The height of the items is computed, as the virtual scroll sets it only after measuring the first rendered ones.
    */
   function isEndInSight (): boolean {
