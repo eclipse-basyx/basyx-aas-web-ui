@@ -54,7 +54,7 @@
           @click="gotoSubmodelList()"
         />
         <!-- Download AAS on Desktop -->
-        <v-tooltip location="end" :open-delay="600">
+        <v-tooltip location="end">
           <template #activator="{ props }">
             <v-btn
               v-if="singleAas && !isMobile"

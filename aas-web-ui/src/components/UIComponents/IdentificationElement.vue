@@ -4,7 +4,7 @@
       <!-- Tooltip with ID and idShort -->
       <div>
         <div class="d-flex justify-space-between align-center">
-          <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+          <v-tooltip activator="parent" transition="slide-x-transition">
             <div
               v-if="
                 identificationObject?.id &&

@@ -17,7 +17,7 @@
 
         <v-spacer />
 
-        <v-tooltip location="bottom" open-delay="600" text="Show PlantUML source">
+        <v-tooltip location="bottom" text="Show PlantUML source">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -29,7 +29,7 @@
           </template>
         </v-tooltip>
 
-        <v-tooltip location="bottom" open-delay="600" text="Copy PlantUML source">
+        <v-tooltip location="bottom" text="Copy PlantUML source">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -41,7 +41,7 @@
           </template>
         </v-tooltip>
 
-        <v-tooltip location="bottom" open-delay="600" text="Download PlantUML source">
+        <v-tooltip location="bottom" text="Download PlantUML source">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"
@@ -53,7 +53,7 @@
           </template>
         </v-tooltip>
 
-        <v-tooltip location="bottom" open-delay="600" text="Download SVG">
+        <v-tooltip location="bottom" text="Download SVG">
           <template #activator="{ props: tooltipProps }">
             <v-btn
               v-bind="tooltipProps"

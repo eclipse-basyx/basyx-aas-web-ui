@@ -26,7 +26,6 @@
       <template #append>
         <v-tooltip
           location="bottom"
-          open-delay="600"
           :text="service.available ? t('config.selector.available') : t('config.selector.unavailable')"
         >
           <template #activator="{ props }">

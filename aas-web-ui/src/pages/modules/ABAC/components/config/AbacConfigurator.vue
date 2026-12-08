@@ -10,7 +10,7 @@
   >
     <v-icon>{{ ICONS.CONFIGS }}</v-icon>
 
-    <v-tooltip activator="parent" location="bottom" :open-delay="600">
+    <v-tooltip activator="parent" location="bottom">
       {{ t('config.title') }}
     </v-tooltip>
   </v-btn>

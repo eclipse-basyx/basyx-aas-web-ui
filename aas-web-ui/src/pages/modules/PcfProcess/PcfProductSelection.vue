@@ -71,7 +71,7 @@
                 @click="selectShell(item)"
               >
                 <!-- Tooltip with idShort and id -->
-                <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+                <v-tooltip activator="parent" transition="slide-x-transition">
                   <div class="text-body-small">
                     <span class="font-weight-bold">{{ 'idShort: ' }}</span>{{ item['idShort'] }}
                   </div>

@@ -1,5 +1,5 @@
 <template>
-  <v-tooltip v-if="usageHint" location="top" open-delay="600">
+  <v-tooltip v-if="usageHint" location="top">
     <template #activator="{ props: tooltipProps }">
       <span
         v-bind="tooltipProps"

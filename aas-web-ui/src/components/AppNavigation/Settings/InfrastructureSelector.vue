@@ -26,7 +26,7 @@
           @click="openManageDialog"
         >
           <v-icon>mdi-cog</v-icon>
-          <v-tooltip activator="parent" location="bottom" :open-delay="600">Manage Infrastructures</v-tooltip>
+          <v-tooltip activator="parent" location="bottom">Manage Infrastructures</v-tooltip>
         </v-btn>
       </template>
     </v-select>

@@ -8,6 +8,7 @@ const mockDeps = vi.hoisted(() => ({
   fetchAasList: vi.fn(),
   fetchAas: vi.fn(),
   getAasEndpointById: vi.fn(),
+  resolveDescriptorEndpoint: vi.fn(),
   fetchSm: vi.fn(),
   checkReference: vi.fn(),
   getEndpoints: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('@/composables/AAS/AASHandling', () => ({
     fetchAasList: mockDeps.fetchAasList,
     fetchAas: mockDeps.fetchAas,
     getAasEndpointById: mockDeps.getAasEndpointById,
+    resolveDescriptorEndpoint: mockDeps.resolveDescriptorEndpoint,
   }),
 }))
 
@@ -134,5 +136,81 @@ describe('JumpHandling.ts', () => {
         path: 'https://example.test/submodels/sm-1',
       },
     })
+  })
+
+  it('resolves an unenriched descriptor from its advertised endpoints without a registry lookup', async () => {
+    const descriptor = {
+      id: 'aas-1',
+      endpoints: [{
+        interface: 'AAS-3.0',
+        protocolInformation: { href: 'https://internal.example/shells/aas-1' },
+      }],
+    }
+    mockDeps.resolveDescriptorEndpoint.mockReturnValue('https://public.example/shells/aas-1')
+
+    const { jumpToAasByAasDescriptor } = useJumpHandling()
+    await jumpToAasByAasDescriptor(descriptor)
+
+    expect(mockDeps.resolveDescriptorEndpoint).toHaveBeenCalledWith(descriptor)
+    expect(mockDeps.getAasEndpointById).not.toHaveBeenCalled()
+    expect(mockDeps.routerPush).toHaveBeenCalledWith({
+      query: { aas: 'https://public.example/shells/aas-1' },
+    })
+  })
+
+  it('uses the enriched descriptor path when available', async () => {
+    const { jumpToAasByAasDescriptor } = useJumpHandling()
+    await jumpToAasByAasDescriptor({ id: 'aas-1', path: 'https://public.example/shells/aas-1' })
+
+    expect(mockDeps.resolveDescriptorEndpoint).not.toHaveBeenCalled()
+    expect(mockDeps.routerPush).toHaveBeenCalledWith({
+      query: { aas: 'https://public.example/shells/aas-1' },
+    })
+  })
+
+  it('warns instead of navigating when a descriptor advertises no AAS endpoint', async () => {
+    mockDeps.resolveDescriptorEndpoint.mockReturnValue('')
+
+    const { jumpToAasByAasDescriptor } = useJumpHandling()
+    await jumpToAasByAasDescriptor({ id: 'aas-1', path: '', endpoints: [] })
+
+    expect(mockDeps.getAasEndpointById).not.toHaveBeenCalled()
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+    expect(mockDeps.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({ color: 'warning' }))
+  })
+
+  it('warns instead of navigating when an AAS ID cannot be resolved', async () => {
+    mockDeps.getAasEndpointById.mockResolvedValue('')
+
+    const { jumpToAasById } = useJumpHandling()
+    await jumpToAasById('unknown-aas')
+
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+    expect(mockDeps.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({ color: 'warning' }))
+  })
+
+  it('warns when no AAS contains the referenced Submodel', async () => {
+    mockDeps.getEndpoints.mockResolvedValue({
+      aasEndpoint: '',
+      smEndpoint: 'https://example.test/submodels/sm-1',
+      smePath: '',
+    })
+    mockDeps.fetchSm.mockResolvedValue({ id: 'sm-1' })
+    mockDeps.fetchAasDescriptorList.mockResolvedValue([])
+    mockDeps.fetchAasList.mockResolvedValue([])
+
+    const { jumpToReference } = useJumpHandling()
+    await jumpToReference({ type: 'ModelReference', keys: [{ type: 'Submodel', value: 'sm-1' }] })
+
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+    expect(mockDeps.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({ color: 'warning' }))
+  })
+
+  it('does not warn after a successful navigation', async () => {
+    const { jumpToReference } = useJumpHandling()
+    await jumpToReference({ type: 'ModelReference', keys: [] })
+
+    expect(mockDeps.routerPush).toHaveBeenCalledTimes(1)
+    expect(mockDeps.dispatchSnackbar).not.toHaveBeenCalled()
   })
 })

@@ -5,7 +5,7 @@
       :class="semanticTitle && semanticTitle.trim().length > 0 && !small ? '' : 'pa-0'"
     >
       <!-- Tooltip with SemanticId -->
-      <v-tooltip activator="parent" open-delay="600" transition="slide-x-transition">
+      <v-tooltip activator="parent" transition="slide-x-transition">
         <div v-for="(semanticId, i) in semanticIdObject.keys" :key="i" class="text-body-small">
           <span class="font-weight-bold">{{ '(' + semanticId.type + ') ' }}</span>{{ semanticId.value }}
         </div>

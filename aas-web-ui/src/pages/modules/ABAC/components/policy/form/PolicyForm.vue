@@ -60,7 +60,7 @@
               @click="onRemoveDefinition(item.index)"
             />
 
-            <v-tooltip activator="parent" location="top" open-delay="600">{{ definitionUsageHint(item.index) || t('forms.list.remove') }}</v-tooltip>
+            <v-tooltip activator="parent" location="top">{{ definitionUsageHint(item.index) || t('forms.list.remove') }}</v-tooltip>
           </span>
 
         </template>
@@ -119,7 +119,7 @@
             @click="removeRule(index)"
           >
             <v-icon :icon="ICONS.REMOVE" />
-            <v-tooltip activator="parent" location="top" open-delay="600">{{ t('forms.list.remove') }}</v-tooltip>
+            <v-tooltip activator="parent" location="top">{{ t('forms.list.remove') }}</v-tooltip>
           </v-btn>
 
         </template>
