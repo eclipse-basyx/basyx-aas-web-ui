@@ -23,15 +23,19 @@
               fileObject.contentType ? fileObject.contentType : 'no-mime'
             }}</v-chip>
           </v-list-item-title>
-          <!-- Donwload File Button -->
+          <!-- Download File Button -->
           <template #append>
             <v-btn
-              v-if="fileObject.value && !operationOwned"
+              v-if="!operationOwned && fileUrl.url"
+              :aria-busy="downloading"
               class="text-buttonText"
               color="primary"
-              :href="localPathValue"
+              :disabled="downloading"
+              :href="fileUrl.isExternal ? fileUrl.url : undefined"
+              :loading="downloading"
               size="small"
-              target="_blank"
+              :target="fileUrl.isExternal ? '_blank' : undefined"
+              @click="downloadAttachment"
             >Download File</v-btn>
           </template>
         </v-list-item>
@@ -140,15 +144,18 @@
   const aasStore = useAASStore()
 
   const { fetchAndDispatchSme } = useSMEHandling()
-  const { valueBlob, determineContentType } = useSMEFile()
+  const { valueUrl, downloadFile, determineContentType } = useSMEFile()
   const { patchRequest } = useRequestHandling()
   const { putAttachmentFile, putSubmodelElement, fetchSme } = useSMRepositoryClient()
 
   const newPathValue = ref<string>('')
   const newFile = ref<File | null>(null) // File Object to Upload
-  const localPathValue = ref<string>('') // Path to the File when it is embedded to the AAS
   const isFocused = ref<boolean>(false) // boolean to check if the input field is focused
 
+  const pendingDownloads = reactive(new Set<string>())
+
+  const fileUrl = computed(() => valueUrl(props.fileObject))
+  const downloading = computed(() => pendingDownloads.has(fileUrl.value.url))
   const selectedNode = computed(() => aasStore.getSelectedNode)
 
   watch(
@@ -157,7 +164,6 @@
       if (newNode) {
         // Reset input values when selectedNode changes
         newPathValue.value = ''
-        localPathValue.value = ''
       }
     },
     { deep: true },
@@ -165,21 +171,25 @@
 
   watch(
     () => props.fileObject,
-    async newFileObject => {
+    newFileObject => {
       if (newFileObject && !isFocused.value) {
         newPathValue.value = newFileObject.value
-        localPathValue.value = props.operationOwned ? '' : await valueBlob(newFileObject)
       }
     },
     { deep: true, immediate: true },
   )
 
-  onMounted(async () => {
-    if (props.fileObject) {
-      newPathValue.value = props.fileObject.value
-      localPathValue.value = props.operationOwned ? '' : await valueBlob(props.fileObject)
+  async function downloadAttachment (): Promise<void> {
+    const { url, isExternal } = fileUrl.value
+    if (!url || isExternal || pendingDownloads.has(url)) return
+
+    pendingDownloads.add(url)
+    try {
+      await downloadFile(props.fileObject)
+    } finally {
+      pendingDownloads.delete(url)
     }
-  })
+  }
 
   async function updatePath (): Promise<void> {
     // console.log("Update Path: " + this.newPathValue);
