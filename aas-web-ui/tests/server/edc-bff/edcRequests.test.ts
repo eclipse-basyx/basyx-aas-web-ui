@@ -1096,7 +1096,7 @@ describe('EDC BFF request helpers', () => {
       if (urlString.endsWith('/management/v3/edrs/request')) {
         expect(JSON.parse(String(init?.body))).toEqual(buildCachedEdrQueryBody('data-asset', 'TEST_PARTICIPANT_ID'))
         return Response.json([
-          { transferProcessId: 'expired-transfer' },
+          { transferProcessId: 'expired-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' },
           {
             transferProcessId: 'cached-transfer',
             assetId: 'data-asset',
@@ -1148,7 +1148,9 @@ describe('EDC BFF request helpers', () => {
         return Response.json({ '@id': 'data-negotiation-1' })
       }
       if (urlString.endsWith('/management/v3/edrs/request')) {
-        return Response.json([{ transferProcessId: isCachedEdrLookup(init) ? 'terminated-transfer' : 'data-transfer-1' }])
+        return Response.json([isCachedEdrLookup(init)
+          ? { transferProcessId: 'terminated-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' }
+          : { transferProcessId: 'data-transfer-1' }])
       }
       if (urlString.endsWith('/management/v3/edrs/terminated-transfer/dataaddress?auto_refresh=true')) {
         return Response.json([{ message: 'Transfer process terminated-transfer is TERMINATED' }], { status: 409 })
@@ -1168,13 +1170,103 @@ describe('EDC BFF request helpers', () => {
     expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
   })
 
-  it('reports a failed lookup of cached EDRs instead of negotiating', async () => {
-    const fetchMock = vi.fn(async () => Response.json([{ message: 'Invalid query' }], { status: 400 }))
+  /** A fetch of the EDC that negotiates `data-asset` as `data-negotiation-1`, with the answer of the cached EDR lookup given */
+  function negotiatingFetch (cachedEdrLookup: () => Response | Promise<Response>, dataAddresses: Record<string, () => Response | Promise<Response>> = {}) {
+    return vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/edrs/request') && isCachedEdrLookup(init)) {
+        return cachedEdrLookup()
+      }
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'data-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        return Response.json([{ transferProcessId: 'data-transfer-1', contractNegotiationId: 'data-negotiation-1', assetId: 'data-asset' }])
+      }
+      const transferProcessId = urlString.match(/\/management\/v3\/edrs\/([^/]+)\/dataaddress/)?.[1]
+      if (transferProcessId && dataAddresses[transferProcessId]) {
+        return dataAddresses[transferProcessId]()
+      }
+      if (transferProcessId === 'data-transfer-1') {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_DATA_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        return Response.json({ temperature: 42 })
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+  }
 
-    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch }))
-      .rejects
-      .toMatchObject({ status: 502, message: 'EDC EDR lookup failed (400)', details: 'Invalid query' })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+  it.each([
+    ['refused', () => Response.json([{ message: 'Invalid query' }], { status: 400 }), '400: Invalid query'],
+    ['unreachable', () => Promise.reject(new TypeError('fetch failed')), '500: fetch failed'],
+    ['timed out', () => Promise.reject(new DOMException('The operation was aborted', 'AbortError')), 'Request to EDC timed out'],
+  ])('negotiates the asset when the lookup of cached EDRs is %s, and warns', async (_, cachedEdrLookup, reason) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchMock = negotiatingFetch(cachedEdrLookup)
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`EDR lookup of EDC proxy "default" failed (${reason}), negotiating the asset instead`))
+    vi.restoreAllMocks()
+  })
+
+  it('skips cached EDRs of another asset or provider, and those that don\'t name them', async () => {
+    const fetchMock = negotiatingFetch(() => Response.json([
+      { transferProcessId: 'other-asset', assetId: 'other-asset', providerId: 'TEST_PARTICIPANT_ID' },
+      { transferProcessId: 'other-provider', assetId: 'data-asset', providerId: 'OTHER_PARTICIPANT_ID' },
+      { transferProcessId: 'unnamed' },
+    ]))
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/edrs\/(other-asset|other-provider|unnamed)\//), expect.anything())
+  })
+
+  it('tries the next cached EDR when refreshing one times out', async () => {
+    const fetchMock = negotiatingFetch(
+      () => Response.json([
+        { transferProcessId: 'slow-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' },
+        { transferProcessId: 'cached-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' },
+      ]),
+      {
+        // The timeout of a single EDC request aborts it, but not the transfer
+        'slow-transfer': () => Promise.reject(new DOMException('The operation was aborted', 'AbortError')),
+        'cached-transfer': () => Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_CACHED_AUTHORIZATION' }),
+      },
+    )
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ transferProcessId: 'cached-transfer' })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/v3\/edrs$/), expect.anything())
+  })
+
+  it('takes only the EDR of the negotiation and asset when polling after a negotiation', async () => {
+    const fetchMock = negotiatingFetch(() => Response.json([]))
+    const negotiatedFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/management/v3/edrs/request') && !isCachedEdrLookup(init)) {
+        return Response.json([
+          { transferProcessId: 'other-negotiation', contractNegotiationId: 'data-negotiation-0', assetId: 'data-asset' },
+          { transferProcessId: 'other-asset', contractNegotiationId: 'data-negotiation-1', assetId: 'other-asset' },
+          { transferProcessId: 'data-transfer-1', contractNegotiationId: 'data-negotiation-1', assetId: 'data-asset' },
+        ])
+      }
+      return fetchMock(url, init)
+    })
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: negotiatedFetch as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ transferProcessId: 'data-transfer-1' })
   })
 
   it('checks the partner of a data transfer before looking up a cached EDR', async () => {

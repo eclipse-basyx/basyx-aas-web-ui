@@ -375,7 +375,10 @@ longest transfer as well.
 by `assetId` and `providerId`, newest first) and negotiate only if none of them can be refreshed anymore, e.g. after
 the partner terminated its transfer process. Every negotiation adds a contract agreement on both connectors, and the
 partner can't delete an asset that has one. The EDR names the partner by its BPN only: if one partner runs several
-connectors offering the same asset ID, an EDR of another of its connectors may be reused.
+connectors offering the same asset ID, an EDR of another of its connectors may be reused. EDRs that name another asset
+or partner, or none, are skipped. If your EDC refuses the lookup, e.g. as it doesn't know the filter or the sort, the
+BFF negotiates and logs `EDR lookup of EDC proxy "<id>" failed (…), negotiating the asset instead`: then every transfer
+adds a contract agreement.
 
 When the client closes the connection before the answer, e.g. because a proxy timed out, the BFF stops the transfer:
 it polls no more and sends nothing more to the EDC or the data plane. A push that was already posted to the data plane

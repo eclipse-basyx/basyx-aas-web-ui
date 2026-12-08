@@ -770,8 +770,11 @@ function isAbortError (error: unknown): boolean {
 }
 
 function describeFetchError (error: unknown): string {
+  if (isAbortError(error)) {
+    return 'Request to EDC timed out'
+  }
   if (error instanceof Error) {
-    return error.name === 'AbortError' ? 'Request to EDC timed out' : error.message
+    return error.message
   }
   return 'Unknown error while forwarding request to EDC'
 }
@@ -918,7 +921,7 @@ async function ensureAssetAccess (
   // Checked before the lookup as well: a reused EDR skips the catalog request, which checks it otherwise
   assertCounterPartyAddressAllowed(proxy, counterPartyAddress)
 
-  const cachedAccess = await findCachedEdrAccess(proxy, assetId, counterPartyId, transferFetch(options))
+  const cachedAccess = await findCachedEdrAccess(proxy, assetId, counterPartyId, options)
   if (cachedAccess) {
     return cachedAccess
   }
@@ -946,23 +949,41 @@ async function ensureAssetAccess (
  * refreshed, or undefined if there is none, e.g. as its transfer process was terminated or its contract has expired.
  * The EDR names the provider by its participant ID only, not by its DSP address: if several connectors of one participant
  * offer the same asset ID, the EDR of another one of them may be reused.
+ * Reusing an EDR only saves a negotiation, so a failed lookup or refresh negotiates instead. Only an aborted transfer ends here.
  */
 async function findCachedEdrAccess (
   proxy: EdcProxyConfig,
   assetId: string,
   providerId: string,
-  fetchFn: typeof fetch,
+  options: EdcTransferOptions,
 ): Promise<EdcTransferAccess | undefined> {
-  const edrResponse = await forwardToEdc(
-    proxy,
-    'POST',
-    '/v3/edrs/request',
-    buildCachedEdrQueryBody(assetId, providerId),
-    fetchFn,
-  )
-  assertSuccessfulEdcResponse(edrResponse, 'EDC EDR lookup failed')
+  const fetchFn = transferFetch(options)
+  let edrResponse: EdcForwardResult
+  try {
+    edrResponse = await forwardToEdc(
+      proxy,
+      'POST',
+      '/v3/edrs/request',
+      buildCachedEdrQueryBody(assetId, providerId),
+      fetchFn,
+    )
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return warnNoCachedEdr(proxy, describeFetchError(error))
+  }
+  // E.g. an EDC that doesn't know the filter or the sort of the query: negotiating still works
+  if (edrResponse.status < 200 || edrResponse.status >= 300) {
+    return warnNoCachedEdr(proxy, [String(edrResponse.status), getEdcErrorDetails(edrResponse.data)].filter(Boolean).join(': '))
+  }
 
   for (const edrEntry of asArray<Record<string, unknown>>(edrResponse.data)) {
+    // An EDC that ignores the filter returns EDRs of other assets or providers, whose data address would get the data
+    if (trimString(edrEntry.assetId) !== assetId || trimString(edrEntry.providerId) !== providerId) {
+      continue
+    }
+
     const transferProcessId = edrTransferProcessId(edrEntry)
     if (!transferProcessId) {
       continue
@@ -972,17 +993,17 @@ async function findCachedEdrAccess (
     try {
       dataAddress = await getDataAddress(proxy, transferProcessId, fetchFn)
     } catch (error) {
-      if (isAbortError(error)) {
+      if (options.signal?.aborted) {
         throw error
       }
-      continue // Can't be refreshed anymore: try the next one, then negotiate
+      continue // Can't be refreshed anymore, or the EDC timed out: try the next one, then negotiate
     }
 
     return {
       dataAddress,
       metadata: {
-        assetId: trimString(edrEntry.assetId) || assetId,
-        providerId: trimString(edrEntry.providerId) || providerId,
+        assetId,
+        providerId,
         agreementId: trimString(edrEntry.agreementId) || undefined,
         contractNegotiationId: trimString(edrEntry.contractNegotiationId) || undefined,
         transferProcessId,
@@ -990,6 +1011,12 @@ async function findCachedEdrAccess (
     }
   }
 
+  return undefined
+}
+
+// Logged, as a lookup that always fails would negotiate a new contract on every transfer
+function warnNoCachedEdr (proxy: EdcProxyConfig, reason: string): undefined {
+  console.warn(`Catena-X EDC BFF: EDR lookup of EDC proxy "${proxy.id}" failed (${reason}), negotiating the asset instead`)
   return undefined
 }
 
@@ -1015,6 +1042,7 @@ async function negotiateEdrAccess (
   const edrEntry = await pollEdrEntry(
     proxy,
     contractNegotiationId,
+    offer.assetId,
     fetchFn,
     options.pollingAttempts ?? proxy.edrPollingAttempts,
     options.pollingIntervalMs ?? proxy.edrPollingIntervalMs,
@@ -1062,6 +1090,7 @@ function getEdcErrorDetails (data: unknown): string | undefined {
 async function pollEdrEntry (
   proxy: EdcProxyConfig,
   contractNegotiationId: string,
+  assetId: string,
   fetchFn: typeof fetch,
   attempts: number,
   intervalMs: number,
@@ -1079,7 +1108,9 @@ async function pollEdrEntry (
     )
     assertSuccessfulEdcResponse(edrResponse, 'EDC EDR lookup failed')
 
-    const edrEntry = asArray<Record<string, unknown>>(edrResponse.data)[0]
+    // The query filters by the negotiation, so an entry may leave out these fields, but one of another negotiation or asset doesn't count
+    const edrEntry = asArray<Record<string, unknown>>(edrResponse.data).find(entry =>
+      matchesIfSet(entry.contractNegotiationId, contractNegotiationId) && matchesIfSet(entry.assetId, assetId))
     if (edrEntry) {
       return edrEntry
     }
@@ -1090,6 +1121,11 @@ async function pollEdrEntry (
   }
 
   throw createHttpError('EDC EDR was not available before polling timed out', 504)
+}
+
+function matchesIfSet (value: unknown, expected: string): boolean {
+  const normalizedValue = trimString(value)
+  return normalizedValue === '' || normalizedValue === expected
 }
 
 async function getDataAddress (
