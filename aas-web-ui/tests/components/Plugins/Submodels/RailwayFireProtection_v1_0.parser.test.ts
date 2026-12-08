@@ -215,6 +215,46 @@ describe('resolveReportLink', () => {
     expect(resolveReportLink(reference, sm, reports, 0)).toMatchObject({ status: 'resolved', reportIndex: 0, note: '' })
   })
 
+  it('resolves a reference to a fragment of the file of a report to that report (AASd-127)', () => {
+    const reference = modelReference(
+      ['Submodel', SUBMODEL_ID],
+      ['SubmodelElementCollection', 'FireProtectionCertificates'],
+      ['SubmodelElementList', 'Reports'],
+      ['SubmodelElementCollection', '0'],
+      ['File', 'ReportFile'],
+      ['FragmentReference', 'page=3'],
+    )
+    expect(resolveReportLink(reference, sm, reports, 0)).toMatchObject({ status: 'resolved', reportIndex: 0, note: '' })
+  })
+
+  it('resolves a reference to a fragment of a Blob in a report to that report', () => {
+    const withBlob = syntheticSubmodel()
+    const blobReports = withBlob.submodelElements[0].value[1].value
+    blobReports[1].value.push({ idShort: 'ReportBlob', modelType: 'Blob', contentType: 'application/pdf', value: '' })
+    const reference = modelReference(
+      ['Submodel', SUBMODEL_ID],
+      ['SubmodelElementCollection', 'FireProtectionCertificates'],
+      ['SubmodelElementList', 'Reports'],
+      ['SubmodelElementCollection', '1'],
+      ['Blob', 'ReportBlob'],
+      ['FragmentReference', 'page=1'],
+    )
+    expect(resolveReportLink(reference, withBlob, blobReports, 0)).toMatchObject({ status: 'resolved', reportIndex: 1, note: '' })
+  })
+
+  it('does not follow a fragment of an element that is no File or Blob', () => {
+    const reference = modelReference(
+      ['Submodel', SUBMODEL_ID],
+      ['SubmodelElementCollection', 'FireProtectionCertificates'],
+      ['SubmodelElementList', 'Reports'],
+      ['SubmodelElementCollection', '0'],
+      ['FragmentReference', 'page=3'],
+    )
+    const link = resolveReportLink(reference, sm, reports, 0)
+    expect(link).toMatchObject({ status: 'repaired', reportIndex: 0 })
+    expect(link.note).toContain('“page=3” was not found in “ReportA”')
+  })
+
   it('repairs a broken key path from the key after Reports', () => {
     const reference = modelReference(
       ['Submodel', SUBMODEL_ID],

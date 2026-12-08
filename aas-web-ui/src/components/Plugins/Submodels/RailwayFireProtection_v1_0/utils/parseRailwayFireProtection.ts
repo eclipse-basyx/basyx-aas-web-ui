@@ -116,7 +116,8 @@ interface FollowedKeys {
 
 /**
  * Follows the keys of a ModelReference through the submodel. Returns the target element and the elements passed
- * on the way to it, or the key that could not be followed.
+ * on the way to it, or the key that could not be followed. A `FragmentReference` key after a `File` or `Blob`
+ * (AASd-127) names a part of its content, e.g. a page, so that File or Blob is the target.
  */
 function followKeys (
   keys: Key[],
@@ -126,6 +127,9 @@ function followKeys (
   const path: SubmodelElementLike[] = []
 
   for (const key of keys.slice(1)) {
+    if (key.type === 'FragmentReference' && (node?.modelType === 'File' || node?.modelType === 'Blob')) {
+      break
+    }
     const parentName = node?.idShort ?? ''
     const value = key.value ?? ''
     const elements = children(node)
