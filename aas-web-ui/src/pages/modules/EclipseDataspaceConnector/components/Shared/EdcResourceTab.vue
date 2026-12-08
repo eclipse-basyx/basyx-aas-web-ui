@@ -28,59 +28,13 @@
             @update:model-value="reloadForSearch()"
           />
 
-          <!-- Menu, only when the EDC BFF allows writes -->
-          <v-menu v-if="managementWritesAllowed">
-            <template #activator="{ props: menuProps }">
-              <v-btn
-                v-bind="menuProps"
-                class="mx-0"
-                icon="mdi-dots-vertical"
-                variant="plain"
-              />
-            </template>
-
-            <v-sheet border>
-              <v-list class="py-0" density="compact">
-
-                <!-- Create Dialogs -->
-                <v-tooltip
-                  v-for="createAction in createActions"
-                  :key="createAction.title"
-                  location="bottom"
-                >
-                  <template #activator="{ props: tooltipProps }">
-                    <v-list-item slim v-bind="tooltipProps" @click="createAction.onClick()">
-                      <template #prepend>
-                        <v-icon size="small">mdi-plus</v-icon>
-                      </template>
-                      {{ createAction.title }}
-                    </v-list-item>
-                  </template>
-
-                  <span>{{ createAction.tooltip }}</span>
-                </v-tooltip>
-
-              </v-list>
-            </v-sheet>
-          </v-menu>
-
-          <!-- Instead of the menu, when the EDC BFF allows no writes for this user, with the reason as tooltip -->
-          <v-tooltip
-            v-else-if="statusLoaded"
-            location="bottom"
-            max-width="400"
-            :text="readOnlyText"
-          >
-            <template #activator="{ props: tooltipProps }">
-              <v-icon
-                v-bind="tooltipProps"
-                :aria-label="readOnlyText"
-                class="mx-3"
-                icon="mdi-lock-outline"
-                size="small"
-              />
-            </template>
-          </v-tooltip>
+          <EdcResourceCreateMenu
+            :create-actions="createActions"
+            :label-plural="labelPlural"
+            :management-writes-allowed="managementWritesAllowed"
+            :proxy-id="edcProxyId"
+            :status-loaded="statusLoaded"
+          />
         </template>
 
         <!-- Optional filter below the search field, e.g. by asset type -->
@@ -219,6 +173,7 @@
   import { useLoadGeneration } from '@/composables/LoadGeneration'
   import { useSelectedEdcConfig } from '@/composables/SelectedEdcConfig'
   import DeleteEdcResourceDialog from '@/pages/modules/EclipseDataspaceConnector/components/Shared/DeleteEdcResourceDialog.vue'
+  import EdcResourceCreateMenu from '@/pages/modules/EclipseDataspaceConnector/components/Shared/EdcResourceCreateMenu.vue'
   import EdcResourceListDrawer from '@/pages/modules/EclipseDataspaceConnector/components/Shared/EdcResourceListDrawer.vue'
   import UpdateEdcResourceDialog from '@/pages/modules/EclipseDataspaceConnector/components/Shared/UpdateEdcResourceDialog.vue'
   import { type EdcVirtualScroll, useEdcPagedList } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
@@ -273,9 +228,6 @@
   // The list starts below the search (and filter), so its empty state moves up to the title height of the one on the right
   const emptyStateOffsetClass = computed(() => slots.filter ? 'mt-n9' : 'mt-n3')
   const failedEmptyStateOffsetClass = computed(() => slots.filter ? 'mt-n12' : 'mt-n6') // With icon and text, like the one on the right
-  // The BFF reports the permission of the signed-in user: the proxy's flag and, with JWT auth, one of its roles
-  const readOnlyText = computed(() => `Read-only: you may not create, edit or delete ${props.labelPlural} through the EDC proxy "${edcProxyId.value}". `
-    + 'The EDC BFF allows it when allowManagementWrites is set for this proxy and, with JWT auth, you have one of its managementWriteRoles.')
 
   // Composables that depend on the EDC proxy ID
   const { managementWritesAllowed, statusLoaded } = useEdcWritePermissions(edcProxyId)
