@@ -153,7 +153,7 @@ describe('EDC BFF server', () => {
     }
   })
 
-  it('returns redacted status for configured proxies and 404 for unknown proxies', async () => {
+  it('returns redacted status for configured proxies and 404 for unknown proxies in auth mode none', async () => {
     const config: EdcBffRuntimeConfig = {
       port: 0,
       auth: { mode: 'none', requiredRoles: [] },
@@ -772,6 +772,8 @@ describe('EDC BFF server', () => {
 
     const ownStatus = await send(`${baseUrl}/status`, ['tenant-a'])
     const otherStatus = await send(`${tenantBUrl}/status`, ['tenant-a'])
+    // An unknown proxy gets the same answer, so users can't find out which proxy IDs exist
+    const unknownStatus = await send(baseUrl.replace(/\/default$/, '/tenant-c/status'), ['tenant-a'])
     const otherQuery = await fetch(`${tenantBUrl}/assets/request`, {
       method: 'POST',
       headers: {
@@ -789,6 +791,10 @@ describe('EDC BFF server', () => {
       expect(response.status).toBe(403)
       await expect(response.json()).resolves.toMatchObject({ code: 'EDC_PROXY_READ_ROLE_MISSING' })
     }
+    expect(unknownStatus.status).toBe(403)
+    const unknownBody = await unknownStatus.json()
+    const otherBody = await (await send(`${tenantBUrl}/status`, ['tenant-a'])).json()
+    expect(JSON.stringify(unknownBody).replaceAll('tenant-c', 'tenant-b')).toBe(JSON.stringify(otherBody))
     expect(writeWithBothRoles.status).toBe(204)
     expect(upstream.requests.filter(request => request.url !== '/certs')).toMatchObject([
       { method: 'DELETE', url: '/management/v3/assets/a1' },

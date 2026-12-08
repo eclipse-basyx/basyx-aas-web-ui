@@ -180,6 +180,10 @@ async function handleRequest (
 
   const proxy = config.proxies.get(route.proxyId)
   if (!proxy) {
+    // With users, an unknown proxy gets the answer of a proxy the user may not read: a 404 would tell which proxy IDs exist
+    if (principal) {
+      throw createProxyReadRoleMissingError(route.proxyId)
+    }
     writeJsonResponse(response, 404, {
       status: 404,
       ...redactProxyConfig(undefined, route.proxyId, principal),
@@ -293,13 +297,18 @@ async function handleManagementResourceRoute (
  */
 function assertProxyReadAllowed (proxy: EdcProxyConfig, principal: EdcBffPrincipal | undefined): void {
   if (!isProxyReadAllowed(proxy, principal)) {
-    throw createHttpError(
-      'EDC proxy read role missing',
-      403,
-      `Using the EDC proxy "${proxy.id}" needs one of its readRoles.`,
-      'EDC_PROXY_READ_ROLE_MISSING',
-    )
+    throw createProxyReadRoleMissingError(proxy.id)
   }
+}
+
+// Also the answer for an unknown proxy in auth mode `jwt`, so the two can't be told apart
+function createProxyReadRoleMissingError (proxyId: string): ReturnType<typeof createHttpError> {
+  return createHttpError(
+    'EDC proxy read role missing',
+    403,
+    `Using the EDC proxy "${proxyId}" needs one of its readRoles.`,
+    'EDC_PROXY_READ_ROLE_MISSING',
+  )
 }
 
 /**

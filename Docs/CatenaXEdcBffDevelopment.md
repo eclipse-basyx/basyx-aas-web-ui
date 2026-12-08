@@ -255,7 +255,8 @@ flowchart TD
   token -- yes --> required{"One of CX_EDC_BFF_REQUIRED_ROLES?<br/>(when set)"}
   required -- no --> e403required["403 JWT_ROLE_MISSING"]
   required -- yes --> proxy{"Proxy {proxyId} configured?"}
-  proxy -- no --> e404["404"]
+  proxy -- "no, auth mode none" --> e404["404"]
+  proxy -- "no, jwt" --> e403readRole
   proxy -- yes --> readRole{"jwt: one of the proxy's readRoles?<br/>(when set)"}
   readRole -- no --> e403readRole["403 EDC_PROXY_READ_ROLE_MISSING"]
   readRole -- "yes, or auth mode none" --> kind{"What does the request do?"}
@@ -541,11 +542,11 @@ The BFF starts, but warns about a configuration that can't work:
 | 401 | `JWT_EXPIRED`, `JWT_NOT_ACTIVE_YET`, `INVALID_JWT_FORMAT`, `UNSUPPORTED_JWT_HEADER`, `JWT_SIGNING_KEY_NOT_FOUND`, `INVALID_JWT_SIGNATURE` | The token is not accepted. | Sign in again. Check that `CX_EDC_BFF_AUTH_JWKS_URL` belongs to the identity provider of the UI and that it signs with RS256. |
 | 403 | `JWT_ISSUER_MISMATCH`, `JWT_AUDIENCE_MISMATCH` | `iss` or `aud` of the token differ. | Check `CX_EDC_BFF_AUTH_ISSUER` and `CX_EDC_BFF_AUTH_AUDIENCE`. |
 | 403 | `JWT_ROLE_MISSING` | The token has none of `CX_EDC_BFF_REQUIRED_ROLES`. | Assign one of them to the user, as a realm role or a role of `CX_EDC_BFF_AUTH_CLIENT_ID`: roles of other clients and scopes don't count, see [Auth modes](#auth-modes). |
-| 403 | `EDC_PROXY_READ_ROLE_MISSING` | The proxy has `readRoles`, and the user has none of them. | Assign one of the proxy's `readRoles` to the user, or select the infrastructure of another proxy. |
+| 403 | `EDC_PROXY_READ_ROLE_MISSING` | The proxy has `readRoles`, and the user has none of them. With `jwt`, also a proxy that doesn't exist, so users can't find out which proxy IDs do. | Assign one of the proxy's `readRoles` to the user, or select the infrastructure of another proxy. Check that `catenaX.edc.proxyId` in `basyx-infra.yml` names a proxy of the BFF. |
 | 403 | `EDC_MANAGEMENT_WRITES_DISABLED`, `EDC_DATA_PUSH_DISABLED` | The write is not allowed for this proxy. | Set `allowManagementWrites` or `allowDataPush`, see [Writes](#writes). |
 | 403 | `EDC_MANAGEMENT_WRITE_ROLE_MISSING`, `EDC_DATA_PUSH_ROLE_MISSING` | The write is allowed, but the user has none of the proxy's roles for it. | Assign one of `managementWriteRoles` or `dataPushRoles` to the user. |
 | 400 | `EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED` | The partner's DSP endpoint is not on the allowlist. | Add its prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. |
-| 404 | Body with `"configured": false` | No proxy with the `proxyId` of the infrastructure. | Match `catenaX.edc.proxyId` in `basyx-infra.yml` to a proxy of the BFF. |
+| 404 | Body with `"configured": false` | Auth mode `none`: no proxy with the `proxyId` of the infrastructure. | Match `catenaX.edc.proxyId` in `basyx-infra.yml` to a proxy of the BFF. |
 | 500 | `Could not fetch JWKS: …`, `Could not parse JWKS` | The BFF can't load the signing keys. | Check `CX_EDC_BFF_AUTH_JWKS_URL` and that the BFF can reach it. |
 | 502 | `EDC_MANAGEMENT_API_UNAUTHORIZED` | The EDC answered the Management API request with 401 or 403. The BFF doesn't pass these on, as the UI would ask the user to sign in again. | Check the API key of the proxy and its header (`CX_EDC_DEFAULT_API_KEY`, `CX_EDC_DEFAULT_API_KEY_HEADER`). |
 | 502 | `DATA_PLANE_ADDRESS_NOT_ALLOWED` | The partner's data plane is not on the allowlist. | Add the origin named in `details` to `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`. |
