@@ -327,7 +327,10 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     }
 
     if (is403Error && hasAuth && !isolateAuthenticationFailures) {
-      showAccessDeniedSnackbar(requestInfrastructure?.id, responseDetails)
+      // Only a client that knows the error format of its server shows the reason, e.g. the EDC client: other servers
+      // answer a 403 with technical fields (status, route, timestamp) that don't tell the user anything
+      const showsReason = (errorHandlingOptions.formatErrorDetails ?? defaultErrorOptions.formatErrorDetails) !== undefined
+      showAccessDeniedSnackbar(requestInfrastructure?.id, showsReason ? responseDetails : undefined)
       return { success: false, status: statusCode, details: errorMessage }
     }
 
@@ -341,6 +344,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
   /**
    * Shows that the infrastructure refused a request, once per infrastructure while the message is shown.
    * The reason of the response, e.g. the missing role, tells the user whom to ask; without one, a general text.
+   * Only clients with `formatErrorDetails` pass a reason.
    */
   function showAccessDeniedSnackbar (infrastructureId: string | undefined, responseDetails: string | undefined): void {
     const currentSnackbar = navigationStore.getSnackbar

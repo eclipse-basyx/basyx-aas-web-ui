@@ -362,7 +362,29 @@ describe('RequestHandling.ts', () => {
     )
   })
 
-  it('shows the reason of a 403 from the response body, e.g. the missing role', async () => {
+  it('keeps the general text for a 403 of a client without formatErrorDetails, e.g. a Spring error body', async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      Response.json({
+        timestamp: '2026-12-08T12:00:00.000+00:00',
+        status: 403,
+        error: 'Forbidden',
+        path: '/shells',
+      }, { status: 403 }),
+    ) as unknown as typeof fetch
+
+    const { useRequestHandling } = await import('@/composables/RequestHandling')
+    const { getRequest } = useRequestHandling()
+
+    const response = await getRequest('/shells', 'fetching AAS', false)
+
+    expect(response).toEqual(expect.objectContaining({ success: false, status: 403 }))
+    expect(mockDeps.dispatchSnackbar).toHaveBeenCalledWith(expect.objectContaining({
+      baseError: 'Access denied!',
+      extendedError: 'You are not allowed to perform this action.',
+    }))
+  })
+
+  it('shows the reason of a 403 from the response body for a client with formatErrorDetails, e.g. the missing role', async () => {
     global.fetch = vi.fn().mockResolvedValue(
       Response.json({
         error: 'EDC proxy read role missing',
@@ -373,7 +395,8 @@ describe('RequestHandling.ts', () => {
     ) as unknown as typeof fetch
 
     const { useRequestHandling } = await import('@/composables/RequestHandling')
-    const { getRequest } = useRequestHandling()
+    // Like the EDC client, which knows the error format of its server
+    const { getRequest } = useRequestHandling({ formatErrorDetails: () => undefined })
 
     const response = await getRequest('/api/catena-x/edc/tenant-b/status', 'fetching EDC proxy status', true)
 
