@@ -1,5 +1,53 @@
+function mediaTypeEssence (contentType: string): string {
+  return contentType.split(';', 1)[0].trim().toLowerCase()
+}
+
 export function isPdfContentType (contentType: unknown): boolean {
-  return typeof contentType === 'string' && contentType.split(';', 1)[0].trim().toLowerCase() === 'application/pdf'
+  return typeof contentType === 'string' && mediaTypeEssence(contentType) === 'application/pdf'
+}
+
+export function isSvgContentType (contentType: unknown): boolean {
+  return typeof contentType === 'string' && mediaTypeEssence(contentType) === 'image/svg+xml'
+}
+
+/** Returns the media type of a PNG, JPEG, GIF or WebP image from its first 12 bytes, or undefined for anything else. */
+export function rasterImageType (bytes: Uint8Array): string | undefined {
+  const ascii = (start: number, end: number) => String.fromCodePoint(...bytes.subarray(start, end))
+  if (bytes[0] === 0x89 && ascii(1, 8) === 'PNG\r\n\u001A\n') {
+    return 'image/png'
+  }
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+    return 'image/jpeg'
+  }
+  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') {
+    return 'image/gif'
+  }
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
+    return 'image/webp'
+  }
+}
+
+/** Returns the media type of a Blob that holds a PNG, JPEG, GIF or WebP image, or undefined for anything else. */
+export async function rasterImageBlobType (blob: Blob): Promise<string | undefined> {
+  return rasterImageType(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+}
+
+/**
+ * Returns the SVG bytes as a data URL. Unlike an object URL, a data URL has an opaque origin,
+ * so script in the SVG cannot reach the Web UI even if the image is opened as a document.
+ */
+export function svgDataUrl (bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x80_00) {
+    binary += String.fromCodePoint(...bytes.subarray(i, i + 0x80_00))
+  }
+  return `data:image/svg+xml;base64,${btoa(binary)}`
+}
+
+/** Returns the essence of a single, well-formed video media type, or undefined for anything else (lists, parameters only, other types). */
+export function videoContentType (contentType: string): string | undefined {
+  const essence = mediaTypeEssence(contentType)
+  return /^video\/[\w.+-]+$/.test(essence) ? essence : undefined
 }
 
 export function mimeToExtension (mimeType: string): string {

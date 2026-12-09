@@ -43,7 +43,7 @@
     rounded
   >
     <v-img
-      v-if="!errorLoadingImage"
+      v-if="blobPreviewPath && !errorLoadingImage"
       contain
       max-height="100%"
       max-width="100%"
@@ -107,6 +107,7 @@
 </template>
 
 <script lang="ts" setup>
+  import { isSvgContentType, rasterImageType, svgDataUrl } from '@/utils/FileHandling'
 
   const props = defineProps<{
     content: Uint8Array | null
@@ -227,13 +228,26 @@
     }
   })
 
+  // Object URLs share the Web UI origin, so only raster images get one, with the media type of their bytes.
+  // SVG gets a data URL, which has an opaque origin.
   const blobPreviewPath = computed(() => {
     if (contentValue.value === null || !contentTypeValue.value.includes('image')) {
       return ''
     }
-    const uint8Array = new Uint8Array(contentValue.value)
-    const blob = new Blob([uint8Array], { type: contentTypeValue.value })
-    return URL.createObjectURL(blob)
+    const bytes = new Uint8Array(contentValue.value)
+    const type = rasterImageType(bytes)
+    if (type) {
+      return URL.createObjectURL(new Blob([bytes], { type }))
+    }
+    return isSvgContentType(contentTypeValue.value) ? svgDataUrl(bytes) : ''
+  })
+
+  watch(blobPreviewPath, (_, oldUrl) => {
+    if (oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl)
+  })
+
+  onBeforeUnmount(() => {
+    if (blobPreviewPath.value.startsWith('blob:')) URL.revokeObjectURL(blobPreviewPath.value)
   })
 
   async function convertToBlob (file: File | undefined): Promise<void> {

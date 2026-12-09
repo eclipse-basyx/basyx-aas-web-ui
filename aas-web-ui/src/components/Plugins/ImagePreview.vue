@@ -2,25 +2,16 @@
   <v-container class="pa-0" fluid>
     <v-card>
       <v-img
-        v-if="imageUrl.length > 0"
+        v-if="imageUrl"
         contain
         max-height="100%"
         max-width="100%"
         :src="imageUrl"
         @error="errorLoadingImage = true"
       />
-
-      <v-img
-        v-else
-        contain
-        max-height="100%"
-        max-width="100%"
-        :src="Base64Image"
-        @error="errorLoadingImage = true"
-      />
       <!-- Error Message -->
       <v-alert
-        v-if="errorLoadingImage"
+        v-if="errorLoadingImage || (!imageUrl && !loading)"
         density="compact"
         text="No Image found at given Path!"
         type="warning"
@@ -33,47 +24,39 @@
 <script lang="ts" setup>
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
 
-  // Composables
+  const props = defineProps<{ submodelElementData: { modelType?: string, contentType?: string, path?: string, value?: unknown } }>()
   const { valueBlob } = useSMEFile()
-
-  // Properties
-  const props = defineProps({
-    submodelElementData: {
-      type: Object as any,
-      default: {} as any,
-    },
-  })
-
-  // Data
-  const Base64Image = ref('') // Base64 Image String
-  const imageUrl = ref('') // Image URL
+  const imageUrl = ref('')
+  const loading = ref(false)
   const errorLoadingImage = ref(false)
 
-  // Watchers
-  watch(
-    () => props.submodelElementData,
-    () => {
-      initialize()
-    },
-  )
+  watchEffect(async onCleanup => {
+    let active = true
+    let url = ''
+    onCleanup(() => {
+      active = false
+      if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+    })
 
-  onMounted(() => {
-    initialize()
-  })
-
-  async function initialize (): Promise<void> {
-    Base64Image.value = ''
     imageUrl.value = ''
-    if (props.submodelElementData.modelType === 'File') {
-      Base64Image.value = await valueBlob(props.submodelElementData)
-    } else if (props.submodelElementData.modelType == 'Blob') {
-      getDecodedImageBlob()
-    }
     errorLoadingImage.value = false
-  }
-
-  function getDecodedImageBlob (): void {
-    const decodedValue = atob(props.submodelElementData.value)
-    Base64Image.value = `data:${props.submodelElementData.contentType};base64,${decodedValue}`
-  }
+    loading.value = true
+    const element = props.submodelElementData
+    try {
+      if (element.modelType === 'File') {
+        url = await valueBlob(element)
+        if (!active) {
+          if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+          return
+        }
+      } else if (element.modelType === 'Blob' && typeof element.value === 'string') {
+        url = `data:${element.contentType};base64,${atob(element.value)}`
+      }
+      imageUrl.value = url
+    } catch {
+      // Invalid base64 has no preview.
+    } finally {
+      if (active) loading.value = false
+    }
+  })
 </script>
