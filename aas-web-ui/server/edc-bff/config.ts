@@ -1,11 +1,13 @@
 import type {
   EdcBffAuthConfig,
   EdcBffAuthMode,
+  EdcBffPrincipal,
   EdcBffRuntimeConfig,
   EdcProxyConfig,
   RedactedEdcProxyConfig,
 } from './types.js'
 import { readFileSync } from 'node:fs'
+import { hasAnyRole } from './auth.js'
 
 type Env = NodeJS.ProcessEnv
 type FileReader = (path: string, encoding: BufferEncoding) => string
@@ -19,10 +21,46 @@ interface RawProxyConfig {
   dspEndpoint?: unknown
   dataPlaneProxyUrl?: unknown
   allowedCounterPartyAddresses?: unknown
+  allowedDataPlaneAddresses?: unknown
   allowInsecureCounterPartyAddresses?: unknown
+  readRoles?: unknown
+  allowManagementWrites?: unknown
+  managementWriteRoles?: unknown
+  allowDataPush?: unknown
+  dataPushRoles?: unknown
   requestTimeoutMs?: unknown
   edrPollingAttempts?: unknown
   edrPollingIntervalMs?: unknown
+}
+
+// What each key of a proxy in the JSON config may hold. A key the BFF doesn't know, or a value of another type,
+// stops the start: a typo like `readrole` would otherwise leave the proxy open to every user
+const proxyKeyTypes = {
+  id: 'string',
+  managementUrl: 'string',
+  apiKey: 'string',
+  apiKeyHeader: 'string',
+  participantId: 'string',
+  dspEndpoint: 'string',
+  dataPlaneProxyUrl: 'string',
+  allowedCounterPartyAddresses: 'stringList',
+  allowedDataPlaneAddresses: 'stringList',
+  allowInsecureCounterPartyAddresses: 'boolean',
+  readRoles: 'stringList',
+  allowManagementWrites: 'boolean',
+  managementWriteRoles: 'stringList',
+  allowDataPush: 'boolean',
+  dataPushRoles: 'stringList',
+  requestTimeoutMs: 'integer',
+  edrPollingAttempts: 'integer',
+  edrPollingIntervalMs: 'integer',
+} as const satisfies Record<keyof RawProxyConfig, string>
+
+const proxyValueTypeTexts: Record<(typeof proxyKeyTypes)[keyof typeof proxyKeyTypes], string> = {
+  string: 'a string',
+  stringList: 'a string or a list of strings',
+  boolean: 'true or false',
+  integer: 'an integer',
 }
 
 interface RawProxyConfigDocument {
@@ -45,6 +83,7 @@ export function loadRuntimeConfig (
 ): EdcBffRuntimeConfig {
   const auth = loadAuthConfig(env)
   const proxies = loadProxyConfigMap(env, readFile)
+  assertWriteRolesConfigured(auth, proxies)
 
   return {
     port: parseInteger(env.CX_EDC_BFF_PORT, 3001, 1, 65_535),
@@ -55,10 +94,13 @@ export function loadRuntimeConfig (
 
 export function loadAuthConfig (env: Env = process.env): EdcBffAuthConfig {
   const mode = normalizeAuthMode(env.CX_EDC_BFF_AUTH_MODE)
+  const audience = trimToUndefined(env.CX_EDC_BFF_AUTH_AUDIENCE)
   const auth: EdcBffAuthConfig = {
     mode,
     issuer: trimToUndefined(env.CX_EDC_BFF_AUTH_ISSUER),
-    audience: trimToUndefined(env.CX_EDC_BFF_AUTH_AUDIENCE),
+    audience,
+    // The client whose roles count, by default the audience the tokens are issued for
+    clientId: trimToUndefined(env.CX_EDC_BFF_AUTH_CLIENT_ID) ?? audience,
     jwksUrl: trimToUndefined(env.CX_EDC_BFF_AUTH_JWKS_URL),
     requiredRoles: splitCsv(env.CX_EDC_BFF_REQUIRED_ROLES),
   }
@@ -70,6 +112,53 @@ export function loadAuthConfig (env: Env = process.env): EdcBffAuthConfig {
   return auth
 }
 
+/**
+ * In auth mode `jwt`, a write flag without roles would let every user with a valid token write through the proxy,
+ * and the proxy ID comes from the browser. So the BFF doesn't start with such a proxy.
+ */
+function assertWriteRolesConfigured (auth: EdcBffAuthConfig, proxies: Map<string, EdcProxyConfig>): void {
+  if (auth.mode !== 'jwt') {
+    return
+  }
+
+  for (const proxy of proxies.values()) {
+    if (proxy.allowManagementWrites && proxy.managementWriteRoles.length === 0) {
+      throw new Error(`EDC proxy "${proxy.id}" sets allowManagementWrites without managementWriteRoles, which CX_EDC_BFF_AUTH_MODE=jwt requires`)
+    }
+    if (proxy.allowDataPush && proxy.dataPushRoles.length === 0) {
+      throw new Error(`EDC proxy "${proxy.id}" sets allowDataPush without dataPushRoles, which CX_EDC_BFF_AUTH_MODE=jwt requires`)
+    }
+  }
+}
+
+/**
+ * Warnings about a configuration the BFF starts with, but that doesn't work or isn't safe as intended.
+ * A proxy without a data plane allowlist starts, but every DTR, Submodel and data transfer fails with
+ * `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`, e.g. after an upgrade from a version without the allowlist.
+ * A write flag in auth mode `none` allows that write to every client that reaches the BFF. Local development
+ * uses it on purpose, so it is no startup error.
+ */
+export function getConfigWarnings (config: EdcBffRuntimeConfig): string[] {
+  return [...config.proxies.values()].flatMap(proxy => [
+    ...(proxy.allowedDataPlaneAddresses.length === 0
+      ? [`EDC proxy "${proxy.id}" has no data plane allowlist, so all its DTR, Submodel and data transfer requests `
+        + 'fail with 502 DATA_PLANE_ADDRESS_NOT_ALLOWED. '
+        + 'Set CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES or allowedDataPlaneAddresses of the proxy.']
+      : []),
+    ...(config.auth.mode === 'none' ? writeFlagsOf(proxy) : []).map(({ flag, write }) =>
+      `EDC proxy "${proxy.id}" sets ${flag} with CX_EDC_BFF_AUTH_MODE=none, so every client that reaches the BFF `
+      + `may ${write}. Use CX_EDC_BFF_AUTH_MODE=jwt with roles, or set ${flag} to false.`,
+    ),
+  ])
+}
+
+function writeFlagsOf (proxy: EdcProxyConfig): Array<{ flag: string, write: string }> {
+  return [
+    ...(proxy.allowManagementWrites ? [{ flag: 'allowManagementWrites', write: 'create, update and delete assets, policies and contracts' }] : []),
+    ...(proxy.allowDataPush ? [{ flag: 'allowDataPush', write: 'send data to partner connectors' }] : []),
+  ]
+}
+
 export function loadProxyConfigMap (
   env: Env = process.env,
   readFile: FileReader = readFileSync,
@@ -77,19 +166,24 @@ export function loadProxyConfigMap (
   const rawProxies = new Map<string, RawProxyConfig>()
 
   for (const [id, rawProxy] of readConfiguredProxyEntries(env, readFile)) {
+    assertKnownProxyKeys(id, rawProxy)
     rawProxies.set(id, rawProxy)
   }
 
+  // The CX_EDC_DEFAULT_* variables override the default proxy of the JSON config, or create it with a Management URL or API key
   const shorthandProxy = readShorthandProxyConfig(env)
-  if (shorthandProxy) {
+  const configuredDefaultProxy = rawProxies.get(defaultProxyId)
+  if (configuredDefaultProxy || shorthandProxy.managementUrl || shorthandProxy.apiKey) {
     rawProxies.set(defaultProxyId, {
-      ...rawProxies.get(defaultProxyId),
+      ...configuredDefaultProxy,
       ...shorthandProxy,
     })
   }
 
   const proxies = new Map<string, EdcProxyConfig>()
   for (const [id, rawProxy] of rawProxies) {
+    // Also the values of the CX_EDC_DEFAULT_* variables, e.g. `yes` for a flag
+    assertValidProxyValues(id, rawProxy)
     const normalizedProxy = normalizeProxyConfig(id, rawProxy, env)
     if (normalizedProxy) {
       proxies.set(normalizedProxy.id, normalizedProxy)
@@ -99,7 +193,15 @@ export function loadProxyConfigMap (
   return proxies
 }
 
-export function redactProxyConfig (proxy: EdcProxyConfig | undefined, id: string): RedactedEdcProxyConfig {
+/**
+ * The status of a proxy without secrets. `managementWritesAllowed` and `dataPushAllowed` are those of the user
+ * who asks, so the UI offers writes only to users who may write. `principal` is undefined in auth mode `none`.
+ */
+export function redactProxyConfig (
+  proxy: EdcProxyConfig | undefined,
+  id: string,
+  principal: EdcBffPrincipal | undefined,
+): RedactedEdcProxyConfig {
   return {
     id,
     configured: Boolean(proxy?.managementUrl && proxy.apiKey),
@@ -109,25 +211,53 @@ export function redactProxyConfig (proxy: EdcProxyConfig | undefined, id: string
     dspEndpointConfigured: Boolean(proxy?.dspEndpoint),
     dataPlaneProxyUrlConfigured: Boolean(proxy?.dataPlaneProxyUrl),
     allowedCounterPartyAddressCount: proxy?.allowedCounterPartyAddresses.length ?? 0,
+    allowedDataPlaneAddressCount: proxy?.allowedDataPlaneAddresses.length ?? 0,
     allowInsecureCounterPartyAddresses: proxy?.allowInsecureCounterPartyAddresses ?? false,
+    managementWritesAllowed: isManagementWriteAllowed(proxy, principal),
+    dataPushAllowed: isDataPushAllowed(proxy, principal),
   }
 }
 
+/** Whether the user may use the proxy at all. Without `readRoles`, every user who passes the token checks may. */
+export function isProxyReadAllowed (proxy: EdcProxyConfig, principal: EdcBffPrincipal | undefined): boolean {
+  return proxy.readRoles.length === 0 || hasAnyRole(principal, proxy.readRoles)
+}
+
+export function isManagementWriteAllowed (proxy: EdcProxyConfig | undefined, principal: EdcBffPrincipal | undefined): boolean {
+  return Boolean(proxy?.allowManagementWrites) && hasAnyRole(principal, proxy?.managementWriteRoles ?? [])
+}
+
+export function isDataPushAllowed (proxy: EdcProxyConfig | undefined, principal: EdcBffPrincipal | undefined): boolean {
+  return Boolean(proxy?.allowDataPush) && hasAnyRole(principal, proxy?.dataPushRoles ?? [])
+}
+
 export function isCounterPartyAddressAllowed (proxy: EdcProxyConfig, address: string): boolean {
+  return isAddressAllowed(address, proxy.allowedCounterPartyAddresses, proxy.allowInsecureCounterPartyAddresses)
+}
+
+/**
+ * Whether the BFF may call the data plane endpoint of an EDR. The provider chooses this endpoint,
+ * so it needs an allowlist of its own: the DSP allowlist doesn't cover it.
+ */
+export function isDataPlaneAddressAllowed (proxy: EdcProxyConfig, address: string): boolean {
+  return isAddressAllowed(address, proxy.allowedDataPlaneAddresses, proxy.allowInsecureCounterPartyAddresses)
+}
+
+function isAddressAllowed (address: string, allowedAddresses: string[], allowInsecure: boolean): boolean {
   const normalizedAddress = normalizeUrl(address)
   if (!normalizedAddress) {
     return false
   }
 
-  if (normalizedAddress.protocol !== 'https:' && !proxy.allowInsecureCounterPartyAddresses) {
+  if (normalizedAddress.protocol !== 'https:' && !(allowInsecure && normalizedAddress.protocol === 'http:')) {
     return false
   }
 
-  if (proxy.allowedCounterPartyAddresses.includes('*')) {
+  if (allowedAddresses.includes('*')) {
     return true
   }
 
-  return proxy.allowedCounterPartyAddresses.some(allowedAddress => {
+  return allowedAddresses.some(allowedAddress => {
     const normalizedAllowedAddress = normalizeUrl(allowedAddress)
     if (!normalizedAllowedAddress) {
       return false
@@ -178,22 +308,63 @@ function normalizeProxyDocument (document: unknown): Array<[string, RawProxyConf
   return Object.entries(proxies as Record<string, RawProxyConfig>)
 }
 
-function readShorthandProxyConfig (env: Env): RawProxyConfig | undefined {
-  if (
-    !trimToUndefined(env.CX_EDC_DEFAULT_MANAGEMENT_URL)
-    && !trimToUndefined(env.CX_EDC_DEFAULT_API_KEY)
-  ) {
-    return undefined
+function assertKnownProxyKeys (id: string, rawProxy: unknown): asserts rawProxy is RawProxyConfig {
+  if (!rawProxy || typeof rawProxy !== 'object' || Array.isArray(rawProxy)) {
+    throw new Error(`EDC proxy "${id}" must be a JSON object`)
   }
 
-  return {
+  const unknownKey = Object.keys(rawProxy).find(key => !Object.hasOwn(proxyKeyTypes, key))
+  if (unknownKey !== undefined) {
+    throw new Error(`EDC proxy "${id}" has the unknown key "${unknownKey}". Known keys: ${Object.keys(proxyKeyTypes).join(', ')}`)
+  }
+}
+
+function assertValidProxyValues (id: string, rawProxy: RawProxyConfig): void {
+  for (const [key, type] of Object.entries(proxyKeyTypes)) {
+    const value = rawProxy[key as keyof RawProxyConfig]
+    if (value !== undefined && !hasProxyValueType(value, type)) {
+      throw new Error(`EDC proxy "${id}" sets ${key} to ${JSON.stringify(value)}, but it must be ${proxyValueTypeTexts[type]}`)
+    }
+  }
+}
+
+// Strings are accepted for every type, as the CX_EDC_DEFAULT_* variables set the values of the default proxy
+function hasProxyValueType (value: unknown, type: (typeof proxyKeyTypes)[keyof typeof proxyKeyTypes]): boolean {
+  switch (type) {
+    case 'string': {
+      return typeof value === 'string'
+    }
+    case 'stringList': {
+      return typeof value === 'string' || (Array.isArray(value) && value.every(item => typeof item === 'string'))
+    }
+    case 'boolean': {
+      return typeof value === 'boolean' || (typeof value === 'string' && /^(?:true|false)$/i.test(value.trim()))
+    }
+    case 'integer': {
+      return unsetIntegerValues.has(value)
+        || Number.isInteger(value)
+        || (typeof value === 'string' && /^-?\d+$/.test(value.trim()))
+    }
+  }
+}
+
+// Only the variables that are set: an unset or blank one, e.g. from `${VAR:-}` in Docker Compose, keeps the value of the JSON config
+function readShorthandProxyConfig (env: Env): RawProxyConfig {
+  const shorthandProxy: RawProxyConfig = {
     managementUrl: env.CX_EDC_DEFAULT_MANAGEMENT_URL,
     apiKey: env.CX_EDC_DEFAULT_API_KEY,
     apiKeyHeader: env.CX_EDC_DEFAULT_API_KEY_HEADER,
     participantId: env.CX_EDC_DEFAULT_PARTICIPANT_ID,
     dspEndpoint: env.CX_EDC_DEFAULT_DSP_ENDPOINT,
     dataPlaneProxyUrl: env.CX_EDC_DEFAULT_DATA_PLANE_PROXY_URL,
+    readRoles: env.CX_EDC_DEFAULT_READ_ROLES,
+    allowManagementWrites: env.CX_EDC_DEFAULT_ALLOW_MANAGEMENT_WRITES,
+    managementWriteRoles: env.CX_EDC_DEFAULT_MANAGEMENT_WRITE_ROLES,
+    allowDataPush: env.CX_EDC_DEFAULT_ALLOW_DATA_PUSH,
+    dataPushRoles: env.CX_EDC_DEFAULT_DATA_PUSH_ROLES,
   }
+
+  return Object.fromEntries(Object.entries(shorthandProxy).filter(([, value]) => trimToUndefined(value) !== undefined))
 }
 
 function normalizeProxyConfig (
@@ -218,9 +389,23 @@ function normalizeProxyConfig (
       ...splitCsv(env.CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES),
       ...normalizeStringList(rawProxy.allowedCounterPartyAddresses),
     ]),
+    // No fallback to the DSP allowlist: data planes usually run on other hosts or paths than the DSP endpoint
+    allowedDataPlaneAddresses: uniqueValues([
+      ...splitCsv(env.CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES),
+      ...normalizeStringList(rawProxy.allowedDataPlaneAddresses),
+    ]),
     allowInsecureCounterPartyAddresses:
       parseBoolean(rawProxy.allowInsecureCounterPartyAddresses)
       || parseBoolean(env.CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES),
+    // A list in the JSON config, comma-separated in a variable
+    readRoles: uniqueValues(normalizeStringList(rawProxy.readRoles)),
+    // Creating, updating and deleting assets, policies and contracts is opt-in per proxy, in every auth mode
+    allowManagementWrites: parseBoolean(rawProxy.allowManagementWrites),
+    // A list in the JSON config, comma-separated in a variable
+    managementWriteRoles: uniqueValues(normalizeStringList(rawProxy.managementWriteRoles)),
+    // Sending data to a partner's data plane is opt-in per proxy as well: it writes to the partner's system in this connector's name
+    allowDataPush: parseBoolean(rawProxy.allowDataPush),
+    dataPushRoles: uniqueValues(normalizeStringList(rawProxy.dataPushRoles)),
     requestTimeoutMs: parseInteger(
       rawProxy.requestTimeoutMs ?? env.CX_EDC_REQUEST_TIMEOUT_MS,
       defaultRequestTimeoutMs,

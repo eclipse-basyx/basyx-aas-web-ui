@@ -1,18 +1,26 @@
-import type { EdcProxyConfig } from '../../../server/edc-bff/types'
+import type { EdcCatalogRequest, EdcProxyConfig } from '../../../server/edc-bff/types'
 import { describe, expect, it, vi } from 'vitest'
+import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import { assetTypeFilterPreset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import {
+  buildCachedEdrQueryBody,
   buildCatalogRequestBody,
   buildConnectorDiscoveryRequestBody,
   buildDigitalTwinRegistryQuerySpec,
   buildDspVersionParamsRequestBody,
   buildEdrContractRequestBody,
+  buildQuerySpecRequestBody,
   extractDigitalTwinRegistryOffer,
   extractSubmodelOffer,
+  fetchData,
   fetchDtrShellDescriptors,
   fetchSubmodel,
-  forwardJsonToEdc,
+  forwardToEdc,
   parseSubprotocolBody,
+  pushData,
 } from '../../../server/edc-bff/edcRequests'
+
+const odrlNamespace = 'http' + '://www.w3.org/ns/odrl/2/'
 
 function createProxyConfig (): EdcProxyConfig {
   return {
@@ -21,11 +29,22 @@ function createProxyConfig (): EdcProxyConfig {
     apiKey: 'TEST_API_KEY',
     apiKeyHeader: 'X-Api-Key',
     allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
+    allowedDataPlaneAddresses: ['https://counterparty-data.test', 'https://fresh-data-plane.test', 'https://data-plane.test'],
     allowInsecureCounterPartyAddresses: false,
+    readRoles: [],
+    allowManagementWrites: false,
+    managementWriteRoles: [],
+    allowDataPush: false,
+    dataPushRoles: [],
     requestTimeoutMs: 30_000,
     edrPollingAttempts: 30,
     edrPollingIntervalMs: 2000,
   }
+}
+
+/** True for the lookup of a cached EDR of an asset, false for the polling of the EDR of a contract negotiation */
+function isCachedEdrLookup (init?: RequestInit): boolean {
+  return String(init?.body).includes('"operandLeft":"assetId"')
 }
 
 describe('EDC BFF request helpers', () => {
@@ -62,11 +81,78 @@ describe('EDC BFF request helpers', () => {
       counterPartyId: 'TEST_COUNTERPARTY_ID',
       counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
     })).toMatchObject({
+      '@context': { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/' },
       '@type': 'CatalogRequest',
       'counterPartyId': 'TEST_COUNTERPARTY_ID',
       'counterPartyAddress': 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
       'protocol': 'dataspace-protocol-http:2025-1',
     })
+  })
+
+  it('builds a catalog request for the dataset of an asset ID', () => {
+    const proxy = createProxyConfig()
+
+    expect(buildCatalogRequestBody(proxy, {
+      counterPartyId: 'TEST_COUNTERPARTY_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
+      assetId: ' asset-1 ',
+      querySpec: { '@type': 'QuerySpec', 'limit': 10 },
+    }).querySpec).toEqual({
+      '@type': 'QuerySpec',
+      'offset': 0,
+      'limit': 1,
+      'filterExpression': [
+        { '@type': 'Criterion', 'operandLeft': 'https://w3id.org/edc/v0.0.1/ns/id', 'operator': '=', 'operandRight': 'asset-1' },
+      ],
+    })
+  })
+
+  it('adds the DSP 2025-1 version path to the counterparty address only once', () => {
+    const proxy = createProxyConfig()
+    const addressFor = (counterPartyAddress: string) =>
+      buildCatalogRequestBody(proxy, { counterPartyId: 'TEST_COUNTERPARTY_ID', counterPartyAddress })
+        .counterPartyAddress
+
+    expect(addressFor('https://counterparty-dsp.test/api/v1/dsp')).toBe('https://counterparty-dsp.test/api/v1/dsp/2025-1')
+    expect(addressFor('https://counterparty-dsp.test/api/v1/dsp/')).toBe('https://counterparty-dsp.test/api/v1/dsp/2025-1')
+    expect(addressFor('https://counterparty-dsp.test/api/v1/dsp/2025-1')).toBe('https://counterparty-dsp.test/api/v1/dsp/2025-1')
+  })
+
+  it('adds the DSP 2025-1 version path before the query and fragment of the counterparty address', () => {
+    const proxy = createProxyConfig()
+    const requestFor = (counterPartyAddress: string) =>
+      buildCatalogRequestBody(proxy, { counterPartyId: 'TEST_COUNTERPARTY_ID', counterPartyAddress })
+
+    expect(requestFor('https://counterparty-dsp.test/api/v1/dsp?tenant=a').counterPartyAddress)
+      .toBe('https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a')
+    expect(requestFor('https://counterparty-dsp.test/api/v1/dsp/?tenant=a#part').counterPartyAddress)
+      .toBe('https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a#part')
+    expect(requestFor('https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a')).toMatchObject({
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a',
+      protocol: 'dataspace-protocol-http:2025-1',
+    })
+  })
+
+  it('sends DSP 2025-1 to a versioned address even when DSP 0.8 is requested', () => {
+    const proxy = createProxyConfig()
+    const offer = { assetId: 'asset-1', participantId: 'TEST_PARTICIPANT_ID', policy: { '@id': 'offer-1' } }
+
+    for (const counterPartyAddress of [
+      'https://counterparty-dsp.test/api/v1/dsp',
+      'https://counterparty-dsp.test/api/v1/dsp/2025-1/',
+    ]) {
+      // An API client may still send the protocol field, which the BFF doesn't read
+      const request = { counterPartyId: 'TEST_COUNTERPARTY_ID', counterPartyAddress, protocol: 'dataspace-protocol-http' } as EdcCatalogRequest
+
+      expect(buildCatalogRequestBody(proxy, request)).toMatchObject({
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
+        protocol: 'dataspace-protocol-http:2025-1',
+      })
+      expect(buildEdrContractRequestBody(request, offer)).toMatchObject({
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
+        protocol: 'dataspace-protocol-http:2025-1',
+      })
+    }
   })
 
   it('forwards JSON to the configured management URL with the server-side API key', async () => {
@@ -76,8 +162,9 @@ describe('EDC BFF request helpers', () => {
     }))
     const proxy = createProxyConfig()
 
-    const result = await forwardJsonToEdc(
+    const result = await forwardToEdc(
       proxy,
+      'POST',
       '/v3/catalog/request',
       { request: true },
       fetchMock,
@@ -99,6 +186,15 @@ describe('EDC BFF request helpers', () => {
     })
   })
 
+  it('reports an EDC response above 16 MiB as a failed EDC request', async () => {
+    const largeArray = `[${'"x",'.repeat(4 * 1024 * 1024)}"x"]`
+    const fetchMock = vi.fn().mockResolvedValue(new Response(largeArray, { headers: { 'content-type': 'application/json' } }))
+
+    await expect(forwardToEdc(createProxyConfig(), 'POST', '/v3/assets/request', {}, fetchMock))
+      .rejects
+      .toMatchObject({ status: 502, code: 'EDC_RESPONSE_TOO_LARGE', message: 'EDC response is too large' })
+  })
+
   it('extracts DTR catalog data and builds EDR contract requests', () => {
     const catalog = {
       'dspace:participantId': 'TEST_PARTICIPANT_ID',
@@ -116,7 +212,6 @@ describe('EDC BFF request helpers', () => {
     const offer = extractDigitalTwinRegistryOffer(catalog)
     const body = buildEdrContractRequestBody({
       counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
-      protocol: 'dataspace-protocol-http',
     }, offer)
 
     expect(buildDigitalTwinRegistryQuerySpec().filterExpression).toHaveLength(1)
@@ -126,12 +221,12 @@ describe('EDC BFF request helpers', () => {
     })
     expect(body).toMatchObject({
       '@type': 'ContractRequest',
-      'counterPartyAddress': 'https://counterparty-dsp.test/api/v1/dsp',
-      'protocol': 'dataspace-protocol-http',
+      'counterPartyAddress': 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
+      'protocol': 'dataspace-protocol-http:2025-1',
       'policy': {
         '@id': 'offer-1',
-        'odrl:assigner': { '@id': 'TEST_PARTICIPANT_ID' },
-        'odrl:target': { '@id': 'dtr-asset' },
+        [`${odrlNamespace}assigner`]: { '@id': 'TEST_PARTICIPANT_ID' },
+        [`${odrlNamespace}target`]: { '@id': 'dtr-asset' },
       },
     })
   })
@@ -154,6 +249,46 @@ describe('EDC BFF request helpers', () => {
       assetId: 'dtr-asset',
       participantId: 'TEST_PARTICIPANT_ID',
       policy: { '@id': 'offer-1' },
+    })
+    expect(buildEdrContractRequestBody(
+      { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp' },
+      extractDigitalTwinRegistryOffer(catalog),
+    )).toMatchObject({
+      protocol: 'dataspace-protocol-http:2025-1',
+      policy: {
+        [`${odrlNamespace}assigner`]: { '@id': 'TEST_PARTICIPANT_ID' },
+        [`${odrlNamespace}target`]: { '@id': 'dtr-asset' },
+      },
+    })
+  })
+
+  it('keeps the DSP 2025-1 catalog context on the first offered policy', () => {
+    const catalogContext = [
+      'https://w3id.org/catenax/2025/9/policy/context.jsonld',
+      'https://w3id.org/dspace/2025/1/context.jsonld',
+    ]
+    const catalog = {
+      '@context': catalogContext,
+      'participantId': 'TEST_PARTICIPANT_ID',
+      'dataset': [{
+        '@id': 'submodel-asset',
+        'hasPolicy': [
+          { '@id': 'offer-1', '@type': 'Offer', 'permission': [{ action: 'use' }] },
+          { '@id': 'offer-2', '@type': 'Offer' },
+        ],
+      }],
+    }
+
+    expect(buildEdrContractRequestBody(
+      { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1' },
+      extractSubmodelOffer(catalog, 'submodel-asset'),
+    ).policy).toEqual({
+      '@context': [null, ...catalogContext, 'https://w3id.org/dspace/2025/1/odrl-profile.jsonld'],
+      '@id': 'offer-1',
+      '@type': 'Offer',
+      'permission': [{ action: 'use' }],
+      [`${odrlNamespace}assigner`]: { '@id': 'TEST_PARTICIPANT_ID' },
+      [`${odrlNamespace}target`]: { '@id': 'submodel-asset' },
     })
   })
 
@@ -212,7 +347,6 @@ describe('EDC BFF request helpers', () => {
     const result = await fetchDtrShellDescriptors(proxy, {
       counterPartyId: 'TEST_PARTICIPANT_ID',
       counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
-      protocol: 'dataspace-protocol-http',
       limit: 50,
     }, {
       fetchFn: fetchMock as typeof fetch,
@@ -291,6 +425,10 @@ describe('EDC BFF request helpers', () => {
       const urlString = String(url)
 
       if (urlString.endsWith('/management/v3/catalog/request')) {
+        // Filtered by asset ID, so the dataset is found beyond the EDC's default limit of 50 datasets, too
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          querySpec: { limit: 1, filterExpression: [{ operator: '=', operandRight: 'submodel-asset' }] },
+        })
         return Response.json({
           'dspace:participantId': 'TEST_PARTICIPANT_ID',
           'dcat:dataset': {
@@ -339,7 +477,6 @@ describe('EDC BFF request helpers', () => {
     const result = await fetchSubmodel(proxy, {
       counterPartyId: 'TEST_PARTICIPANT_ID',
       counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
-      protocol: 'dataspace-protocol-http',
       submodelDescriptor: {
         endpoints: [{
           protocolInformation: {
@@ -459,7 +596,7 @@ describe('EDC BFF request helpers', () => {
       subprotocolBody: 'id=submodel-asset;dspEndpoint=https://counterparty-dsp.test/api/v1/dsp',
     }, {
       fetchFn: emptyCatalogFetch as typeof fetch,
-    })).rejects.toThrow('EDC catalog did not contain the requested Submodel dataset')
+    })).rejects.toThrow('Catalog did not contain the requested Submodel dataset')
 
     const timeoutFetch = vi.fn(async (url: string | URL | Request) => {
       const urlString = String(url)
@@ -493,6 +630,38 @@ describe('EDC BFF request helpers', () => {
     })).rejects.toThrow('EDC EDR was not available before polling timed out')
   })
 
+  it('keeps the distinct messages of a refused contract negotiation as error details', async () => {
+    const proxy = createProxyConfig()
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': {
+            '@id': 'submodel-asset',
+            'odrl:hasPolicy': { '@id': 'offer-submodel', '@type': 'odrl:Offer' },
+          },
+        })
+      }
+      return Response.json([
+        { message: 'policy/@type was expected to be odrl:Offer', type: 'ValidationFailure' },
+        { message: 'policy/assigner is mandatory but missing', type: 'ValidationFailure' },
+        { message: 'policy/@type was expected to be odrl:Offer', type: 'ValidationFailure' },
+      ], { status: 400 })
+    })
+
+    await expect(fetchSubmodel(proxy, {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      href: 'https://data-plane.test/submodel',
+      subprotocolBody: 'id=submodel-asset;dspEndpoint=https://counterparty-dsp.test/api/v1/dsp',
+    }, {
+      fetchFn: fetchMock as typeof fetch,
+    })).rejects.toMatchObject({
+      message: 'Contract negotiation failed (400)',
+      status: 502,
+      details: 'policy/@type was expected to be odrl:Offer; policy/assigner is mandatory but missing',
+    })
+  })
+
   it('rejects Submodel dataaddress responses without authorization', async () => {
     const proxy = createProxyConfig()
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
@@ -512,5 +681,720 @@ describe('EDC BFF request helpers', () => {
     }, {
       fetchFn: fetchMock as typeof fetch,
     })).rejects.toThrow('EDC dataaddress did not include authorization')
+  })
+
+  it('negotiates the push asset and posts the data to the provider data plane', async () => {
+    const proxy = createProxyConfig()
+    const submodel = { id: 'urn:example:submodel:1', idShort: 'TechnicalData', submodelElements: [] }
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
+          querySpec: {
+            filterExpression: [{
+              operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id',
+              operator: '=',
+              operandRight: 'push-asset',
+            }],
+          },
+        })
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': {
+            '@id': 'push-asset',
+            'odrl:hasPolicy': { '@id': 'offer-push', '@type': 'odrl:Offer' },
+          },
+        })
+      }
+
+      if (urlString.endsWith('/management/v3/edrs')) {
+        expect(JSON.parse(String(init?.body)).policy).toMatchObject({
+          [`${odrlNamespace}target`]: { '@id': 'push-asset' },
+        })
+        return Response.json({ '@id': 'push-negotiation-1' })
+      }
+
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
+        return Response.json([{ transferProcessId: 'push-transfer-1', agreementId: 'push-agreement-1' }])
+      }
+
+      if (urlString.endsWith('/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true')) {
+        return Response.json({
+          endpoint: 'https://data-plane.test/api/public',
+          authorization: 'TEST_PUSH_AUTHORIZATION',
+        })
+      }
+
+      if (urlString === 'https://data-plane.test/api/public') {
+        expect(init).toMatchObject({
+          method: 'POST',
+          headers: { 'Authorization': 'TEST_PUSH_AUTHORIZATION', 'Content-Type': 'application/json' },
+        })
+        expect(JSON.parse(String(init?.body))).toEqual(submodel)
+        return Response.json({ received: true }, { status: 201 })
+      }
+
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+
+    const result = await pushData(proxy, {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      assetId: 'push-asset',
+      data: submodel,
+    }, {
+      fetchFn: fetchMock as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    expect(result.status).toBe(201)
+    expect(result.data).toEqual({ received: true })
+    expect(result.metadata).toMatchObject({
+      assetId: 'push-asset',
+      providerId: 'TEST_PARTICIPANT_ID',
+      agreementId: 'push-agreement-1',
+      contractNegotiationId: 'push-negotiation-1',
+      transferProcessId: 'push-transfer-1',
+    })
+  })
+
+  it.each([
+    ['while looking up a cached EDR', 'cached EDR lookup', 0],
+    ['while polling the EDR', 'EDR polling', 1],
+    ['after the data address lookup', 'data address lookup', 1],
+  ])('stops a data push when the client is gone %s', async (_when, abortAfterStep, expectedEdrPolls) => {
+    const clientGone = new AbortController()
+    let edrPolls = 0
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      let response = Response.json({ error: 'unexpected request' }, { status: 500 })
+      let step = ''
+
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        response = Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'push-asset', 'odrl:hasPolicy': { '@id': 'offer-push' } },
+        })
+      } else if (urlString.endsWith('/management/v3/edrs')) {
+        response = Response.json({ '@id': 'push-negotiation-1' })
+      } else if (urlString.endsWith('/management/v3/edrs/request') && isCachedEdrLookup(init)) {
+        step = 'cached EDR lookup'
+        response = Response.json([])
+      } else if (urlString.endsWith('/management/v3/edrs/request')) {
+        step = 'EDR polling'
+        edrPolls++
+        // The EDR shows up late: without the abort, the second attempt would find it and push
+        response = Response.json(edrPolls === 1 && abortAfterStep === step ? [] : [{ transferProcessId: 'push-transfer-1' }])
+      } else if (urlString.endsWith('/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true')) {
+        step = 'data address lookup'
+        response = Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_PUSH_AUTHORIZATION' })
+      } else if (urlString === 'https://data-plane.test/api/public') {
+        response = Response.json({ received: true })
+      }
+
+      if (step === abortAfterStep) {
+        clientGone.abort(new DOMException('client gone', 'AbortError'))
+      }
+      return response
+    })
+
+    await expect(pushData(createProxyConfig(), {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      assetId: 'push-asset',
+      data: { id: 'urn:example:submodel:1' },
+    }, {
+      fetchFn: fetchMock as typeof fetch,
+      pollingIntervalMs: 60_000, // The aborted delay ends at once
+      signal: clientGone.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' })
+
+    expect(edrPolls).toBe(expectedEdrPolls)
+    expect(fetchMock).not.toHaveBeenCalledWith('https://data-plane.test/api/public', expect.anything())
+  })
+
+  it('rejects data pushes without asset ID or data and reports failures of the data plane', async () => {
+    const proxy = createProxyConfig()
+    const request = {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      assetId: 'push-asset',
+      data: { id: 'urn:example:aas:1' },
+    }
+
+    await expect(pushData(proxy, { ...request, assetId: ' ' })).rejects.toThrow('assetId is required for EDC data push')
+    await expect(pushData(proxy, { ...request, data: undefined })).rejects.toThrow('data is required for EDC data push')
+
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/edrs/push-transfer-1/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_PUSH_AUTHORIZATION' })
+      }
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'push-asset', 'odrl:hasPolicy': { '@id': 'offer-push' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'push-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
+        return Response.json([{ transferProcessId: 'push-transfer-1' }])
+      }
+      return Response.json({ error: 'rejected' }, { status: 400 })
+    })
+
+    await expect(pushData(proxy, request, {
+      fetchFn: fetchMock as typeof fetch,
+      pollingIntervalMs: 0,
+    })).rejects.toThrow('Data plane push failed (400)')
+  })
+
+  it('negotiates the asset and fetches the data from the provider data plane', async () => {
+    const proxy = createProxyConfig()
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          querySpec: { filterExpression: [{ operandRight: 'data-asset' }] },
+        })
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'data-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
+        return Response.json([{ transferProcessId: 'data-transfer-1' }])
+      }
+      if (urlString.endsWith('/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_DATA_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        expect(init).toMatchObject({ method: 'GET', headers: { Authorization: 'TEST_DATA_AUTHORIZATION' } })
+        return Response.json({ temperature: 42 })
+      }
+
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+    const request = {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      assetId: 'data-asset',
+    }
+
+    const result = await fetchData(proxy, request, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.data).toEqual({ temperature: 42 })
+    expect(result.metadata).toMatchObject({
+      assetId: 'data-asset',
+      contractNegotiationId: 'data-negotiation-1',
+      transferProcessId: 'data-transfer-1',
+    })
+    await expect(fetchData(proxy, { ...request, assetId: ' ' })).rejects.toThrow('assetId is required for EDC data fetch')
+  })
+
+  /** Answers the negotiation of `data-asset` with an EDR for the given data plane endpoint. */
+  function createDataPlaneFetchMock (endpoint: string, dataPlane: (init?: RequestInit) => Promise<Response>) {
+    return vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'data-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        if (isCachedEdrLookup(init)) {
+          return Response.json([])
+        }
+        return Response.json([{ transferProcessId: 'data-transfer-1' }])
+      }
+      if (urlString.endsWith('/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint, authorization: 'TEST_DATA_AUTHORIZATION' })
+      }
+      if (urlString.startsWith(endpoint)) {
+        return dataPlane(init)
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+  }
+
+  const dataRequest = {
+    counterPartyId: 'TEST_PARTICIPANT_ID',
+    counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+    assetId: 'data-asset',
+  }
+
+  it('refuses data plane endpoints of an EDR outside the data plane allowlist', async () => {
+    const metadataServiceAddress = 'http' + '://169.254.169.254/latest/meta-data'
+    const dataPlane = vi.fn(async () => Response.json({ secret: 'INTERNAL' }))
+    const fetchMock = createDataPlaneFetchMock(metadataServiceAddress, dataPlane)
+
+    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }))
+      .rejects
+      .toMatchObject({
+        status: 502,
+        code: 'DATA_PLANE_ADDRESS_NOT_ALLOWED',
+        details: expect.stringContaining('169.254.169.254'),
+      })
+    await expect(pushData(
+      createProxyConfig(),
+      { ...dataRequest, data: { id: 'submodel' } },
+      { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
+    )).rejects.toMatchObject({ status: 502, code: 'DATA_PLANE_ADDRESS_NOT_ALLOWED' })
+    expect(dataPlane).not.toHaveBeenCalled()
+  })
+
+  it('does not follow redirects of the data plane', async () => {
+    const dataPlane = vi.fn(async () => new Response(null, { status: 302, headers: { Location: 'https://internal.test/secret?token=1' } }))
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    const request = fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+    await expect(request).rejects.toMatchObject({
+      status: 502,
+      code: 'DATA_PLANE_REDIRECT_REFUSED',
+      message: 'Data plane redirect was not followed (302)',
+      details: expect.stringContaining('redirected to https://internal.test.'),
+    })
+    await expect(request).rejects.not.toMatchObject({ details: expect.stringContaining('token') })
+    expect(dataPlane).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'manual' }))
+  })
+
+  it('reports a data plane body that is not valid JSON as a failed data plane request', async () => {
+    const htmlWithJsonContentType = (status: number) => async () => new Response(
+      '<html><body>Internal Server Error</body></html>',
+      { status, headers: { 'Content-Type': 'application/json' } },
+    )
+    const options = (status: number) => ({
+      fetchFn: createDataPlaneFetchMock('https://data-plane.test/api/public', htmlWithJsonContentType(status)) as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    // A failed status wins over the body, which isn't parsed at all
+    await expect(fetchData(createProxyConfig(), dataRequest, options(500)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane fetch failed (500)' })
+    await expect(fetchData(createProxyConfig(), dataRequest, options(200)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane fetch failed (invalid JSON response)' })
+    await expect(pushData(createProxyConfig(), { ...dataRequest, data: { id: 'submodel' } }, options(200)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane push failed (invalid JSON response)' })
+  })
+
+  it('ends data plane requests after the request timeout', async () => {
+    const dataPlane = vi.fn((init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    }))
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(fetchData(
+      { ...createProxyConfig(), requestTimeoutMs: 10 },
+      dataRequest,
+      { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
+    )).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('reports a binary data plane response as a failed data plane request instead of garbling it', async () => {
+    // The start of a PDF: its second line holds bytes that are no UTF-8
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])
+    const options = (status: number) => ({
+      fetchFn: createDataPlaneFetchMock(
+        'https://data-plane.test/api/public',
+        async () => new Response(pdf, { status, headers: { 'Content-Type': 'application/pdf' } }),
+      ) as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    await expect(fetchData(createProxyConfig(), dataRequest, options(200)))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_NOT_TEXT', message: 'Data plane fetch failed (binary response)' })
+    // A failed status still wins over the body
+    await expect(fetchData(createProxyConfig(), dataRequest, options(500)))
+      .rejects
+      .toMatchObject({ status: 502, message: 'Data plane fetch failed (500)' })
+  })
+
+  it('decodes text of a data plane in the charset it declares', async () => {
+    // "Grüße" in ISO-8859-1, which is no valid UTF-8
+    const latin1 = new Uint8Array([0x47, 0x72, 0xFC, 0xDF, 0x65])
+    const options = (contentType: string) => ({
+      fetchFn: createDataPlaneFetchMock(
+        'https://data-plane.test/api/public',
+        async () => new Response(latin1, { headers: { 'Content-Type': contentType } }),
+      ) as typeof fetch,
+      pollingIntervalMs: 0,
+    })
+
+    await expect(fetchData(createProxyConfig(), dataRequest, options('text/csv; charset="ISO-8859-1"')))
+      .resolves
+      .toMatchObject({ data: 'Grüße' })
+    await expect(fetchData(createProxyConfig(), dataRequest, options('text/csv')))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_NOT_TEXT', message: 'Data plane fetch failed (binary response)' })
+    await expect(fetchData(createProxyConfig(), dataRequest, options('text/csv; charset=x-unknown')))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_NOT_TEXT', message: 'Data plane fetch failed (unsupported charset)' })
+  })
+
+  it('decodes UTF-8 text of a data plane split across chunks', async () => {
+    const text = new TextEncoder().encode('Grüße')
+    const dataPlane = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      start (controller) {
+        // Splits the two bytes of the ü
+        controller.enqueue(text.slice(0, 3))
+        controller.enqueue(text.slice(3))
+        controller.close()
+      },
+    }), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }))
+      .resolves
+      .toMatchObject({ status: 200, data: 'Grüße' })
+  })
+
+  it('stops reading a data plane response after 16 MiB', async () => {
+    const chunk = new Uint8Array(1024 * 1024).fill(0x61)
+    let readChunks = 0
+    // An endless body without Content-Length, e.g. a large file of the partner
+    const dataPlane = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      pull (controller) {
+        readChunks++
+        controller.enqueue(chunk)
+      },
+    }), { headers: { 'Content-Type': 'application/octet-stream' } }))
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }))
+      .rejects
+      .toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_TOO_LARGE', message: 'Data plane response is too large' })
+    expect(readChunks).toBeLessThan(20)
+  })
+
+  it('rejects a data plane response with a Content-Length above 16 MiB without reading it', async () => {
+    const body = { cancel: vi.fn(), getReader: vi.fn() }
+    const dataPlane = vi.fn(async () => ({
+      status: 200,
+      ok: true,
+      headers: new Headers({ 'Content-Length': String(16 * 1024 * 1024 + 1) }),
+      body,
+    }) as unknown as Response)
+    const fetchMock = createDataPlaneFetchMock('https://data-plane.test/api/public', dataPlane)
+
+    await expect(pushData(
+      createProxyConfig(),
+      { ...dataRequest, data: { id: 'submodel' } },
+      { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 },
+    )).rejects.toMatchObject({ status: 502, code: 'DATA_PLANE_RESPONSE_TOO_LARGE' })
+    expect(body.cancel).toHaveBeenCalled()
+    expect(body.getReader).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['fetch', 'GET'],
+    ['push', 'POST'],
+  ] as const)('reuses the newest refreshable EDR of the asset for a data %s instead of negotiating', async (transfer, method) => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        expect(JSON.parse(String(init?.body))).toEqual(buildCachedEdrQueryBody('data-asset', 'TEST_PARTICIPANT_ID'))
+        return Response.json([
+          { transferProcessId: 'expired-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' },
+          {
+            transferProcessId: 'cached-transfer',
+            assetId: 'data-asset',
+            providerId: 'TEST_PARTICIPANT_ID',
+            agreementId: 'cached-agreement',
+            contractNegotiationId: 'cached-negotiation',
+          },
+        ])
+      }
+      if (urlString.endsWith('/management/v3/edrs/expired-transfer/dataaddress?auto_refresh=true')) {
+        return Response.json([{ message: 'Token refresh failed' }], { status: 400 })
+      }
+      if (urlString.endsWith('/management/v3/edrs/cached-transfer/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_CACHED_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        expect(init).toMatchObject({ method, headers: { Authorization: 'TEST_CACHED_AUTHORIZATION' } })
+        return Response.json({ received: true })
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+    const options = { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 }
+
+    const result = transfer === 'fetch'
+      ? await fetchData(createProxyConfig(), dataRequest, options)
+      : await pushData(createProxyConfig(), { ...dataRequest, data: { id: 'submodel' } }, options)
+
+    expect(result.data).toEqual({ received: true })
+    expect(result.metadata).toEqual({
+      assetId: 'data-asset',
+      providerId: 'TEST_PARTICIPANT_ID',
+      agreementId: 'cached-agreement',
+      contractNegotiationId: 'cached-negotiation',
+      transferProcessId: 'cached-transfer',
+    })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/v3\/(catalog\/request|edrs)$/), expect.anything())
+  })
+
+  it('negotiates the asset when no cached EDR can be refreshed anymore', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'data-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        return Response.json([isCachedEdrLookup(init)
+          ? { transferProcessId: 'terminated-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' }
+          : { transferProcessId: 'data-transfer-1' }])
+      }
+      if (urlString.endsWith('/management/v3/edrs/terminated-transfer/dataaddress?auto_refresh=true')) {
+        return Response.json([{ message: 'Transfer process terminated-transfer is TERMINATED' }], { status: 409 })
+      }
+      if (urlString.endsWith('/management/v3/edrs/data-transfer-1/dataaddress?auto_refresh=true')) {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_DATA_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        return Response.json({ temperature: 42 })
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.data).toEqual({ temperature: 42 })
+    expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
+  })
+
+  /** A fetch of the EDC that negotiates `data-asset` as `data-negotiation-1`, with the answer of the cached EDR lookup given */
+  function negotiatingFetch (cachedEdrLookup: () => Response | Promise<Response>, dataAddresses: Record<string, () => Response | Promise<Response>> = {}) {
+    return vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString.endsWith('/management/v3/edrs/request') && isCachedEdrLookup(init)) {
+        return cachedEdrLookup()
+      }
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': 'TEST_PARTICIPANT_ID',
+          'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
+        })
+      }
+      if (urlString.endsWith('/management/v3/edrs')) {
+        return Response.json({ '@id': 'data-negotiation-1' })
+      }
+      if (urlString.endsWith('/management/v3/edrs/request')) {
+        return Response.json([{ transferProcessId: 'data-transfer-1', contractNegotiationId: 'data-negotiation-1', assetId: 'data-asset' }])
+      }
+      const transferProcessId = urlString.match(/\/management\/v3\/edrs\/([^/]+)\/dataaddress/)?.[1]
+      if (transferProcessId && dataAddresses[transferProcessId]) {
+        return dataAddresses[transferProcessId]()
+      }
+      if (transferProcessId === 'data-transfer-1') {
+        return Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_DATA_AUTHORIZATION' })
+      }
+      if (urlString === 'https://data-plane.test/api/public') {
+        return Response.json({ temperature: 42 })
+      }
+      return Response.json({ error: 'unexpected request' }, { status: 500 })
+    })
+  }
+
+  it.each([
+    ['refused', () => Response.json([{ message: 'Invalid query' }], { status: 400 }), '400: Invalid query'],
+    ['unreachable', () => Promise.reject(new TypeError('fetch failed')), '500: fetch failed'],
+    ['timed out', () => Promise.reject(new DOMException('The operation was aborted', 'AbortError')), 'Request to EDC timed out'],
+  ])('negotiates the asset when the lookup of cached EDRs is %s, and warns', async (_, cachedEdrLookup, reason) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchMock = negotiatingFetch(cachedEdrLookup)
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`EDR lookup of EDC proxy "default" failed (${reason}), negotiating the asset instead`))
+    vi.restoreAllMocks()
+  })
+
+  it('skips cached EDRs of another asset or provider, and those that don\'t name them', async () => {
+    const fetchMock = negotiatingFetch(() => Response.json([
+      { transferProcessId: 'other-asset', assetId: 'other-asset', providerId: 'TEST_PARTICIPANT_ID' },
+      { transferProcessId: 'other-provider', assetId: 'data-asset', providerId: 'OTHER_PARTICIPANT_ID' },
+      { transferProcessId: 'unnamed' },
+    ]))
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ contractNegotiationId: 'data-negotiation-1', transferProcessId: 'data-transfer-1' })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/edrs\/(other-asset|other-provider|unnamed)\//), expect.anything())
+  })
+
+  it('tries the next cached EDR when refreshing one times out', async () => {
+    const fetchMock = negotiatingFetch(
+      () => Response.json([
+        { transferProcessId: 'slow-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' },
+        { transferProcessId: 'cached-transfer', assetId: 'data-asset', providerId: 'TEST_PARTICIPANT_ID' },
+      ]),
+      {
+        // The timeout of a single EDC request aborts it, but not the transfer
+        'slow-transfer': () => Promise.reject(new DOMException('The operation was aborted', 'AbortError')),
+        'cached-transfer': () => Response.json({ endpoint: 'https://data-plane.test/api/public', authorization: 'TEST_CACHED_AUTHORIZATION' }),
+      },
+    )
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ transferProcessId: 'cached-transfer' })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/v3\/edrs$/), expect.anything())
+  })
+
+  it('takes only the EDR of the negotiation and asset when polling after a negotiation', async () => {
+    const fetchMock = negotiatingFetch(() => Response.json([]))
+    const negotiatedFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/management/v3/edrs/request') && !isCachedEdrLookup(init)) {
+        return Response.json([
+          { transferProcessId: 'other-negotiation', contractNegotiationId: 'data-negotiation-0', assetId: 'data-asset' },
+          { transferProcessId: 'other-asset', contractNegotiationId: 'data-negotiation-1', assetId: 'other-asset' },
+          { transferProcessId: 'data-transfer-1', contractNegotiationId: 'data-negotiation-1', assetId: 'data-asset' },
+        ])
+      }
+      return fetchMock(url, init)
+    })
+
+    const result = await fetchData(createProxyConfig(), dataRequest, { fetchFn: negotiatedFetch as typeof fetch, pollingIntervalMs: 0 })
+
+    expect(result.metadata).toMatchObject({ transferProcessId: 'data-transfer-1' })
+  })
+
+  it('checks the partner of a data transfer before looking up a cached EDR', async () => {
+    const fetchMock = vi.fn(async () => Response.json([{ transferProcessId: 'cached-transfer' }]))
+    const options = { fetchFn: fetchMock as typeof fetch }
+
+    await expect(fetchData(createProxyConfig(), { ...dataRequest, counterPartyAddress: 'https://other-dsp.test/api/v1/dsp' }, options))
+      .rejects
+      .toMatchObject({
+        status: 400,
+        code: 'EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED',
+        message: 'counterPartyAddress is not allowed by the EDC proxy allowlist',
+      })
+    await expect(fetchData(createProxyConfig(), { ...dataRequest, counterPartyId: ' ' }, options))
+      .rejects
+      .toThrow('counterPartyId is required for EDC data fetch')
+    await expect(pushData(createProxyConfig(), { ...dataRequest, counterPartyAddress: '', data: { id: 'submodel' } }, options))
+      .rejects
+      .toThrow('counterPartyAddress is required for EDC data push')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('EDC BFF query specs of management queries', () => {
+  const edcVocab = { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/' }
+  const authCodeOperand = 'dataAddress.\'https://w3id.org/edc/v0.0.1/ns/authCode\''
+  const assetTypeFilter = assetTypeFilterPreset('digitalTwinRegistry')?.querySpec
+
+  it('builds a query sorted by ID without a query spec', () => {
+    expect(buildQuerySpecRequestBody('assets', {})).toEqual({
+      '@context': edcVocab,
+      '@type': 'QuerySpec',
+      'offset': 0,
+      'sortOrder': 'ASC',
+      'sortField': 'id',
+    })
+  })
+
+  it.each([
+    ['assets', edcQuerySpec({ filter: assetTypeFilter, search: 'dtr', idOperand: EDC_ASSET_ID_OPERAND }, 50, 25)],
+    ['assets', edcQuerySpec({ filter: assetTypeFilter, idOperand: EDC_ASSET_ID_OPERAND }, 0, 500)],
+    ['contractdefinitions', edcQuerySpec({ search: 'contract' }, 0, 25)],
+    ['policydefinitions', edcQuerySpec({ search: 'policy' }, 0, 25)],
+  ] as const)('passes the %s query specs of the UI on unchanged', (resource, querySpec) => {
+    expect(buildQuerySpecRequestBody(resource, { querySpec })).toEqual(querySpec)
+  })
+
+  it.each([
+    ['a criterion on a secret of the data address', { filterExpression: [{ operandLeft: authCodeOperand, operator: 'like', operandRight: 'a%' }] }],
+    ['a criterion on a private property', { filterExpression: { operandLeft: 'privateProperties.\'https://w3id.org/edc/v0.0.1/ns/apiKey\'', operator: '=', operandRight: 'x' } }],
+    ['an operandLeft alias by a criterion @context', { filterExpression: [{
+      '@context': { ol: 'https://w3id.org/edc/v0.0.1/ns/operandLeft' },
+      'ol': authCodeOperand,
+      'operator': 'like',
+      'operandRight': 'a%',
+    }] }],
+    ['a criterion key as full IRI', { filterExpression: [{ 'https://w3id.org/edc/v0.0.1/ns/operandLeft': authCodeOperand, 'operator': 'like', 'operandRight': 'a%' }] }],
+    ['another @context', { '@context': { '@vocab': 'https://attacker.test/ns/' } }],
+    ['an additional @context term', { '@context': { ...edcVocab, sortField: 'https://w3id.org/edc/v0.0.1/ns/limit' } }],
+    ['an unknown query spec key', { 'https://w3id.org/edc/v0.0.1/ns/sortField': authCodeOperand }],
+    ['a sort field other than id', { sortField: authCodeOperand }],
+    ['an operator the UI does not use', { filterExpression: [{ operandLeft: 'https://w3id.org/edc/v0.0.1/ns/id', operator: 'like', operandRight: 'a%' }] }],
+    ['an operand as JSON-LD value object', { filterExpression: [{ operandLeft: { '@value': authCodeOperand }, operator: 'ilike', operandRight: 'a%' }] }],
+    ['a criterion @type other than Criterion', { filterExpression: [{ '@type': 'edc:Criterion', 'operandLeft': 'https://w3id.org/edc/v0.0.1/ns/id', 'operator': 'ilike', 'operandRight': '%a%' }] }],
+    ['an offset that is no number', { offset: '0' }],
+    ['a limit of 0', { limit: 0 }],
+    ['a limit above the 500 of the UI', { limit: 501 }],
+    ['an array as query spec', [{ offset: 0 }]],
+  ])('rejects %s', (_name, querySpec) => {
+    expect(() => buildQuerySpecRequestBody('assets', { querySpec } as never)).toThrow(expect.objectContaining({
+      status: 400,
+      code: 'EDC_QUERY_SPEC_UNSUPPORTED',
+    }))
+  })
+
+  it('passes the catalog query specs of the UI on, without @context and sorting', () => {
+    const { '@context': _context, sortField: _sortField, sortOrder: _sortOrder, ...catalogQuerySpec }
+      = edcQuerySpec({ filter: assetTypeFilter, search: 'dtr' }, 50, 25)
+
+    expect(buildCatalogRequestBody(createProxyConfig(), {
+      counterPartyId: 'TEST_COUNTERPARTY_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      querySpec: catalogQuerySpec,
+    }).querySpec).toEqual(catalogQuerySpec)
+  })
+
+  it('rejects a catalog query spec that filters by a secret, as the own EDC can be asked as partner', () => {
+    const catalogRequest = (filterExpression: unknown) => buildCatalogRequestBody(createProxyConfig(), {
+      counterPartyId: 'TEST_COUNTERPARTY_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      querySpec: { '@type': 'QuerySpec', 'offset': 0, 'limit': 25, filterExpression } as never,
+    })
+
+    expect(() => catalogRequest([{ operandLeft: authCodeOperand, operator: 'like', operandRight: 'a%' }]))
+      .toThrow(expect.objectContaining({ status: 400, code: 'EDC_QUERY_SPEC_UNSUPPORTED' }))
+    expect(() => catalogRequest([{ '@context': { ol: 'https://w3id.org/edc/v0.0.1/ns/operandLeft' }, 'ol': authCodeOperand, 'operator': 'like', 'operandRight': 'a%' }]))
+      .toThrow(expect.objectContaining({ status: 400, code: 'EDC_QUERY_SPEC_UNSUPPORTED' }))
+  })
+
+  it('only accepts the operands of the queried resource', () => {
+    const contractSearch = edcQuerySpec({ search: 'a' }, 0, 25)
+    const assetSearch = edcQuerySpec({ search: 'a', idOperand: EDC_ASSET_ID_OPERAND }, 0, 25)
+
+    expect(() => buildQuerySpecRequestBody('assets', { querySpec: contractSearch })).toThrow('Unsupported criterion: id ilike')
+    expect(() => buildQuerySpecRequestBody('policydefinitions', { querySpec: assetSearch })).toThrow('Unsupported criterion')
+    expect(() => buildQuerySpecRequestBody('contractdefinitions', { querySpec: edcQuerySpec({ filter: assetTypeFilter }, 0, 25) }))
+      .toThrow('Unsupported criterion')
   })
 })

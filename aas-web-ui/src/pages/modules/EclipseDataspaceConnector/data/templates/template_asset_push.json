@@ -1,0 +1,32 @@
+{
+  "@context": {
+    "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+    "edc": "https://w3id.org/edc/v0.0.1/ns/",
+    "tx": "https://w3id.org/tractusx/v0.0.1/ns/",
+    "tx-auth": "https://w3id.org/tractusx/auth/",
+    "cx-policy": "https://w3id.org/catenax/policy/",
+    "odrl": "http://www.w3.org/ns/odrl/2/"
+  },
+  "@id": "{{Push Asset ID|Enter a unique asset identifier, e.g. a UUID|This will be the @id of your asset}}",
+  "@type": "Asset",
+  "properties": {
+    "id": "{{Push Asset ID|Enter a unique asset identifier, e.g. a UUID|This will be the @id of your asset}}",
+    "displayName": "Push Endpoint",
+    "description": "Receives the data other participants push to this endpoint, e.g. an AAS or Submodel"
+  },
+  "privateProperties": {},
+  "dataAddress": {
+    "@type": "DataAddress",
+    "type": "HttpData",
+    "baseUrl": "{{Push Endpoint|Enter the endpoint that receives the pushed data with POST|}}",
+    "method": "POST",
+    "proxyBody": "true",
+    "proxyMethod": "false",
+    "proxyPath": "false",
+    "proxyQueryParams": "false",
+    "oauth2:clientId": "{{Push Endpoint client ID||}}",
+    "oauth2:clientSecretKey": "{{Push Endpoint client secret key||}}",
+    "oauth2:tokenUrl": "{{Push Endpoint token endpoint||}}",
+    "oauth2:scope": "{{Push Endpoint token scope||}}"
+  }
+}

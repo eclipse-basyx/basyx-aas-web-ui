@@ -243,7 +243,8 @@ export interface YamlSecurityConfig {
 export interface YamlInfrastructureConfig {
   name?: string
   template?: InfrastructureTemplate | string
-  components: {
+  // Optional, e.g. for a Catena-X infrastructure with only an EDC
+  components?: {
     aasDiscovery?: YamlComponentConfig
     aasRegistry?: YamlComponentConfig
     submodelRegistry?: YamlComponentConfig

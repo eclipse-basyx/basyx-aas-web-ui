@@ -39,6 +39,11 @@ function isInteractiveOAuth2WithoutToken (statusCode: number | undefined, infra:
 
 export interface RequestErrorHandlingOptions {
   /**
+   * Builds the error details of a failed request from its payload, e.g. for the error format of a specific server.
+   * `undefined` falls back to the default details, an empty string means no details.
+   */
+  formatErrorDetails?: (errorData: unknown) => string | undefined
+  /**
    * Status codes which are an expected outcome for this request or handler instance.
    * Authentication and authorization failures are never suppressed.
    */
@@ -60,6 +65,7 @@ export interface RequestResult<T = unknown> {
   success: boolean
   data?: T
   status?: number
+  details?: string // Error details of a failed request, the same as consumeLastRequestFailureDetails returns for it
   raw?: Response
   aborted?: true
   /** Why a request failed: no response, invalid local request setup, an HTTP error status, or an unusable response body. */
@@ -104,7 +110,13 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     lastRequestFailureDetails = details
   }
 
-  function buildErrorDetailsFromPayload (errorData: any): string {
+  function buildErrorDetailsFromPayload (errorData: any, errorHandlingOptions: RequestErrorHandlingOptions = {}): string {
+    const formatErrorDetails = errorHandlingOptions.formatErrorDetails ?? defaultErrorOptions.formatErrorDetails
+    const formattedDetails = formatErrorDetails?.(errorData)
+    if (formattedDetails !== undefined) {
+      return formattedDetails
+    }
+
     if (Array.isArray(errorData)) {
       return buildArrayErrorDetails(errorData)
     }
@@ -153,6 +165,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     appendErrorLine(lines, 'Status', errorData.status)
     appendErrorLine(lines, 'Code', errorData.code)
     appendErrorLine(lines, 'Message', message)
+    appendErrorLine(lines, 'Details', errorData.details)
     appendErrorLine(lines, 'Route', route)
     appendErrorLine(lines, 'Correlation ID', errorData.correlationId)
     appendErrorLine(lines, 'Timestamp', errorData.timestamp)
@@ -170,11 +183,18 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     let text = ''
     if (typeof value === 'string') {
       text = value.trim()
+    } else if (value !== null && typeof value === 'object') {
+      // String() would turn an object into [object Object]
+      try {
+        text = JSON.stringify(value)
+      } catch {
+        text = ''
+      }
     } else if (value !== undefined && value !== null) {
       text = String(value)
     }
 
-    if (text === '') {
+    if (['', '{}', '[]'].includes(text)) {
       return
     }
 
@@ -253,7 +273,8 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     requestInfrastructure: InfrastructureConfig | null | undefined = infrastructureStore.getSelectedInfrastructure,
     isolateAuthenticationFailures = false,
     networkRequest?: SnackbarType['networkRequest'],
-  ): { success: false, status?: number, aborted?: true, blocked?: true, redirected?: true, failureKind?: RequestResult['failureKind'] } {
+    responseDetails?: string, // Error details of the response body, e.g. which role is missing
+  ): { success: false, status?: number, details?: string, aborted?: true, blocked?: true, redirected?: true, failureKind?: RequestResult['failureKind'] } {
     if (error instanceof BlockedRedirectError && errorHandlingOptions.acceptRedirect) {
       setLastRequestFailureStatus(undefined)
       setLastRequestFailureDetails(undefined)
@@ -288,7 +309,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     setLastRequestFailureDetails(errorMessage)
 
     if (!isCurrentRequestOwner(requestOwnerId)) {
-      return { success: false, status: statusCode }
+      return { success: false, status: statusCode, details: errorMessage }
     }
 
     const hasAuth = requestInfrastructure?.auth && requestInfrastructure.auth.securityType !== 'No Authentication'
@@ -302,36 +323,49 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
       }
       showLoginRequiredSnackbar()
 
-      return { success: false, status: statusCode }
+      return { success: false, status: statusCode, details: errorMessage }
     }
 
     if (is403Error && hasAuth && !isolateAuthenticationFailures) {
-      const currentSnackbar = navigationStore.getSnackbar
-      if (
-        !currentSnackbar.status
-        || currentSnackbar.kind !== 'access-denied'
-        || currentSnackbar.infrastructureId !== requestInfrastructure?.id
-      ) {
-        navigationStore.dispatchSnackbar({
-          status: true,
-          timeout: 8000,
-          color: 'warning',
-          btnColor: 'buttonText',
-          baseError: 'Access denied!',
-          extendedError: 'You are not allowed to perform this action.',
-          infrastructureId: requestInfrastructure?.id,
-          kind: 'access-denied',
-        })
-      }
-
-      return { success: false, status: statusCode }
+      // Only a client that knows the error format of its server shows the reason, e.g. the EDC client: other servers
+      // answer a 403 with technical fields (status, route, timestamp) that don't tell the user anything
+      const showsReason = (errorHandlingOptions.formatErrorDetails ?? defaultErrorOptions.formatErrorDetails) !== undefined
+      showAccessDeniedSnackbar(requestInfrastructure?.id, showsReason ? responseDetails : undefined)
+      return { success: false, status: statusCode, details: errorMessage }
     }
 
     // Handle other errors
     if (!disableMessage && !shouldSuppressStatus(statusCode, errorHandlingOptions)) {
       showRequestError(error, errorMessage, statusCode, networkRequest)
     }
-    return { success: false, status: statusCode, failureKind: classifyRequestFailure(error, statusCode) }
+    return { success: false, status: statusCode, details: errorMessage, failureKind: classifyRequestFailure(error, statusCode) }
+  }
+
+  /**
+   * Shows that the infrastructure refused a request, once per infrastructure while the message is shown.
+   * The reason of the response, e.g. the missing role, tells the user whom to ask; without one, a general text.
+   * Only clients with `formatErrorDetails` pass a reason.
+   */
+  function showAccessDeniedSnackbar (infrastructureId: string | undefined, responseDetails: string | undefined): void {
+    const currentSnackbar = navigationStore.getSnackbar
+    if (
+      currentSnackbar.status
+      && currentSnackbar.kind === 'access-denied'
+      && currentSnackbar.infrastructureId === infrastructureId
+    ) {
+      return
+    }
+
+    navigationStore.dispatchSnackbar({
+      status: true,
+      timeout: 8000,
+      color: 'warning',
+      btnColor: 'buttonText',
+      baseError: 'Access denied!',
+      extendedError: responseDetails || 'You are not allowed to perform this action.',
+      infrastructureId,
+      kind: 'access-denied',
+    })
   }
 
   function shouldSuppressStatus (
@@ -415,13 +449,13 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     requestOwnerId: string | undefined = getRequestOwnerId(),
     requestInfrastructure: InfrastructureConfig | null | undefined = infrastructureStore.getSelectedInfrastructure,
     isolateAuthenticationFailures = false,
-  ): { success: false, status: number, data?: any } {
-    const details = buildErrorDetailsFromPayload(data)
+  ): { success: false, status: number, details?: string, data?: any } {
+    const details = buildErrorDetailsFromPayload(data, errorHandlingOptions) || undefined
     setLastRequestFailureStatus(status)
     setLastRequestFailureDetails(details)
 
     if (!isCurrentRequestOwner(requestOwnerId)) {
-      return { success: false, status }
+      return { success: false, status, details }
     }
 
     if (status === 401 || status === 403) {
@@ -432,10 +466,12 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
         requestOwnerId,
         requestInfrastructure,
         isolateAuthenticationFailures,
+        undefined,
+        details,
       )
       setLastRequestFailureStatus(status)
       setLastRequestFailureDetails(details)
-      return { success: false, status }
+      return { success: false, status, details }
     }
 
     const suppressStatus = shouldSuppressStatus(status, errorHandlingOptions)
@@ -444,7 +480,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
       errorHandler(data, context)
     }
 
-    return { success: false, status, data: suppressStatus ? data : undefined }
+    return { success: false, status, details, data: suppressStatus ? data : undefined }
   }
 
   function getRequest (
@@ -568,12 +604,15 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
     disableMessage: boolean,
     isTSRequest = false,
     errorHandlingOptions: RequestErrorHandlingOptions = defaultErrorOptions,
+    securityContext?: RequestSecurityContext,
   ): any {
-    const requestOwnerId = getRequestOwnerId()
+    const requestInfrastructure = securityContext?.infrastructure ?? infrastructureStore.getSelectedInfrastructure
+    const requestOwnerId = requestInfrastructure?.id
     return fetchWithAuthentication(
       path,
       { method: 'POST', body, headers, signal: errorHandlingOptions.signal },
       !isTSRequest,
+      requestInfrastructure,
     )
       .then(async response => {
         const contentType = getResponseContentType(response)
@@ -606,12 +645,15 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
               disableMessage,
               errorHandlingOptions,
               requestOwnerId,
+              requestInfrastructure,
+              securityContext?.isolateAuthenticationFailures,
             ),
             raw: response,
           }
         } else if (!response.ok) {
+          const details = buildErrorDetailsFromPayload(data, errorHandlingOptions) || undefined
           setLastRequestFailureStatus(response.status)
-          setLastRequestFailureDetails(buildErrorDetailsFromPayload(data) || undefined)
+          setLastRequestFailureDetails(details)
           if (
             isCurrentRequestOwner(requestOwnerId)
             && !disableMessage
@@ -623,6 +665,7 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
           return {
             success: false,
             status: response.status,
+            details,
             data: shouldSuppressStatus(response.status, errorHandlingOptions) ? data : undefined,
             raw: response,
           }
@@ -641,7 +684,14 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
           throw new Error('Unexpected response format')
         }
       })
-      .catch(error => handleRequestError(error, disableMessage, errorHandlingOptions, requestOwnerId))
+      .catch(error => handleRequestError(
+        error,
+        disableMessage,
+        errorHandlingOptions,
+        requestOwnerId,
+        requestInfrastructure,
+        securityContext?.isolateAuthenticationFailures,
+      ))
   }
 
   function putRequest (
