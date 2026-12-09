@@ -73,7 +73,8 @@
 </template>
 
 <script lang="ts" setup>
-  import type { Model3DEntry, SubmodelElementLike } from './Models3D_v1_0/types'
+  import type { Model3DEntry } from './Models3D_v1_0/types'
+  import type { SubmodelElementLike } from './shared/types'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useSMHandling } from '@/composables/AAS/SMHandling'
   import { latestVersion, parseModels3D, versionTitle } from './Models3D_v1_0/utils/parseModel3D'
@@ -99,6 +100,7 @@
   const models = ref<Model3DEntry[]>([])
   const selectedModelKey = ref('')
   const selectedVersionKeys = ref<Record<string, string>>({})
+  let loadCounter = 0
 
   // Computed properties
   const selectedModel = computed(() => models.value.find(model => model.key === selectedModelKey.value) ?? models.value[0])
@@ -131,26 +133,31 @@
 
   // Methods
   async function initializeVisualization (): Promise<void> {
+    // Ignore results of outdated loads, e.g. when the Submodel changes while loading
+    const load = ++loadCounter
     isLoading.value = true
     selectedModelKey.value = ''
     selectedVersionKeys.value = {}
 
-    if (!props.submodelElementData || Object.keys(props.submodelElementData).length === 0) {
-      modelData.value = {}
-      models.value = []
-      isLoading.value = false
-      return
-    }
+    try {
+      const element = props.submodelElementData
+      if (!element || Object.keys(element).length === 0) {
+        modelData.value = {}
+        models.value = []
+        return
+      }
 
-    // setData assigns the `path` of every element, which is needed to request the file attachments
-    modelData.value = await setData(
-      { ...props.submodelElementData },
-      props.submodelElementData.path ?? '',
-      false,
-      props.submodelElementData.timestamp,
-    )
-    models.value = parseModels3D(modelData.value)
-    isLoading.value = false
+      // setData assigns the `path` of every element, which is needed to request the file attachments
+      const submodel = await setData({ ...element }, element.path ?? '', false, element.timestamp)
+      if (load === loadCounter) {
+        modelData.value = submodel
+        models.value = parseModels3D(submodel)
+      }
+    } finally {
+      if (load === loadCounter) {
+        isLoading.value = false
+      }
+    }
   }
 </script>
 

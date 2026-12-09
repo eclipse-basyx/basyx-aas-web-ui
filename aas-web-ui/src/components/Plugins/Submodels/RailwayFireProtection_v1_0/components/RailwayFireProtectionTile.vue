@@ -1,0 +1,179 @@
+<template>
+  <div class="rfp-tile">
+    <v-card
+      ref="card"
+      aria-haspopup="dialog"
+      :aria-label="ariaLabel"
+      border
+      class="rfp-tile__card d-flex flex-column border-t-lg"
+      hover
+      :style="{ borderTopColor: `rgb(var(--v-theme-${meta.color}))` }"
+      @click="emit('open')"
+    >
+      <v-card-item class="pb-2">
+        <div class="d-flex align-start ga-2">
+          <div class="text-title-large font-weight-medium text-break">{{ requirementsSet.name }}</div>
+          <v-spacer />
+          <v-icon :color="meta.color" :icon="meta.icon" />
+        </div>
+      </v-card-item>
+
+      <v-card-text class="pt-0 flex-grow-1">
+        <div class="d-flex flex-wrap align-center ga-2">
+          <RailwayFireProtectionHazardBadge :code="meta.code" />
+
+          <v-tooltip v-if="meta.level > 0" location="top" :text="`Hazard level ${meta.level} of 3`">
+            <template #activator="{ props: tooltipProps }">
+              <v-progress-linear
+                v-bind="tooltipProps"
+                aria-hidden="true"
+                chunk-count="3"
+                chunk-gap="3"
+                class="flex-0-0"
+                :color="meta.color"
+                height="8"
+                max="3"
+                :model-value="meta.level"
+                rounded
+                style="width: 48px"
+              />
+            </template>
+          </v-tooltip>
+
+          <span class="text-body-small text-medium-emphasis">{{ statusText }}</span>
+        </div>
+
+        <!-- Test procedures and their values -->
+        <dl v-if="tests.length > 0" class="d-flex flex-column ga-1 mt-4 mb-0">
+          <div v-for="test in shownTests" :key="test.key" class="d-flex align-baseline ga-2 pb-1 border-b">
+            <dt class="flex-grow-1 text-truncate text-body-small text-medium-emphasis">
+              {{ test.procedure || test.idShort }}
+              <v-tooltip activator="parent" location="top" :text="test.procedure || test.idShort" />
+            </dt>
+
+            <dd class="ma-0 text-body-medium font-weight-medium text-no-wrap">{{ test.result || '–' }}</dd>
+          </div>
+        </dl>
+
+        <div v-if="hiddenTestCount > 0" class="text-body-small text-medium-emphasis mt-1">
+          + {{ hiddenTestCount === 1 ? '1 more test' : `${hiddenTestCount} more tests` }}
+        </div>
+      </v-card-text>
+
+      <div class="d-flex align-center ga-1 px-4 pb-3 text-body-small text-medium-emphasis">
+        <v-icon icon="mdi-file-document-outline" size="small" />
+        <span>{{ reportCountText }}</span>
+
+        <v-tooltip v-if="hasLinkIssue" location="top" :text="linkIssueText">
+          <template #activator="{ props: tooltipProps }">
+            <v-icon
+              v-bind="tooltipProps"
+              class="ml-1"
+              color="warning"
+              icon="mdi-link-variant-off"
+              size="small"
+            />
+          </template>
+        </v-tooltip>
+
+        <v-spacer />
+        <v-icon icon="mdi-arrow-expand" size="small" />
+      </div>
+    </v-card>
+  </div>
+</template>
+
+<script lang="ts" setup>
+  import type { FireReport, RequirementsSet } from '../types'
+  import type { ComponentPublicInstance } from 'vue'
+  import { hazardLevelDisplayText, hazardLevelMeta } from '../utils/hazardLevel'
+  import { requirementsSetTests } from '../utils/presentation'
+
+  defineOptions({
+    name: 'RailwayFireProtectionTile',
+  })
+
+  // Props
+  const props = defineProps<{
+    requirementsSet: RequirementsSet
+    reports: FireReport[]
+  }>()
+
+  // Emits
+  const emit = defineEmits<{
+    open: []
+  }>()
+
+  // Constants
+  /** More tests than this are summarised as "+ N more tests" so that the tile stays square */
+  const MAX_SHOWN_TESTS = 3
+
+  // Template refs
+  const card = ref<ComponentPublicInstance | null>(null)
+
+  // Computed properties
+  const meta = computed(() => hazardLevelMeta(props.requirementsSet.hazardLevel.code))
+
+  const tests = computed(() => requirementsSetTests(props.requirementsSet, props.reports))
+
+  const shownTests = computed(() => tests.value.slice(0, MAX_SHOWN_TESTS))
+
+  const hiddenTestCount = computed(() => tests.value.length - shownTests.value.length)
+
+  const statusText = computed(() => hazardLevelDisplayText(props.requirementsSet.hazardLevel, 'status'))
+
+  const reportCountText = computed(() => {
+    const count = props.requirementsSet.reportLinks.length
+    return count === 1 ? '1 report' : `${count} reports`
+  })
+
+  const hasLinkIssue = computed(() =>
+    props.requirementsSet.reportLinks.some(link => link.status === 'repaired' || link.status === 'unresolved'),
+  )
+
+  const linkIssueText = computed(() =>
+    props.requirementsSet.reportLinks.some(link => link.status === 'unresolved')
+      ? 'A report reference could not be resolved'
+      : 'A report reference was repaired',
+  )
+
+  const ariaLabel = computed(() =>
+    `${props.requirementsSet.name}: ${hazardLevelDisplayText(props.requirementsSet.hazardLevel)}. Show details`,
+  )
+
+  // Methods
+  /** The card the details dialog zooms out of */
+  function cardElement (): HTMLElement | null {
+    return (card.value?.$el as HTMLElement | undefined) ?? null
+  }
+
+  function focus (): void {
+    cardElement()?.focus()
+  }
+
+  // Exposed
+  defineExpose({ focus, cardElement })
+</script>
+
+<style scoped>
+  /*
+   * At least square: an invisible square spacer and the card share one grid cell, so the tile is as tall as the
+   * larger of the two. A tile grows when its content does not fit (narrow tiles, long values), so the report line
+   * at the bottom is never cut off; the other tiles of the row stretch to the same height.
+   * (aspect-ratio is not used: with a fixed ratio the card's overflow was clipped, and stretching the row made the
+   * tiles wider than their column.)
+   */
+  .rfp-tile {
+    display: grid;
+  }
+
+  .rfp-tile::before {
+    content: '';
+    grid-area: 1 / 1;
+    padding-bottom: 100%;
+  }
+
+  .rfp-tile__card {
+    grid-area: 1 / 1;
+  }
+</style>
