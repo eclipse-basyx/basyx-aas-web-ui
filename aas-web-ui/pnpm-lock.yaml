@@ -207,19 +207,19 @@ importers:
         version: 5.108.6(vue@3.5.47(typescript@6.0.3))
       '@thatopen/components':
         specifier: ^3.6.0
-        version: 3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)
+        version: 3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)
       '@thatopen/components-front':
         specifier: ^3.6.2
-        version: 3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)
+        version: 3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)
       '@thatopen/fragments':
-        specifier: ^3.6.1
-        version: 3.6.1(three@0.187.0)(web-ifc@0.0.81)
+        specifier: ^3.6.2
+        version: 3.6.2(three@0.187.0)(web-ifc@0.0.81)
       '@thatopen/ui':
         specifier: ^3.4.36
         version: 3.4.36
       '@thatopen/ui-obc':
         specifier: ^3.4.6
-        version: 3.4.6(@thatopen/components-front@3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)
+        version: 3.4.6(@thatopen/components-front@3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)
       '@vue-flow/background':
         specifier: ^1.3.2
         version: 1.3.2(@vue-flow/core@1.48.2(vue@3.5.47(typescript@6.0.3)))(vue@3.5.47(typescript@6.0.3))
@@ -1144,8 +1144,8 @@ packages:
       three: '>=0.182.0'
       web-ifc: '>=0.0.77'
 
-  '@thatopen/fragments@3.6.1':
-    resolution: {integrity: sha512-dHrzuJGI0yx4tj/5Rcf4eU/FsJZBdDwDfmYuce8JGqVnq1aUupWGecBjJ4SClfcsEm2phg9gJPHLlgWaZG2liQ==}
+  '@thatopen/fragments@3.6.2':
+    resolution: {integrity: sha512-p9TEKKL2C19TQpVgkK7jLPFecgQzuObhnDHm2+CISXvLhWWm17Il0cgc/YnC4/HIKBtFu5Ubq//lXTh7EvyaLA==}
     engines: {node: '>=20.11.0'}
     peerDependencies:
       three: '>=0.182.0'
@@ -4209,17 +4209,17 @@ snapshots:
       vue: 3.5.47(typescript@6.0.3)
       vue-demi: 0.14.10(vue@3.5.47(typescript@6.0.3))
 
-  '@thatopen/components-front@3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)':
+  '@thatopen/components-front@3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)':
     dependencies:
-      '@thatopen/components': 3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)
-      '@thatopen/fragments': 3.6.1(three@0.187.0)(web-ifc@0.0.81)
+      '@thatopen/components': 3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)
+      '@thatopen/fragments': 3.6.2(three@0.187.0)(web-ifc@0.0.81)
       earcut: 3.2.4
       three: 0.187.0
       web-ifc: 0.0.81
 
-  '@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)':
+  '@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)':
     dependencies:
-      '@thatopen/fragments': 3.6.1(three@0.187.0)(web-ifc@0.0.81)
+      '@thatopen/fragments': 3.6.2(three@0.187.0)(web-ifc@0.0.81)
       camera-controls: 3.1.2(three@0.187.0)
       fast-xml-parser: 5.12.0
       jszip: 3.10.1
@@ -4227,7 +4227,7 @@ snapshots:
       three-mesh-bvh: 0.9.9(three@0.187.0)
       web-ifc: 0.0.81
 
-  '@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81)':
+  '@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81)':
     dependencies:
       earcut: 3.2.4
       flatbuffers: 25.2.10
@@ -4237,11 +4237,11 @@ snapshots:
       web-ifc: 0.0.81
       xxhash-wasm: 1.1.0
 
-  '@thatopen/ui-obc@3.4.6(@thatopen/components-front@3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)':
+  '@thatopen/ui-obc@3.4.6(@thatopen/components-front@3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)':
     dependencies:
-      '@thatopen/components': 3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)
-      '@thatopen/components-front': 3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.1(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)
-      '@thatopen/fragments': 3.6.1(three@0.187.0)(web-ifc@0.0.81)
+      '@thatopen/components': 3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81)
+      '@thatopen/components-front': 3.6.2(@thatopen/components@3.6.0(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(camera-controls@3.1.2(three@0.187.0))(three@0.187.0)(web-ifc@0.0.81))(@thatopen/fragments@3.6.2(three@0.187.0)(web-ifc@0.0.81))(three@0.187.0)(web-ifc@0.0.81)
+      '@thatopen/fragments': 3.6.2(three@0.187.0)(web-ifc@0.0.81)
       '@thatopen/ui': 3.4.36
       lit: 3.3.1
       three: 0.187.0
