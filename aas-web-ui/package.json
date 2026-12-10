@@ -73,7 +73,7 @@
     "vue-i18n": "^11.4.27",
     "vue-router": "^5.6.1",
     "vue3-apexcharts": "^1.11.3",
-    "vuetify": "^4.3.6",
+    "vuetify": "^4.4.0",
     "web-ifc": "^0.0.81",
     "zod": "^4.6.7"
   },
