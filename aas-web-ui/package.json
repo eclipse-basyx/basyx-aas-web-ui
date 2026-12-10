@@ -41,7 +41,7 @@
     "@plantuml/core": "1.2026.10",
     "@tanstack/vue-query": "^5.108.6",
     "@thatopen/components": "^3.6.0",
-    "@thatopen/components-front": "^3.6.1",
+    "@thatopen/components-front": "^3.6.2",
     "@thatopen/fragments": "^3.6.1",
     "@thatopen/ui": "^3.4.36",
     "@thatopen/ui-obc": "^3.4.6",
