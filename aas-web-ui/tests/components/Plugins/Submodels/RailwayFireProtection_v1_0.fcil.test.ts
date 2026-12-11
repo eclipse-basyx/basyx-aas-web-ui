@@ -584,7 +584,8 @@ describe.skipIf(!catalogue)('fcilRows with the template', () => {
 
 /** A ZIP file whose only entry declares `size` bytes unpacked in the central directory, whatever it holds */
 function zipDeclaring (size: number): Uint8Array {
-  const zip = zipSync({ 'xl/workbook.xml': strToU8('<workbook/>') })
+  // Stored, not deflated: fflate itself rejects deflated entries that declare more than 1032 times their packed size
+  const zip = zipSync({ 'xl/workbook.xml': strToU8('<workbook/>') }, { level: 0 })
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
   for (let offset = 0; offset + 4 <= zip.length; offset++) {
     if (view.getUint32(offset, true) === 0x02_01_4B_50) {
