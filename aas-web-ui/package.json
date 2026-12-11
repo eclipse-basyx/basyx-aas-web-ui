@@ -39,7 +39,7 @@
     "@fontsource/roboto": "^5.3.1",
     "@mdi/font": "^7.4.47",
     "@plantuml/core": "1.2026.10",
-    "@tanstack/vue-query": "^5.108.6",
+    "@tanstack/vue-query": "^5.108.7",
     "@thatopen/components": "^3.6.0",
     "@thatopen/components-front": "^3.6.2",
     "@thatopen/fragments": "^3.6.2",
