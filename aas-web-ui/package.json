@@ -100,7 +100,7 @@
     "json-schema-to-typescript": "16.0.0",
     "npm-run-all2": "^9.1.0",
     "pnpm": "12.29.0",
-    "sass-embedded": "^1.108.2",
+    "sass-embedded": "^1.109.0",
     "typescript": "^6.0.3",
     "unplugin-auto-import": "^21.1.0",
     "unplugin-fonts": "^2.1.0",
