@@ -14,15 +14,22 @@ SPDX-License-Identifier: MIT
       </v-tooltip>
     </template>
 
-    <v-list density="compact">
-      <v-list-item
-        v-for="option in options"
-        :key="option.format"
-        :prepend-icon="option.icon"
-        :title="option.title"
-        @click="emit('download', option.format)"
-      />
-    </v-list>
+    <!-- Same look as the tree view's context menu -->
+    <v-sheet border>
+      <v-list class="py-0" density="compact" slim>
+        <v-list-item
+          v-for="option in options"
+          :key="option.format"
+          @click="emit('download', option.format)"
+        >
+          <template #prepend>
+            <v-icon :icon="option.icon" size="x-small" />
+          </template>
+
+          <v-list-item-subtitle>{{ option.title }}</v-list-item-subtitle>
+        </v-list-item>
+      </v-list>
+    </v-sheet>
   </v-menu>
 </template>
 

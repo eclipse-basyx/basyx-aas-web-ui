@@ -149,6 +149,8 @@ SPDX-License-Identifier: MIT
           item-value="name"
           :items="chartTypes"
           label="Chart Type"
+          max-width="200"
+          min-width="160"
           return-object
           variant="outlined"
           @update:model-value="clearChartOptions"
@@ -1019,8 +1021,10 @@ SPDX-License-Identifier: MIT
 </script>
 
 <style scoped>
-  .chart-type-select {
-    flex: 0 1 220px;
-    min-width: 180px;
+  /* As tall as the chart tools next to it */
+  .chart-type-select :deep(.v-field) {
+    --v-input-control-height: 32px;
+    --v-field-input-padding-top: 4px;
+    --v-field-padding-bottom: 4px;
   }
 </style>

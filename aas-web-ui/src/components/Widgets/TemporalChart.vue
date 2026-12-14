@@ -6,59 +6,58 @@ SPDX-License-Identifier: MIT
 
 <template>
   <v-container class="pa-0" fluid>
-    <!-- In the TimeSeries plugin the tools sit in the card header; elsewhere they stay above the chart. -->
-    <Teleport defer :disabled="!toolbarTarget" :to="toolbarTarget || 'body'">
-      <div class="d-flex flex-wrap align-center ga-2" :class="{ 'justify-end mb-2': !toolbarTarget }">
-        <v-btn-toggle
-          v-if="type !== 'scatter'"
-          v-model="curve"
-          aria-label="Interpolation"
-          border
-          mandatory
-          size="small"
+    <ChartToolbar :target="toolbarTarget">
+      <v-btn-toggle
+        v-if="type !== 'scatter'"
+        v-model="curve"
+        aria-label="Interpolation"
+        border
+        mandatory
+        role="group"
+        size="small"
+      >
+        <v-tooltip
+          v-for="option in curveOptions"
+          :key="option.value"
+          location="top"
+          :text="option.label"
         >
-          <v-tooltip
-            v-for="option in curveOptions"
-            :key="option.value"
-            location="top"
-            :text="option.label"
-          >
-            <template #activator="{ props: tooltipProps }">
-              <v-btn
-                v-bind="tooltipProps"
-                :aria-label="option.label"
-                :icon="option.icon"
-                :value="option.value"
-              />
-            </template>
-          </v-tooltip>
-        </v-btn-toggle>
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              :aria-label="option.label"
+              :aria-pressed="curve === option.value"
+              :icon="option.icon"
+              :value="option.value"
+            />
+          </template>
+        </v-tooltip>
+      </v-btn-toggle>
 
-        <v-btn-group border size="small">
-          <v-tooltip
-            v-for="tool in tools"
-            :key="tool.label"
-            location="top"
-            :text="tool.label"
-          >
-            <template #activator="{ props: tooltipProps }">
-              <v-btn
-                v-bind="tooltipProps"
-                :active="tool.pressed"
-                :aria-label="tool.label"
-                :aria-pressed="tool.pressed"
-                :icon="tool.icon"
-                @click="tool.action"
-              />
-            </template>
-          </v-tooltip>
-        </v-btn-group>
+      <v-btn-group border size="small">
+        <v-tooltip
+          v-for="tool in tools"
+          :key="tool.label"
+          location="top"
+          :text="tool.label"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              :active="tool.pressed"
+              :aria-label="tool.label"
+              :aria-pressed="tool.pressed"
+              :icon="tool.icon"
+              @click="tool.action"
+            />
+          </template>
+        </v-tooltip>
+      </v-btn-group>
 
-        <v-btn-group border size="small">
-          <ChartDownloadMenu @download="download" />
-        </v-btn-group>
-      </div>
-    </Teleport>
+      <v-btn-group border size="small">
+        <ChartDownloadMenu @download="download" />
+      </v-btn-group>
+    </ChartToolbar>
 
     <div :aria-label="ariaLabel" role="application">
       <div ref="chartElement" class="chart" />

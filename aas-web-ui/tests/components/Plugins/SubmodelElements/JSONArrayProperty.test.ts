@@ -28,7 +28,7 @@ describe('JSONArrayProperty', () => {
           value: '[1, {"value": 2, "tooltip": {"formatter": "<img src=x onerror=alert(1)>"}}, "3.5", null, 1e999]',
         },
       },
-      global: { stubs: { 'v-container': { template: '<div><slot /></div>' }, 'v-card': { template: '<div><slot /></div>' }, 'v-btn-group': true, 'ChartDownloadMenu': true } },
+      global: { stubs: { 'v-container': { template: '<div><slot /></div>' }, 'v-card': { template: '<div><slot /></div>' }, 'v-btn-group': true, 'ChartDownloadMenu': true, 'ChartToolbar': true } },
     })
     await nextTick()
 

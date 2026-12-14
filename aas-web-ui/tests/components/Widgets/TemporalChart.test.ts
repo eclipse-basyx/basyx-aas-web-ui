@@ -88,6 +88,7 @@ function mountChart (
         'v-btn-toggle': { template: '<div><slot /></div>' },
         'v-tooltip': { template: '<div><slot name="activator" :props="{}" /></div>' },
         'v-btn': { template: '<button @click="$emit(\'click\')" />' },
+        'ChartToolbar': { template: '<div><slot /></div>' },
         'ChartDownloadMenu': { template: '<button aria-label="Download" @click="$emit(\'download\', \'csv\')" />' },
       },
     },

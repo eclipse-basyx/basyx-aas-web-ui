@@ -44,6 +44,7 @@ declare module 'vue' {
     CatenaXEdcConfigPanel: typeof import('./components/AppNavigation/Settings/CatenaXEdcConfigPanel.vue')['default']
     CatenaXPartnerDialog: typeof import('./components/AppNavigation/Settings/CatenaXPartnerDialog.vue')['default']
     ChartDownloadMenu: typeof import('./components/Widgets/ChartDownloadMenu.vue')['default']
+    ChartToolbar: typeof import('./components/Widgets/ChartToolbar.vue')['default']
     CodeEditor: typeof import('./components/Code/CodeEditor.vue')['default']
     CodeViewer: typeof import('./components/Code/CodeViewer.vue')['default']
     CollectionForm: typeof import('./components/EditorComponents/SubmodelElements/CollectionForm.vue')['default']

@@ -7,11 +7,11 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-card class="pa-3">
-      <div class="d-flex justify-end">
+      <ChartToolbar>
         <v-btn-group border size="small">
           <ChartDownloadMenu @download="download" />
         </v-btn-group>
-      </div>
+      </ChartToolbar>
 
       <div :aria-label="ariaLabel" role="img">
         <div ref="chartElement" class="chart" />
@@ -61,7 +61,7 @@ SPDX-License-Identifier: MIT
       legend: { show: series.value.length > 1, bottom: 0, icon: 'circle' },
       tooltip: {
         trigger: 'axis',
-        formatter: (params: any[]) => tooltipHtml(`Index ${params[0]?.axisValue ?? ''}`, params.map(item => ({ marker: item.marker, label: item.seriesName, value: String(item.value) }))),
+        formatter: (params: any[]) => tooltipHtml(`Index ${params[0]?.axisValue ?? ''}`, params.map(item => ({ marker: item.marker, label: item.seriesName, value: Number.isFinite(item.value) ? String(item.value) : '-' }))),
       },
       xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length }, (_, index) => index + 1) },
       yAxis: { type: 'value', scale: true },

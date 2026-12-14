@@ -6,39 +6,37 @@ SPDX-License-Identifier: MIT
 
 <template>
   <v-container class="pa-0" fluid>
-    <!-- In the TimeSeries plugin the tools sit in the card header; elsewhere they stay above the chart. -->
-    <Teleport defer :disabled="!toolbarTarget" :to="toolbarTarget || 'body'">
-      <div class="d-flex flex-wrap align-center ga-2" :class="{ 'justify-end mb-2': !toolbarTarget }">
-        <v-text-field
-          v-model="numberOfCategories"
-          class="bins-field"
-          density="compact"
-          hide-details
-          label="Bins"
-          type="number"
-          variant="outlined"
-          @blur="updateChart()"
-          @keydown.enter="updateChart()"
-        />
+    <ChartToolbar :target="toolbarTarget">
+      <v-text-field
+        v-model="numberOfCategories"
+        class="flex-grow-0"
+        density="compact"
+        hide-details
+        label="Bins"
+        type="number"
+        variant="outlined"
+        width="96"
+        @blur="updateChart()"
+        @keydown.enter="updateChart()"
+      />
 
-        <v-btn-group border size="small">
-          <v-tooltip location="top" text="Stacked">
-            <template #activator="{ props: tooltipProps }">
-              <v-btn
-                v-bind="tooltipProps"
-                :active="stacked"
-                aria-label="Stacked"
-                :aria-pressed="stacked"
-                icon="mdi-chart-bar-stacked"
-                @click="stacked = !stacked"
-              />
-            </template>
-          </v-tooltip>
+      <v-btn-group border size="small">
+        <v-tooltip location="top" text="Stacked">
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              :active="stacked"
+              aria-label="Stacked"
+              :aria-pressed="stacked"
+              icon="mdi-chart-bar-stacked"
+              @click="stacked = !stacked"
+            />
+          </template>
+        </v-tooltip>
 
-          <ChartDownloadMenu @download="download" />
-        </v-btn-group>
-      </div>
-    </Teleport>
+        <ChartDownloadMenu @download="download" />
+      </v-btn-group>
+    </ChartToolbar>
 
     <div :aria-label="ariaLabel" role="img">
       <div ref="chartElement" class="chart" />
@@ -118,10 +116,5 @@ SPDX-License-Identifier: MIT
 <style scoped>
   .chart {
     height: 350px;
-  }
-
-  .bins-field {
-    width: 96px;
-    flex: none;
   }
 </style>
