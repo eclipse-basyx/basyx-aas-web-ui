@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'
 
 // Either inline content (empty if null or undefined) or the path of an attachment file to fetch

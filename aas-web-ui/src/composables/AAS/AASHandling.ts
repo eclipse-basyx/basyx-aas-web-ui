@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AasListPageOptions as RegistryPageOptions, AasListPageResult as RegistryPageResult } from '@/composables/Client/AASRegistryClient'
 import type { AasListPageOptions as RepoPageOptions, AasListPageResult as RepoPageResult } from '@/composables/Client/AASRepositoryClient'
 import { useSMEHandling } from '@/composables/AAS/SMEHandling'

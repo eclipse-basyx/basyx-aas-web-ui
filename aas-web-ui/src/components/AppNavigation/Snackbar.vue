@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-snackbar v-model="snackbarVisible" :color="snackbar.color" location="top" :timeout="snackbar.timeout">
     <v-card v-if="snackbar.status === true && snackbar.baseError">

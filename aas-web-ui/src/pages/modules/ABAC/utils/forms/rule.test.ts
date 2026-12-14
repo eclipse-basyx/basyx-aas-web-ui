@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { RuleState } from '../../types/forms'
 import type { JsonObject } from '../../types/json'
 import { describe, expect, it } from 'vitest'

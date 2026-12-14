@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-dialog v-model="dialog" fullscreen :opacity="0.84">
     <v-card class="d-flex flex-column" color="transparent">

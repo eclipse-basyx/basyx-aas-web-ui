@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import mime from 'mime'
 import { useRequestHandling } from '@/composables/RequestHandling'
 import { useUrlUtils } from '@/composables/UrlUtils'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { defineStore } from 'pinia'
 
 export const useAASStore = defineStore('aasStore', () => {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ServiceDescription } from '@/types/BaSyx'
 import type { InfrastructureTemplate } from '@/types/Infrastructure'
 import type {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
 import { CX_TAXO_NAMESPACE, DCT_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
 

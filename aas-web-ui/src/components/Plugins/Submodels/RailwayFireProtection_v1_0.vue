@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- A column at least as tall as the visualization panel; the requirement sets card takes the remaining height -->
   <v-container class="d-flex flex-column pa-0" fluid :style="{ minHeight: panelHeight }">

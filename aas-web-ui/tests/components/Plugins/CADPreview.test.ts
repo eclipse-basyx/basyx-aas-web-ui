@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type * as Three from 'three'
 import { flushPromises, mount } from '@vue/test-utils'
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'

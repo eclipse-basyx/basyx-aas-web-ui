@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-dialog v-model="dialog" height="90%" max-width="1920" width="90%">
     <v-sheet border class="d-flex flex-column" height="100%" rounded="lg">

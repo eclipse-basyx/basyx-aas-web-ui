@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 FROM python:3.16.0a2-slim
 ARG HTTP_PROXY
 ARG HTTPS_PROXY

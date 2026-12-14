@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-0" :class="{ 'h-100': fill }" fluid>
     <v-card v-show="showViewer" :class="{ 'h-100': fill }" :flat="fill">

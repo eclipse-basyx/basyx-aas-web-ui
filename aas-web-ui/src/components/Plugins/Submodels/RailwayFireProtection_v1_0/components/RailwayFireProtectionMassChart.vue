@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- Donut chart: combustible part of the total mass -->
   <figure v-if="typeof share === 'number'" class="rfp-mass-chart d-flex align-center ga-4 ma-0">

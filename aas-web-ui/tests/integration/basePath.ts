@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function normalizeBasePath (value: string): string {
   const trimmed = value.trim()
   if (!trimmed) {

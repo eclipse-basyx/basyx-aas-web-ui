@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-card :class="{ 'd-flex flex-column': fill }">
     <v-card-title class="d-flex align-center flex-wrap ga-1">

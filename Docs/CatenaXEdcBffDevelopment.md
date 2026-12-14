@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # Catena-X EDC BFF
 
 This guide explains how to run the Catena-X EDC backend-for-frontend (BFF) locally with the Vite dev server for the BaSyx AAS Web UI, how the BFF decides which requests it lets through, and how to configure it.

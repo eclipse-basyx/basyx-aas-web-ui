@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // scheduler implementation moved to the shared Code
 export {
   createValidationScheduler as createQueryLanguageValidationScheduler,

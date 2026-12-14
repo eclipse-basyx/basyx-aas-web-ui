@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import Models3DViewerCard from '@/components/Plugins/Submodels/Models3D_v1_0/components/Models3DViewerCard.vue'

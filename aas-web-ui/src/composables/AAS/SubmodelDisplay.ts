@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
 import { extractVersionRevision, versionRevisionToDisplay } from '@/utils/AAS/SemanticIdUtils'
 import { smts } from '@/utils/AAS/SubmodelTemplateUtils'

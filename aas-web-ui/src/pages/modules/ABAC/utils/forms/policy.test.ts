@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { JsonObject } from '../../types/json'
 import { describe, expect, it } from 'vitest'
 import { applyPolicyDraft, policyDraftDefinitionUsage, policyDraftState, representPolicyDraft } from './policy'

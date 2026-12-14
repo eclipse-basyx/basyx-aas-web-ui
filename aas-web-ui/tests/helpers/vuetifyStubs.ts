@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { defineComponent } from 'vue'
 
 // Consume prefix rather than forwarding it to the read-only DOM property.

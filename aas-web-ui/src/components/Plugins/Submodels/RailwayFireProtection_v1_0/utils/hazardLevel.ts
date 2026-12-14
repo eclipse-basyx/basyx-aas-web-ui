@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { HazardLevel, HazardLevelCode } from '../types'
 import { stripQuotes } from './text'
 

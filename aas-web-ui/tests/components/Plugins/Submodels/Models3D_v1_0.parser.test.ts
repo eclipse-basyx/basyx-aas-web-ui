@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { latestVersion, parseModels3D, versionTitle } from '@/components/Plugins/Submodels/Models3D_v1_0/utils/parseModel3D'
 import {

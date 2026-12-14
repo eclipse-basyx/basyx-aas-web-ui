@@ -1,0 +1,10 @@
+The logos and photos under this license are not licensed under the MIT
+License of Eclipse BaSyx.
+
+The company logos are trademarks of their respective owners. The contributor
+photos show the people named in the BaSyx AAS Web UI's About page. They are
+included with the permission of their owners to show who develops and
+supports Eclipse BaSyx.
+
+No other rights are granted. Ask the owner before you use, copy, change or
+distribute them outside of this project.

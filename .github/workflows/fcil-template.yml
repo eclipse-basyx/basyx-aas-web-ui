@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 name: FCIL Template Tests
 
 # The FCIL tests with the UNIFE template from unife.org. Only this workflow downloads it, the build skips these tests.

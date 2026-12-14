@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /** idShort of the placeholder the Submodel Repository client returns for a request refused with 401 or 403 */
 export const SUBMODEL_NOT_AUTHORIZED_ID_SHORT = 'Submodel Not Authorized!'
 

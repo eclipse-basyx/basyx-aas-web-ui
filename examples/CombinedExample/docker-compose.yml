@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 include:
   - ./Infrastructure1/docker-compose-infra1.yml
   - ./Infrastructure2/docker-compose-infra2.yml

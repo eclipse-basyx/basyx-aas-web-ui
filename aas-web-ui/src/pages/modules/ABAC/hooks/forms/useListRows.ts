@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Shared row actions for editable entry lists (add, remove, update) so
  * the guided list editors behave uniformly without duplicating splice logic.

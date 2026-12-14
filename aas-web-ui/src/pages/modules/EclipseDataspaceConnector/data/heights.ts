@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // CSS heights of the EDC module, all derived from the viewport height
 
 // Full height - header - tabs - footer - border

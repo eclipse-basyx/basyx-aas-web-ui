@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { QueryLanguageQuery, QueryPage, QueryTarget } from '@/types/QueryLanguage'
 import { appendQueryParams, normalizeLimit, parseNextCursor } from '@/composables/Client/PaginationUtils'

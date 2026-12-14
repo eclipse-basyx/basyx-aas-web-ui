@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // Labels of the template placeholders that the code fills or reads, the keys of their values (see `EdcTemplatePlaceholders.ts`).
 // They have to match the labels in the template files.
 

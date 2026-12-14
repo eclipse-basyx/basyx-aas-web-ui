@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CompanyLookupI18NSchema } from '../i18n/setup'
 import type { Locale } from '../types/locale'
 import type { InjectionKey } from 'vue'

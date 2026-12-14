@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-dialog v-model="uploadAASDialog" :width="800">
     <v-sheet border :loading="loadingUpload" rounded="lg">

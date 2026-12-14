@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-navigation-drawer class="leftMenu" color="appNavigation" :width="336">
     <v-card color="rgba(0,0,0,0)" elevation="0">

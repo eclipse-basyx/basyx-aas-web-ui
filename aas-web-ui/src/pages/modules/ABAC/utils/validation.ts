@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { JsonErrorMessage, JsonObject } from '../types/json'
 import { hasContent } from '@/utils/StringUtils'
 import { isObject } from './object'

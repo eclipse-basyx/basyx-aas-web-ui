@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ErrorObject, ValidateFunction } from 'ajv'
 import Ajv from 'ajv'
 import { queryLanguageSchema } from './queryLanguageSchema'

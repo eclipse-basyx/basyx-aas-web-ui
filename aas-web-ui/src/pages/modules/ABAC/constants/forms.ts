@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ComparisonOperator, LiteralOption } from '../types/forms'
 
 export { DEFINITION_SCHEMA_PROPERTIES as DEFINITION_LIST_KEYS } from '../types/definitions'

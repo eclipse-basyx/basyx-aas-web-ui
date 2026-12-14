@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { getDataElementModelTypes } from '@/utils/AAS/SubmodelElementPathUtils'
 
 export const concreteSubmodelElementTypes = [

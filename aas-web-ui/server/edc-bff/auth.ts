@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { EdcBffAuthConfig, EdcBffPrincipal } from './types.js'
 import type { IncomingMessage } from 'node:http'
 

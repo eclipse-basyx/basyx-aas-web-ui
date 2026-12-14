@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { SubmodelElementLike } from '@/components/Plugins/Submodels/shared/types'
 import { describe, expect, it } from 'vitest'
 import { child, pickLangString } from '@/components/Plugins/Submodels/shared/submodelElements'

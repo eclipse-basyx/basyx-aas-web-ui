@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function useCarbonFootprint_v0_9Utils () {
   const semanticId = 'https://admin-shell.io/idta/CarbonFootprint/CarbonFootprint/0/9'
 

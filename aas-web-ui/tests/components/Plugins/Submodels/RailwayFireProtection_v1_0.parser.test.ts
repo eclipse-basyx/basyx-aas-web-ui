@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FireReport, RequirementsSet } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/types'
 import { describe, expect, it } from 'vitest'
 import {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { Definition, DefinitionKind, DefinitionUsage } from '../../types/definitions'
 import type { MaybeRefOrGetter } from 'vue'
 import { useGetDefinitions } from '../../api/definition/useGetDefinitions'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function mergeTemporalChartControls (baseChart: any, externalChart: any): any {
   const external = externalChart || {}
 

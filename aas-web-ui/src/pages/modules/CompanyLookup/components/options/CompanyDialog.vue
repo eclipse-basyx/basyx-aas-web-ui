@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <CompanyForm v-model="isOpen" :company="company" @closed="emit('closed')" @saved="c => emit('saved', c)" />
 </template>

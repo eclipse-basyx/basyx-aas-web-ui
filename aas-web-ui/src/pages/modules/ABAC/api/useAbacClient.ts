@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AbacClientOptions, AbacResponse } from '../types/api'
 import type { Definition, DefinitionCreate, DefinitionDelete, DefinitionKind, DefinitionPatch, DefinitionReplace, DefinitionsMap } from '../types/definitions'
 import type { ActivePolicy, PolicyImport, PolicyValidationResult, PolicyVersion } from '../types/policy'

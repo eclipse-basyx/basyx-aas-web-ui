@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CatenaXEdcFailure } from '@/composables/Client/CatenaXEdcClient'
 import { useNavigationStore } from '@/store/NavigationStore'
 import { capitalizeFirstLetter, withIndefiniteArticle } from '@/utils/StringUtils'

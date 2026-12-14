@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Detects an update by resolving recognized alternative switches, merging the
  * submitted fields into the current document, and comparing the effective result.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { EdcBffRuntimeConfig, EdcProxyConfig } from '../../../server/edc-bff/types'
 import type { Server } from 'node:http'
 import { createServer as createHttpServer } from 'node:http'

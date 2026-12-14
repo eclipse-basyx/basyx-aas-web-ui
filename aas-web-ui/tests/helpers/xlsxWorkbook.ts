@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { strToU8, zipSync } from 'fflate'
 import { columnNumber } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/xlsxTemplate'
 

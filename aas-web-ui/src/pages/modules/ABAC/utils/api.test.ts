@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { BaSyxComponentKey } from '@/types/BaSyx'
 import { describe, expect, it } from 'vitest'
 import { AbacApiError, backendErrorMessage, buildAbacUrl, buildRuleActionPath, buildVersionPath, createAbacApiError, toSaveError } from './api'

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <div v-if="qrCodeUrl" class="qr-container" data-testid="global-asset-qr-code">
     <div v-if="useIso61406_2" class="qr-61406-2-container">

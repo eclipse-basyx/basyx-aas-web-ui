@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { capitalizeFirstLetter, firstLetterToLowerCase, hasContent, safeSegment, splitEmbeddedHtml, stripLastCharacter, withIndefiniteArticle } from '@/utils/StringUtils'
 

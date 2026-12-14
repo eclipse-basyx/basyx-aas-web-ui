@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { checkSemanticId } from '@/utils/AAS/SemanticIdUtils'
 
 // IDTA 02008-1-1 names the data of an ExternalSegment File and Blob.

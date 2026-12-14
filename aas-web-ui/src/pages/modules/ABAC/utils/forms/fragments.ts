@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export const FRAGMENT_PATHS = {
   aas: ['idShort', 'assetInformation.assetType', 'assetInformation.globalAssetId', 'assetInformation.specificAssetIds', 'assetInformation.specificAssetIds[]', 'assetInformation.specificAssetIds[].externalSubjectId.keys[]', 'submodels', 'submodels[]', 'submodels[].keys[]'],
   sm: ['idShort', 'semanticId', 'semanticId.keys[]', 'supplementalSemanticIds', 'supplementalSemanticIds[]', 'supplementalSemanticIds[].keys[]'],

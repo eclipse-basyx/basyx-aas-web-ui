@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { uploadCompanyLogo, uploadConsolidatedDataFile } from '@/pages/modules/CompanyDataPortal/utils/aasAPI'
 

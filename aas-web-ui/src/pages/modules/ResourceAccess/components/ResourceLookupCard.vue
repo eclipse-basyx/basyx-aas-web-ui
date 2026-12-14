@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-sheet border rounded="lg">
     <v-card-title class="bg-cardHeader">Share a resource</v-card-title>

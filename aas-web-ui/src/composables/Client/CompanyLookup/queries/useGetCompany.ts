@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { Ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { EventKind, KindStyle } from './types'
 
 export const KIND_STYLES: Record<EventKind, KindStyle> = {

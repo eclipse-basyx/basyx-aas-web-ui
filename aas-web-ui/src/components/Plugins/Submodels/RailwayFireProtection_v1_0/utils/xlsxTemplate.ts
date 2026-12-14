@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { strFromU8, strToU8, type Unzipped, unzipSync, zipSync } from 'fflate'
 
 /**
