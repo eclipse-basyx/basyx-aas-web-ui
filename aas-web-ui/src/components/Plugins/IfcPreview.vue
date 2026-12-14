@@ -122,6 +122,14 @@ SPDX-License-Identifier: MIT
     try {
       await loadIfcDependencies()
 
+      BUI.Manager.config = { fontsUrl: '' }
+      const iconify = customElements.get('iconify-icon') as CustomElementConstructor & {
+        _api: { setFetch: (fetch: typeof window.fetch) => void }
+      }
+      iconify._api.setFetch(async () => new Response(null, { status: 404 }))
+      BUI.Manager.addIconsCollection({
+        'error-alt': { body: '<path fill="currentColor" fill-rule="evenodd" d="M12 2 1 21h22L12 2Zm-1 6h2v6h-2zm0 8h2v2h-2z"/>' },
+      }, { prefix: 'bxs' })
       BUI.Manager.init()
 
       // Initialize the BUIC manager for view cube support
