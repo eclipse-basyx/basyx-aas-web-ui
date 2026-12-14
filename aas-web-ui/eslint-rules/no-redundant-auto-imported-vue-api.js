@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { vueRuntimeAutoImports } from '../config/auto-imports.js'
 import { removeImportSpecifiers } from './import-fixes.js'
 

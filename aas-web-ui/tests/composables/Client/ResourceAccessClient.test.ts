@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AccessGrant } from '@/types/ResourceAccess'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useResourceAccessClient } from '@/composables/Client/ResourceAccessClient'

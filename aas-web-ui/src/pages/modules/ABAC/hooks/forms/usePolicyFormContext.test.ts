@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { PolicyDraft } from '../../types/policy'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'

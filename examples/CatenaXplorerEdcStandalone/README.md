@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # CatenaXplorer EDC Standalone Deployment
 
 This example deploys the BaSyx AAS Web UI as an internal Catena-X Explorer for an existing decentralized Catena-X dataspace setup. It is intended for companies that already operate or can access a consumer EDC and want an internal UI for browsing AAS descriptors from partner DTR assets.

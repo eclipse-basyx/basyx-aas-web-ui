@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { templatePlaceholders } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcTemplatePlaceholders'
 import { ASSET_TEMPLATE_LABELS, CONTRACT_TEMPLATE_LABELS } from '@/pages/modules/EclipseDataspaceConnector/data/templatePlaceholderLabels'

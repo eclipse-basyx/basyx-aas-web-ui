@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DetailGroup, DetailRow, Model3DApplication, Model3DEntry, Model3DVersion } from '../types'
 import { pickLangString } from '../../shared/submodelElements'
 

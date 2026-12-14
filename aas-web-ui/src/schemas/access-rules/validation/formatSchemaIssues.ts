@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { SchemaIssues } from './accessRulesValidation'
 import type { SchemaValidationMessages } from './validationMessages'
 

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 ## Access rules schema
 
 - Source: [0171f14ceb32bc396653100b5a9a93cf2c984e79](https://raw.githubusercontent.com/admin-shell-io/aas-specs-security/0171f14ceb32bc396653100b5a9a93cf2c984e79/documentation/IDTA-01004/modules/ROOT/partials/json/aas-queries-and-access-rules-schema.json)

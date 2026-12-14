@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { LangString, ReferenceLike, SubmodelElementLike } from './types'
 
 /** Child elements of a Submodel (`submodelElements`), a collection or a list (`value`) */

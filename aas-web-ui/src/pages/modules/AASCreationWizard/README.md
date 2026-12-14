@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # AAS Creation Wizard
 
 This module provides a guided workflow for creating an Asset Administration Shell (AAS) together with selected standardized submodels in the BaSyx Web UI.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { EdcCatalogRequest, EdcProxyConfig } from '../../../server/edc-bff/types'
 import { describe, expect, it, vi } from 'vitest'
 import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'

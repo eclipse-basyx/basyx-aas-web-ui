@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-0" fluid>
     <VisualizationHeader default-title="Handover Documentation" :submodel-element-data="submodelElementData" />

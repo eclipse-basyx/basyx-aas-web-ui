@@ -1,5 +1,12 @@
 # How to contribute to BaSyx
 
+#### **Eclipse Contributor Agreement**
+
+Before your contribution can be accepted, you need to sign the
+[Eclipse Contributor Agreement (ECA)](https://www.eclipse.org/legal/eca/).
+Sign it with the same email address that you use as the author of your
+commits. The `eclipsefdn/eca` check on each pull request verifies this.
+
 #### **Did you find a bug?**
 
 * **Do not open up a GitHub issue if the bug is a security vulnerability
@@ -17,7 +24,17 @@
 
 * Ensure the PR description clearly describes the problem and solution. Include the relevant issue number if applicable.
 
-* Before submitting, please read the [Contributing to BaSyx](https://github.com/eclipse-basyx/basyx-aas-web-ui/blob/main/.github/CODING_CONVENTIONS.md) guide to know more about coding conventions.
+* Before submitting, please read the [coding conventions](.github/CODING_CONVENTIONS.md).
+
+* Start every new file with an SPDX header like the files next to it, for example:
+
+  ```ts
+  // SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+  //
+  // SPDX-License-Identifier: MIT
+  ```
+
+  Files that can not carry a comment (JSON, images, AASX) get their license in [REUSE.toml](REUSE.toml). [`reuse lint`](https://reuse.software) must pass; CI runs it on each pull request.
 
 #### **Did you fix whitespace, format code, or make a purely cosmetic patch?**
 

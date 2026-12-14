@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- Product and material, in the style of the Digital Nameplate visualization -->
   <!-- flex-grow-0: the page is a flex column, and only the requirement sets card should take the free height -->

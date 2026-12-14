@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- Menu, only when the EDC BFF allows writes -->
   <v-menu v-if="managementWritesAllowed">

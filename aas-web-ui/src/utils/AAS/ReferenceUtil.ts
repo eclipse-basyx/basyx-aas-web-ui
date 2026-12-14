@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { keyTypes } from '@/utils/AAS/KeyTypesUtil'
 /**
  * Extracts the ID (Key) from a Reference object based on the given Key Type name.

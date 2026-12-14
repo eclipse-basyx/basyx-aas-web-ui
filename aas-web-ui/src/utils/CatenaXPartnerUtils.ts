@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CatenaXPartner } from '@/types/Infrastructure'
 
 export function normalizeCatenaXPartner (

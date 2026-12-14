@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { RequestResult } from '@/composables/RequestHandling'
 import type { BaSyxComponentKey } from '@/types/BaSyx'
 import type {

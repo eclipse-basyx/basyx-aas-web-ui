@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useRoute } from 'vue-router'
 
 /** Height of the visualization panel below the app bars, e.g. `calc(100svh - 202px)` */

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- Optional settings of the Asset data addresses, e.g. OAuth2; the default slot takes their fields -->
   <v-navigation-drawer

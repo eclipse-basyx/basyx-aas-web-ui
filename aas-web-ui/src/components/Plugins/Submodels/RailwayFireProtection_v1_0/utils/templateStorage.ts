@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Keeps the FCIL template the user selected in this browser (IndexedDB), so that it is asked for only once.
  * The template is not part of the application: UNIFE's terms of use do not allow redistributing it.

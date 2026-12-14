@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { Router } from 'vue-router'
 import { startLogoutTransaction } from '@/composables/Auth/OAuth2Navigation'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CustomHeaderData } from '@/types/Infrastructure'
 
 export function validateCustomHeaderName (value: unknown): true | string {

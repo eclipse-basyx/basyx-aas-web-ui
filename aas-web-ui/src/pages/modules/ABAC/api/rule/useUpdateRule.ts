@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { RuleUpdate } from '../../types/rules'
 import { useMutation } from '@tanstack/vue-query'
 import { detectRuleUpdate } from '../../utils/update'

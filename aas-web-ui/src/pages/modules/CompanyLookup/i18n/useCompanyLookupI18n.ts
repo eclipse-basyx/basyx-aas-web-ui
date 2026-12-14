@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { COMPANY_LOOKUP_I18N_KEY, type I18nComposer } from '../constants/i18n'
 
 interface CompanyLookupI18n {

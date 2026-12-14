@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 declare module 'qrcode' {
   interface ToDataUrlOptions {
     errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H'

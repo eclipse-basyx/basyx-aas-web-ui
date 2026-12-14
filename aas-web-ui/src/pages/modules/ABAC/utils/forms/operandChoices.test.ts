@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ComparisonOperator, LiteralOperandState } from '../../types/forms'
 import Ajv from 'ajv'
 import { describe, expect, it } from 'vitest'

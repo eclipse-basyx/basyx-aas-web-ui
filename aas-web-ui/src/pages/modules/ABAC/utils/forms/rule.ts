@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { Representation, RuleFilterState, RuleState } from '../../types/forms'
 import type { JsonObject } from '../../types/json'
 import type { AccessPermissionRule } from '@/schemas/access-rules/types/accessRules.generated'

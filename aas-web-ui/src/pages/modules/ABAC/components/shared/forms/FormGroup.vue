@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-expansion-panel class="abac-form-group border-s-thin border-e-thin" :value="value">
     <v-expansion-panel-title class="text-title-medium" :class="{ 'text-error': error, 'text-warning': warning && !error }">

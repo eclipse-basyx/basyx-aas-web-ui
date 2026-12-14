@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # Railway Fire Protection visualization
 
 Submodel plugin for [IDTA 02102 *Fire Protection on Railway Vehicles* v1.0](https://github.com/admin-shell-io/submodel-templates/tree/main/published/Fire%20Protection%20on%20Railway%20Vehicles/1/0).

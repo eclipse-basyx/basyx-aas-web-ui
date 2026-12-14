@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <div class="d-flex flex-column json-preview-tabs">
     <!-- Tab bar, hidden if the tab is selected by another JsonPreviewTabs sharing the same v-model.

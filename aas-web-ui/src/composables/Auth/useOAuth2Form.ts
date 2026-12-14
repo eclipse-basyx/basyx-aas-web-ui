@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AuthTokenState, InfrastructureConfig, OAuth2FormData } from '@/types/Infrastructure'
 import type { Ref } from 'vue'
 import {

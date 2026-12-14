@@ -1,5 +1,9 @@
 #!/bin/sh
 
+# SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 # Check if BASE_PATH is set, otherwise use default '/'
 : "${BASE_PATH:=/}"
 

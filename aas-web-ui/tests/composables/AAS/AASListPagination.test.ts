@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ComponentPublicInstance, Ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'

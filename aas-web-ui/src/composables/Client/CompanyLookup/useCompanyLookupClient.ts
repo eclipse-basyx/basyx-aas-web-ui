@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CompanyLookupQueryParameters, CompanyLookupResponse, PagedCompanyDescriptors } from './types/api'
 import type { CompanyDescriptor } from './types/company'
 import { appendQueryParams } from '@/composables/Client/PaginationUtils'

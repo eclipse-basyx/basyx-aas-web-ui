@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 const versionRevisionRegex = /\/(\d+)\/(\d+)(\/|$)/ // This regex matches the version/revision string of a semanticId ".../version/revision"
 
 /**

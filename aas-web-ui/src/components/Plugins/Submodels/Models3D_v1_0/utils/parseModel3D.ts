@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { LangString, SubmodelElementLike } from '../../shared/types'
 import type {
   Model3DApplication,

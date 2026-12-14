@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /** Pairs of quotes, opening and closing: straight, English, German and French */
 const QUOTE_PAIRS: Array<[open: string, close: string]> = [
   ['"', '"'],

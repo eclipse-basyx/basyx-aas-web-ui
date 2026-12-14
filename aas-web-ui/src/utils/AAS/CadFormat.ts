@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export type CadFormat = 'stl' | 'obj' | 'gltf'
 
 const STL_CONTENT_TYPES = new Set([

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 # BaSyx Infrastructure Configuration
 #
 # This file allows system administrators to preconfigure multiple BaSyx infrastructures.

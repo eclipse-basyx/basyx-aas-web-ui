@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { PropertyElement, RangeElement } from '../types/template'
 
 export function getPropertyInputType (element: PropertyElement | RangeElement): string {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
 import { describe, expect, it, vi } from 'vitest'
 import {

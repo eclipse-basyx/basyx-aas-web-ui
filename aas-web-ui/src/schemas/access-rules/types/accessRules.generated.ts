@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /* eslint-disable -- Generated declarations use the library's formatting and are checked by vue-tsc. */
 // Generated with json-schema-to-typescript by src/schemas/access-rules/generate-types.ts. Do not edit.
 // Source: IDTA 3.2 working draft, commit 0171f14ceb32bc396653100b5a9a93cf2c984e79 (CC BY 4.0).

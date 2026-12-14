@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { AccessPrincipal, RebacPrincipal } from '@/types/ResourceAccess'
 import { useResourceAccessClient } from '@/composables/Client/ResourceAccessClient'

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <div>
     <v-sheet v-if="isLoading && descriptors.length === 0" class="pa-4" color="transparent">

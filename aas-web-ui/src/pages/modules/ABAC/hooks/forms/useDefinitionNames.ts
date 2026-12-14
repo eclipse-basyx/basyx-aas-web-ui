@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DefinitionKind } from '../../types/definitions'
 import { useGetDefinitions } from '../../api/definition/useGetDefinitions'
 import { POLICY_FORM_CONTEXT_KEY } from '../../constants/inject'

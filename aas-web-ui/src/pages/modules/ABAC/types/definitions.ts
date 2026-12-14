@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DocumentUpdateOptions, JsonObject } from './json'
 import type { DefinitionKind } from '@/schemas/access-rules/types/definitions'
 

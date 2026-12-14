@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /* eslint-disable antfu/no-import-node-modules-by-path -- Test Monaco's bundled service without a second language-service dependency. */
 import { describe, expect, it } from 'vitest'
 import { mergeCodeSchemas } from '@/components/Code/codeSchema'

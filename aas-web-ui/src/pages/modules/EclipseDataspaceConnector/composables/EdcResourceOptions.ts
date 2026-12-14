@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { EdcQuery, EdcQueryOptions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
 import type { Ref } from 'vue'
 import { queryAllEdcPages } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'

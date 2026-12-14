@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-dialog v-model="deleteDialog" max-height="90%" :persistent="deleting" :width="800">
     <v-sheet border class="d-flex flex-column" rounded="lg">

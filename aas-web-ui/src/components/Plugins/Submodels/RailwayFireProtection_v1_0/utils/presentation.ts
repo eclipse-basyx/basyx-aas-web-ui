@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FireReport, FireTest, HazardLevelCode, Material, RequirementsSet } from '../types'
 import { HAZARD_LEVEL_ORDER } from './hazardLevel'
 

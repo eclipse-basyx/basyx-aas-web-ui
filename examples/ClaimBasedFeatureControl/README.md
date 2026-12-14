@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # Claim-based feature control
 
 This example runs the current checkout of the BaSyx AAS Web UI with Keycloak and a secured BaSyx Go AAS Environment. Keycloak is only the sample identity provider: the UI reads claims through the same provider-neutral mapping shape used by BaSyx Go.

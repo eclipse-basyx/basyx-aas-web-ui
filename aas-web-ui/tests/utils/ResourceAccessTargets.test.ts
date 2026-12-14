@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ResourceAccessTargetKind } from '@/types/ResourceAccess'
 import { describe, expect, it } from 'vitest'
 import {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Checks if the given value type represents a numeric type.
  * Supports both standard type names and XML Schema (xs:) prefixed types.

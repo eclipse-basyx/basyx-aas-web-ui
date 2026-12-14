@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { RailwayFireProtectionData } from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/types'
 import type * as templateStorage from '@/components/Plugins/Submodels/RailwayFireProtection_v1_0/utils/templateStorage'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'

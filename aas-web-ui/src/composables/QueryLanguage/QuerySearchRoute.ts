@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { QueryLanguageQuery } from '@/types/QueryLanguage'
 import type { LocationQueryRaw, LocationQueryValue } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'

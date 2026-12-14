@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-card border class="rfp-details" :rounded="isMobile ? undefined : 'lg'">
     <v-card-title class="d-flex align-center ga-2 bg-cardHeader">

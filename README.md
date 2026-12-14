@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # BaSyx AAS Web UI
 
 ![AAS Metamodel](https://img.shields.io/badge/AAS%20metamodel-v3.X-blue)
@@ -85,11 +91,11 @@ Contributions are welcome! To contribute:
 
 1. Sign the **[Eclipse Contributor Agreement (ECA)](https://www.eclipse.org/legal/ECA.php)**
 2. Fork the repository and create a feature branch
-3. Make your changes following our code standards
+3. Make your changes following the [contributing guide](CONTRIBUTING.md)
 4. Submit a pull request
 
-All pull requests will be reviewed for compliance and functionality.
+All pull requests will be reviewed for compliance and functionality. Report security vulnerabilities as described in [SECURITY.md](SECURITY.md), not in public issues.
 
 ## 📄 License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+This project is licensed under the [MIT License](LICENSE), see [NOTICE.md](NOTICE.md) for third-party content. [REUSE.toml](REUSE.toml) and the SPDX header of each file give its license.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { type CodeSchema, mergeCodeSchemas } from '@/components/Code/codeSchema'
 import {
   QUERY_LANGUAGE_SCHEMA_URI,

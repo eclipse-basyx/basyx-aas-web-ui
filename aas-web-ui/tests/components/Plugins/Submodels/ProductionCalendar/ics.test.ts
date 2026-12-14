@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { expandEvents, parseCalendar } from '@/components/Plugins/Submodels/ProductionCalendar/ics'
 import { nowInTimeZone } from '@/components/Plugins/Submodels/ProductionCalendar/timeZones'

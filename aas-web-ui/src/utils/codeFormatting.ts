@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function formatJsonPreview (source: string): string {
   try {
     return JSON.stringify(JSON.parse(source), null, 2)

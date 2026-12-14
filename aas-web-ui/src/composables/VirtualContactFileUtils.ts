@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useNavigationStore } from '@/store/NavigationStore'
 
 export function useVirtualContactFileUtils () {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AccessGrant } from '@/types/ResourceAccess'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'

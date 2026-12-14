@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 
 // Proxy of the EDC BFF for an EDC configuration that names none, the same as `defaultProxyId` of the EDC BFF

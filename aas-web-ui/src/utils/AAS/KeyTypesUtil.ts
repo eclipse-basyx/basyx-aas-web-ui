@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * @constant {Array<Object>} keyTypes
  * @description Enumeration of Key Types as specified in IDTA 01001-3-0-1, page 82.

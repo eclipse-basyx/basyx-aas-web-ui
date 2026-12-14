@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useGetRule } from '../../api/rule/useGetRule'
 import { useGetRules } from '../../api/rule/useGetRules'
 import { useAbacNavigation } from '../navigation/useAbacNavigation'

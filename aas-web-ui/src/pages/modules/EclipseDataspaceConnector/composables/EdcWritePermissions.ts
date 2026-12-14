@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { MaybeRefOrGetter } from 'vue'
 import { useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
 import { useLoadGeneration } from '@/composables/LoadGeneration'

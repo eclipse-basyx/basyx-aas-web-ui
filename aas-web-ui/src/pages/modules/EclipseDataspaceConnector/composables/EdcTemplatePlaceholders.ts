@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Placeholders of the asset, policy and contract templates: a string value `{{Label|Placeholder|Hint}}`,
  * e.g. `"baseUrl": "{{Base URL|https://…|URL of the backend}}"`. Placeholder text and hint are optional.

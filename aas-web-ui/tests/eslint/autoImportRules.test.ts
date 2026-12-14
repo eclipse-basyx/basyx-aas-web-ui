@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { ESLint } from 'eslint'
 
 const eslint = new ESLint({ cwd: process.cwd() })
