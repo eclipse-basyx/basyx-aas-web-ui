@@ -422,7 +422,7 @@ SPDX-License-Identifier: MIT
     get: () => getCatenaXAccessMode(editingInfrastructure.value),
     set: (value: CatenaXAccessMode) => {
       editingInfrastructure.value.catenaX = {
-        ...editingInfrastructure.value.catenaX,
+        ...toRaw(editingInfrastructure.value.catenaX),
         accessMode: value,
       }
     },
