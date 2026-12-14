@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <v-list-subheader>Favorites</v-list-subheader>
 

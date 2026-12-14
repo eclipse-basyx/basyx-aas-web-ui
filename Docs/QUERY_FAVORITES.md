@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 # Named AAS query favorites
 
 Favorites save advanced AAS search definitions, not individual assets or results.

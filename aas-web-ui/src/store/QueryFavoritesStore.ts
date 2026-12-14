@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { QueryFavorite, QueryFavoritesStorage, QueryLanguageQuery } from '@/types/QueryLanguage'
 import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
