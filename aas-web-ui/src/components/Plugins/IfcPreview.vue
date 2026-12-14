@@ -195,6 +195,7 @@ SPDX-License-Identifier: MIT
       world.scene.three.background = null
 
       world.renderer = new OBC.SimpleRenderer(components, ifcContainer.value!)
+      world.renderer.showLogo = false
       world.camera = new OBC.OrthoPerspectiveCamera(components)
 
       components.init()
