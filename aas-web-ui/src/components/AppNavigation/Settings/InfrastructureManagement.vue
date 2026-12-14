@@ -433,7 +433,7 @@ SPDX-License-Identifier: MIT
 
   const router = useRouter()
 
-  const { logout: performLogout } = useAuth(router)
+  const { clearInfrastructureToken, loginToInfrastructure, logout: performLogout } = useAuth(router)
 
   // Watch props
   watch(
@@ -515,13 +515,13 @@ SPDX-License-Identifier: MIT
     oauth2Form.saveToInfrastructure(infra)
   }
 
-  async function saveInfrastructure (): Promise<void> {
-    if (!formRef.value) return
+  async function saveInfrastructure (): Promise<boolean> {
+    if (!formRef.value) return false
     const { valid } = await formRef.value.validate()
-    if (!valid) return
+    if (!valid) return false
 
     if (!validateInfrastructureModeConfiguration(editingInfrastructure.value)) {
-      return
+      return false
     }
 
     normalizeGroupedEndpointFields(editingInfrastructure.value)
@@ -542,6 +542,7 @@ SPDX-License-Identifier: MIT
     }
 
     editDialogOpen.value = false
+    return true
   }
 
   function trustedOriginsRule (value: string): true | string {
@@ -625,20 +626,17 @@ SPDX-License-Identifier: MIT
   }
 
   async function authenticateOAuth2 (): Promise<void> {
-    await saveInfrastructure() // Save infrastructure in case this is a new one
-    await performLogout() // Logout first to clear any existing tokens
-    await oauth2Form.authenticate(editingInfrastructure.value.id)
+    if (!await saveInfrastructure()) return
 
-    // Save infrastructure after successful authentication to make token available for requests
-    if (oauth2Token.value) {
-      await saveAuthDataToInfrastructure(editingInfrastructure.value)
-      // Update the store to make token available immediately for API requests
-      await infrastructureStore.dispatchUpdateInfrastructure(editingInfrastructure.value)
-      // Also update the selected infrastructure if we're editing the currently selected one
-      if (editingInfrastructure.value.id === selectedInfrastructureId.value) {
-        await infrastructureStore.dispatchSelectInfrastructure(editingInfrastructure.value.id, false)
-      }
+    const infrastructure = editingInfrastructure.value
+    if (oAuth2AuthFlow.value === 'client-credentials') {
+      clearInfrastructureToken(infrastructure)
+      await loginToInfrastructure(infrastructure)
+      return
     }
+
+    await performLogout()
+    await oauth2Form.authenticate(infrastructure.id)
   }
 
   // Component URL update handler

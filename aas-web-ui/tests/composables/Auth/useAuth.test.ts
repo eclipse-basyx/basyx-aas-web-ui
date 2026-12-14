@@ -140,9 +140,9 @@ describe('useAuth', () => {
     expect(mocks.authenticateOAuth2ClientCredentials).toHaveBeenCalledWith(otherInfrastructure.auth.oauth2)
     expect(mocks.dispatchUpdateInfrastructure).toHaveBeenCalledWith(expect.objectContaining({
       id: 'other-infrastructure',
+      isAuthenticated: true,
       token: expect.objectContaining({ accessToken: 'other-token' }),
     }))
-    expect(mocks.setAuthenticationStatusForInfrastructure).toHaveBeenCalledWith('other-infrastructure', true)
     // AAS list and tree belong to the selected infrastructure
     expect(mocks.dispatchTriggerAASListReload).not.toHaveBeenCalled()
     expect(mocks.dispatchTriggerTreeviewReload).not.toHaveBeenCalled()
@@ -162,7 +162,10 @@ describe('useAuth', () => {
 
     await login()
 
-    expect(mocks.setAuthenticationStatusForInfrastructure).toHaveBeenCalledWith('secured-infrastructure', true)
+    expect(mocks.dispatchUpdateInfrastructure).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'secured-infrastructure',
+      isAuthenticated: true,
+    }))
     expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledTimes(1)
     expect(mocks.dispatchTriggerTreeviewReload).toHaveBeenCalledTimes(1)
   })

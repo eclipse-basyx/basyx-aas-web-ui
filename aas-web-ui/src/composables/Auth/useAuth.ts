@@ -76,6 +76,7 @@ export function useAuth (router?: Router) {
           // Update infrastructure with new token
           const updatedInfra = {
             ...infra,
+            isAuthenticated: true,
             token: {
               accessToken: result.accessToken,
               refreshToken: result.refreshToken,
@@ -84,7 +85,6 @@ export function useAuth (router?: Router) {
             },
           }
           await infrastructureStore.dispatchUpdateInfrastructure(updatedInfra)
-          infrastructureStore.setAuthenticationStatusForInfrastructure(infra.id, true)
           // AAS list and tree show the selected infrastructure, a login to another one doesn't change them
           if (infra.id === infrastructureStore.getSelectedInfrastructure?.id) {
             navStore.dispatchTriggerAASListReload()
