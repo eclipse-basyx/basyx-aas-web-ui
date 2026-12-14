@@ -185,7 +185,7 @@ function registerVuetifyTheme (theme: VuetifyTheme, fontFamily: string): string 
 // Accepts #rgb and #rrggbb; Vuetify writes generated on-colors as #fff or #000.
 function withOpacity (hex: string, opacity: unknown): string {
   const digits = hex.slice(1)
-  const value = Number.parseInt(digits.length < 6 ? [...digits.slice(0, 3)].map(digit => digit + digit).join('') : digits.slice(0, 6), 16)
+  const value = Number.parseInt(digits.length < 6 ? digits.slice(0, 3).replaceAll(/./g, '$&$&') : digits.slice(0, 6), 16)
   return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${Number(opacity)})`
 }
 
