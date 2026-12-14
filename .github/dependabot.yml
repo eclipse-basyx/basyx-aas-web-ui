@@ -53,8 +53,8 @@ updates:
           - "@types/three"
       charts:
         patterns:
-          - "apexcharts"
-          - "vue3-apexcharts"
+          - "echarts"
+          - "zrender"
       maps:
         patterns:
           - "leaflet"

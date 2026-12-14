@@ -52,8 +52,8 @@
     "@vue/devtools-api": "^8.2.1",
     "aas-package3-typescript": "^1.2.0",
     "ajv": "^8.20.0",
-    "apexcharts": "^8.10.1",
     "basyx-typescript-sdk": "^2.4.3",
+    "echarts": "^6.1.0",
     "fflate": "^0.8.4",
     "html5-qrcode": "^2.3.9",
     "i18n-iso-countries": "^7.14.0",
@@ -72,7 +72,6 @@
     "vue-draggable-plus": "^0.6.1",
     "vue-i18n": "^11.4.29",
     "vue-router": "^5.7.1",
-    "vue3-apexcharts": "^1.11.3",
     "vuetify": "^4.4.0",
     "web-ifc": "^0.0.81",
     "zod": "^4.6.7"

@@ -11,10 +11,10 @@ export function useChartHandling () {
 
   function prepareSeriesValues (chartData: any, yVariables: any) {
     const newSeries = chartData.map((series: any, index: number) => {
-      const chartValues = series.map((element: any) => ({
-        x: new Date(element.time),
-        y: Number(element.value).toFixed(2),
-      }))
+      const chartValues = series.map((element: any) => [
+        new Date(element.time).getTime(),
+        Number(element.value).toFixed(2),
+      ])
       let name = 'Value ' + Number(index + 1)
       // check if the yVariable exists
       if (yVariables.length > index) {
@@ -43,9 +43,8 @@ export function useChartHandling () {
 
   function prepareLegend (yVariables: any) {
     return {
-      formatter: (seriesName: any, opts: any) => {
+      formatter: (seriesName: string, index: number) => {
         let unit = ''
-        const index = opts.seriesIndex
 
         // check if the yVariable exists
         if (yVariables.length > index // check if the yVariable has an unit (embeddedDataSpecification) -> take the first one (TODO: make this more generic in the future)

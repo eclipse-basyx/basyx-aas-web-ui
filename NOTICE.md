@@ -124,6 +124,11 @@ MIT:
 Apache-2.0:
 
 * @mdi/font: https://github.com/Templarian/MaterialDesign-Webfont
+* echarts: https://github.com/apache/echarts
+  (Apache ECharts, Copyright 2017-2026 The Apache Software Foundation. This
+  product includes software developed at The Apache Software Foundation,
+  https://www.apache.org/. Parts of it come from d3, BSD-3-Clause:
+  https://github.com/d3/d3)
 * html5-qrcode: https://github.com/mebjas/html5-qrcode
 
 BSD-2-Clause:
@@ -133,6 +138,7 @@ BSD-2-Clause:
 BSD-3-Clause:
 
 * md5: https://github.com/pvorb/node-md5
+* zrender: https://github.com/ecomfe/zrender
 
 MPL-2.0:
 
@@ -142,9 +148,3 @@ MPL-2.0:
 OFL-1.1:
 
 * @fontsource/roboto: https://github.com/fontsource/font-files
-
-ApexCharts dual license (a free Community License with conditions, or a
-commercial license), see the `LICENSE.md` of each package:
-
-* apexcharts: https://github.com/apexcharts/apexcharts.js
-* vue3-apexcharts: https://github.com/apexcharts/vue3-apexcharts

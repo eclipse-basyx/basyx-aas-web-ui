@@ -134,30 +134,34 @@ SPDX-License-Identifier: MIT
       </v-list>
     </v-card>
     <!-- Data Preview Chart -->
-    <v-card>
-      <!-- Title -->
-      <v-list class="py-0" nav>
-        <v-list-item>
-          <template #title>
-            <div class="text-title-small">{{ 'Preview Chart: ' }}</div>
-          </template>
-        </v-list-item>
-      </v-list>
+    <v-card border rounded="lg">
+      <!-- Header: title, chart type and the chart's own tools, which the chart teleports into the toolbar -->
+      <div class="d-flex flex-wrap align-center ga-3 px-4 py-2 bg-cardHeader">
+        <div class="text-title-small">{{ 'Preview Chart: ' }}</div>
 
-      <v-card-text class="pt-1">
-        <!-- Chart Type Selection -->
         <v-select
           v-model="selectedChartType"
           clearable
           density="compact"
+          hide-details
           item-title="name"
           item-value="name"
           :items="chartTypes"
           label="Chart Type"
+          max-width="200"
+          min-width="160"
           return-object
           variant="outlined"
           @update:model-value="clearChartOptions"
         />
+
+        <v-spacer />
+        <div :id="chartToolbarId" class="d-flex flex-wrap align-center ga-2" />
+      </div>
+
+      <v-divider />
+
+      <v-card-text>
 
         <v-empty-state
           v-if="hasFetched && !hasTimeSeriesValues"
@@ -166,55 +170,29 @@ SPDX-License-Identifier: MIT
           title="No data in the selected time range"
         />
         <!-- Chart Preview -->
-        <LineChart
-          v-if="selectedChartType && selectedChartType.id == 1 && hasTimeSeriesValues"
+        <TemporalChart
+          v-if="temporalChartType && hasTimeSeriesValues"
+          :key="temporalChartType"
+          v-model:curve="chartSettings.curve"
           :chart-data="timeSeriesValues"
-          :chart-options-external="chartOptions"
           :time-range="resolvedTimeRange"
-          :time-variable="timeVariable"
+          :toolbar-target="`#${chartToolbarId}`"
+          :type="temporalChartType"
           :viewport-reset-key="viewportResetKey"
           :y-variables="yVariables"
-          @chart-options="getChartOptions"
-        />
-
-        <AreaChart
-          v-if="selectedChartType && selectedChartType.id == 2 && hasTimeSeriesValues"
-          :chart-data="timeSeriesValues"
-          :chart-options-external="chartOptions"
-          :time-range="resolvedTimeRange"
-          :time-variable="timeVariable"
-          :viewport-reset-key="viewportResetKey"
-          :y-variables="yVariables"
-          @chart-options="getChartOptions"
-        />
-
-        <ScatterChart
-          v-if="selectedChartType && selectedChartType.id == 3 && hasTimeSeriesValues"
-          :chart-data="timeSeriesValues"
-          :chart-options-external="chartOptions"
-          :time-range="resolvedTimeRange"
-          :time-variable="timeVariable"
-          :viewport-reset-key="viewportResetKey"
-          :y-variables="yVariables"
-          @chart-options="getChartOptions"
         />
 
         <Histogram
           v-if="selectedChartType && selectedChartType.id == 4 && hasTimeSeriesValues"
+          v-model:stacked="chartSettings.stacked"
           :chart-data="timeSeriesValues"
-          :chart-options-external="chartOptions"
-          :time-variable="timeVariable"
-          :y-variables="yVariables"
-          @chart-options="getChartOptions"
+          :toolbar-target="`#${chartToolbarId}`"
         />
 
         <Gauge
           v-if="selectedChartType && selectedChartType.id == 5 && hasTimeSeriesValues"
           :chart-data="timeSeriesValues"
-          :chart-options-external="chartOptions"
-          :time-variable="timeVariable"
           :y-variables="yVariables"
-          @chart-options="getChartOptions"
         />
 
         <DisplayField
@@ -228,6 +206,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
+  import type { ChartSettings, TemporalChartType } from '@/components/Widgets/chartSettings'
   import {
     autoRefreshIntervalMs,
     type AutoRefreshSelection,
@@ -275,7 +254,6 @@ SPDX-License-Identifier: MIT
     'timeVal': [value: any]
     'YVal': [value: any]
     'segment': [value: any]
-    'chartOptions': [value: any]
     'new-options': [value: any]
   }>()
 
@@ -307,8 +285,10 @@ SPDX-License-Identifier: MIT
     { id: 5, name: 'Gauge' },
     { id: 6, name: 'Display Field' },
   ]) // Array to store the chart types
+  const TEMPORAL_CHART_TYPES: Record<number, TemporalChartType> = { 1: 'line', 2: 'area', 3: 'scatter' }
   const selectedChartType = ref(null as any) // Object to store the selected chart type
-  const chartOptions = ref({} as any) // Object to store the chart options
+  const chartSettings = ref<ChartSettings>({}) // Settings the user changed in the chart preview
+  const chartToolbarId = `chart-toolbar-${useId()}`
   const timeRangeSelection = ref<TimeRangeSelection>(cloneTimeRangeSelection(DEFAULT_TIME_RANGE))
   const autoRefreshSelection = ref<AutoRefreshSelection>(cloneAutoRefreshSelection(DEFAULT_AUTO_REFRESH))
   const committedTimeRangeSelection = ref<TimeRangeSelection>(cloneTimeRangeSelection(DEFAULT_TIME_RANGE))
@@ -350,6 +330,7 @@ SPDX-License-Identifier: MIT
   const autoRefreshError = computed(() => validateAutoRefreshSelection(autoRefreshSelection.value))
   const hasTimeSeriesValues = computed(() => timeSeriesValues.value.some(dataset => dataset.length > 0))
   const viewportResetKey = computed(() => JSON.stringify(committedTimeRangeSelection.value))
+  const temporalChartType = computed(() => TEMPORAL_CHART_TYPES[selectedChartType.value?.id])
   const canFetch = computed(() => [
     selectedSegment.value,
     timeVariable.value,
@@ -375,6 +356,9 @@ SPDX-License-Identifier: MIT
   )
 
   watch(canFetch, configureAutoRefresh)
+
+  // Emit the changed chart settings to the Edit Element Dialog
+  watch(chartSettings, settings => emit('new-options', { chartSettings: { ...settings } }), { deep: true })
 
   watch([selectedSegment, timeVariable, yVariables], () => {
     invalidatePendingRequest()
@@ -1001,18 +985,8 @@ SPDX-License-Identifier: MIT
     return { key, series }
   }
 
-  function getChartOptions (options: any): void {
-    // console.log('Chart Options: ', options);
-    chartOptions.value = options
-    const chartOptionsObject = {
-      chartOptions: options,
-    }
-    // Emit the new chart options to the Edit Element Dialog
-    emit('new-options', chartOptionsObject)
-  }
-
   function clearChartOptions (event: any): void {
-    chartOptions.value = {}
+    chartSettings.value = {}
     const chartType = {
       chartType: event,
     }
