@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { JsonValue } from '@aas-core-works/aas-core3.1-typescript/jsonization'
 import { types as aasTypes, jsonization } from '@aas-core-works/aas-core3.1-typescript'
 import { useRoute, useRouter } from 'vue-router'

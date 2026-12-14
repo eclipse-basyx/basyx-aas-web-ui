@@ -1,2 +1,6 @@
+# SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 # Preserve the pinned upstream bytes for checksum verification on every platform.
 aas-queries-and-access-rules-*.schema.json text eol=lf

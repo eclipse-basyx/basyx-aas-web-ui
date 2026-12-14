@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { afterEach, describe, expect, it } from 'vitest'
 import { captureInvitation, clearInvitation, pendingInvitation, restoreInvitation } from '@/composables/ShareInvitation'
 import { buildInvitationUrl, parseInvitation, shareServiceUrl } from '@/utils/ShareLinks'

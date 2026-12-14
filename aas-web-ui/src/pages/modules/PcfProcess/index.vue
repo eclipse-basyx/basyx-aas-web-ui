@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-3" fluid>
     <PcfProductSelection v-if="step === 1" v-model="step" @finished="finishedSelection" />

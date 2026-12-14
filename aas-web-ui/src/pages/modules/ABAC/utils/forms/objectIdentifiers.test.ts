@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { createDefinitionSchema } from '@/schemas/access-rules/validation/accessRulesValidation'
 import { enValidationMessages } from '@/schemas/access-rules/validation/validationMessages'

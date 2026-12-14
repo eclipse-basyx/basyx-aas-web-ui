@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- TODO Generalize StatusCheck Feature -->
   <!-- TODO Add StatusCheck for SM in SM list/tree -->

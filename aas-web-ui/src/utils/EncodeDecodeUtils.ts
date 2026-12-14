@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Compare Base64UrlEncoder.java from basyx-java-server-sdk
  * https://github.com/eclipse-basyx/basyx-java-server-sdk/blob/main/basyx.common/basyx.http/src/main/java/org/eclipse/digitaltwin/basyx/http/Base64UrlEncoder.java

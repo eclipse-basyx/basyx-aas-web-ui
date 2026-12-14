@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAuthorizationTransaction } from '@/composables/Auth/OAuth2Navigation'
 import { useOAuth2Form } from '@/composables/Auth/useOAuth2Form'

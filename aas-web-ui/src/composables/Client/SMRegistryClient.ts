@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { jsonization } from '@aas-core-works/aas-core3.1-typescript'
 import { type RequestErrorHandlingOptions, useRequestHandling } from '@/composables/RequestHandling'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'

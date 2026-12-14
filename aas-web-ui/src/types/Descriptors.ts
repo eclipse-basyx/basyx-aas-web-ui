@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
 
 export class AASDescriptor {

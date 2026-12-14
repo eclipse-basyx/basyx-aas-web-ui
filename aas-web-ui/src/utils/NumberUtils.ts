@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Converts a number to a string, padding it with leading zeros if necessary to ensure
  * it is at least two digits long.

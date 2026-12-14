@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CardinalityInfo, CardinalityKind, TemplateElement } from '../types/template'
 
 function isQualifierRecord (value: unknown): value is Record<string, unknown> {

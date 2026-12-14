@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function getLocalStorageItem (key: string): string | null {
   if (typeof window === 'undefined') {
     return null

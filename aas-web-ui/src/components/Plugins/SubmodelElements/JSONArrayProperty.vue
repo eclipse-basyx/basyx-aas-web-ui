@@ -1,20 +1,31 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-0" fluid>
     <v-card class="pa-3">
-      <div class="chart-container">
-        <div ref="jsonChart" />
+      <ChartToolbar>
+        <v-btn-group border size="small">
+          <ChartDownloadMenu @download="download" />
+        </v-btn-group>
+      </ChartToolbar>
+
+      <div :aria-label="ariaLabel" role="img">
+        <div ref="chartElement" class="chart" />
       </div>
     </v-card>
   </v-container>
 </template>
 
 <script lang="ts" setup>
-  import ApexCharts, { type ApexOptions } from 'apexcharts'
-  import { useTheme } from 'vuetify'
+  import { type ChartDownloadFormat, tooltipHtml, useECharts } from '@/composables/ECharts'
 
   interface ChartSeries {
     name: string
-    data: any[]
+    data: number[]
   }
 
   // Options
@@ -28,111 +39,50 @@
     submodelElementData: any
   }>()
 
-  const theme = useTheme()
+  const chartElement = ref<HTMLElement | null>(null)
+  const { getChart, downloadChart } = useECharts(chartElement, renderChart)
 
-  const jsonChart = ref<HTMLElement | null>(null)
-  let chartInstance: ApexCharts | null = null
+  const series = computed(() => prepareSeries())
 
-  const currentTheme = computed(() => {
-    return theme.global.current.value.dark
+  const ariaLabel = computed(() => {
+    const names = series.value.map(item => item.name)
+    return `line chart with ${names.length} data series: ${names.join(', ')}`
   })
 
-  onMounted(async () => {
-    await nextTick() // Ensure the DOM is updated
-    if (jsonChart.value) {
-      renderChart()
-    } else {
-      console.error('JsonChart element is not available.')
-    }
-  })
-
-  onUnmounted(() => {
-    if (chartInstance) {
-      chartInstance.destroy()
-      chartInstance = null
-    }
-  })
-
-  watch(
-    () => props.submodelElementData,
-    () => {
-      if (chartInstance) {
-        updateChartData()
-      } else {
-        renderChart()
-      }
-    },
-    { deep: true },
-  )
-
-  // Watch for theme changes and update the chart
-  watch(
-    () => currentTheme.value,
-    newVal => {
-      if (chartInstance) {
-        chartInstance.updateOptions(
-          {
-            markers: {
-              strokeColors: newVal ? '#1E1E1E' : '#FFFFFF',
-            },
-            theme: {
-              mode: newVal ? 'dark' : 'light',
-            },
-            title: {
-              style: {
-                color: newVal ? '#FFFFFF' : '#1E1E1E',
-              },
-            },
-          },
-          false,
-          true,
-        )
-      }
-    },
-  )
+  watch(series, renderChart)
 
   function renderChart (): void {
     if (Object.keys(props.submodelElementData).length === 0) {
       return
     }
 
-    if (jsonChart.value) {
-      const series = prepareSeries()
+    const length = Math.max(0, ...series.value.map(item => item.data.length))
+    getChart()?.setOption({
+      legend: { show: series.value.length > 1, bottom: 0, icon: 'circle' },
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params: any[]) => tooltipHtml(`Index ${params[0]?.axisValue ?? ''}`, params.map(item => ({ marker: item.marker, label: item.seriesName, value: Number.isFinite(item.value) ? String(item.value) : '-' }))),
+      },
+      xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length }, (_, index) => index + 1) },
+      yAxis: { type: 'value', scale: true },
+      series: series.value.map(item => ({
+        name: item.name,
+        type: 'line',
+        smooth: true,
+        lineStyle: { width: 3 },
+        data: item.data,
+      })),
+    }, { replaceMerge: ['series'] })
+  }
 
-      // Create chartOptions inside renderChart to use the latest data
-      const chartOptions = {
-        chart: {
-          id: 'line-chart',
-          height: 320,
-          type: 'line',
-          background: '#00000000',
-          zoom: {
-            enabled: false,
-          },
-        },
-        stroke: {
-          width: 3,
-          curve: 'smooth',
-        },
-        markers: {
-          size: 3,
-          strokeColors: currentTheme.value ? '#1E1E1E' : '#FFFFFF',
-          strokeWidth: 2,
-          hover: {
-            size: undefined,
-            sizeOffset: 2,
-          },
-        },
-        theme: {
-          mode: currentTheme.value ? 'dark' : 'light',
-        },
-        series: series,
-      }
+  function download (fileFormat: ChartDownloadFormat): void {
+    downloadChart(fileFormat, props.submodelElementData.idShort || 'chart', csvRows)
+  }
 
-      // Create and render the chart
-      chartInstance = new ApexCharts(jsonChart.value, chartOptions as ApexOptions)
-      chartInstance.render()
-    }
+  function csvRows (): unknown[][] {
+    const length = Math.max(0, ...series.value.map(item => item.data.length))
+    const rows = Array.from({ length }, (_, index) => [index + 1, ...series.value.map(item => item.data[index])])
+    return [['Index', ...series.value.map(item => item.name)], ...rows]
   }
 
   function prepareSeries (): ChartSeries[] {
@@ -158,7 +108,7 @@
         series = [
           {
             name: seriesName,
-            data: chartData,
+            data: toNumbers(chartData),
           },
         ]
       } else if (typeof chartData === 'object' && chartData !== null) {
@@ -169,7 +119,7 @@
           }
           return {
             name: key,
-            data: chartData[key],
+            data: toNumbers(chartData[key]),
           }
         })
       } else {
@@ -188,11 +138,18 @@
     return series
   }
 
-  function updateChartData (): void {
-    if (chartInstance) {
-      const series = prepareSeries()
-      // Update series data
-      chartInstance.updateSeries(series, true)
-    }
+  // ECharts reads objects in series data as options, e.g. a tooltip formatter with HTML.
+  // The value comes from the AAS, so only numbers reach the chart; anything else becomes a gap.
+  function toNumbers (values: unknown[]): number[] {
+    return values.map(value => {
+      const number = Number.parseFloat(String(value))
+      return Number.isFinite(number) ? number : Number.NaN
+    })
   }
 </script>
+
+<style scoped>
+  .chart {
+    height: 320px;
+  }
+</style>

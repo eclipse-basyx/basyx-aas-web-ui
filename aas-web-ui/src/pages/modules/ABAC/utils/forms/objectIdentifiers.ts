@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ObjectItemKind } from '../../types/forms'
 
 export const OBJECT_TARGETS: Partial<Record<ObjectItemKind, readonly string[]>> = {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CalendarEventItem, EventKind, ParsedCalendar } from './types'
 import ICAL from 'ical.js'
 import { KIND_STYLES, kindFromCategories } from './categories'

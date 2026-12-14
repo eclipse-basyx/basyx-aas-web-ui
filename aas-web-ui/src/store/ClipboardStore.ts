@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { defineStore } from 'pinia'
 import { useClipboardUtil } from '@/composables/ClipboardUtil'
 

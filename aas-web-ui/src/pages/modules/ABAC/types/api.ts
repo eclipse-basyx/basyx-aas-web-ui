@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export interface AbacClientOptions {
   /** Suppress request snackbars by default; pass false to enable client messages. */
   suppressMessages?: boolean

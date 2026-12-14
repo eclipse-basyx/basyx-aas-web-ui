@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { SnackbarType } from '@/types/Application'
 import type { BaSyxComponentKey } from '@/types/BaSyx'
 import { mount } from '@vue/test-utils'

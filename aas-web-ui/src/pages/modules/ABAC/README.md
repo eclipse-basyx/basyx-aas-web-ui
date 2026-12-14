@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # ABAC Policy Editor
 
 The ABAC module manages attribute-based access-control policies for connected

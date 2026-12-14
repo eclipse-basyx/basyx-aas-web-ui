@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // Utility function to make the color lighter or darker
 export function adjustColorBrightness (hex: string, value: number) {
   // Ensure value is clamped between -1 and 1

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { CACHE_KEYS } from '../constants/cache'
 import { useCompanyLookupClient } from '../useCompanyLookupClient'

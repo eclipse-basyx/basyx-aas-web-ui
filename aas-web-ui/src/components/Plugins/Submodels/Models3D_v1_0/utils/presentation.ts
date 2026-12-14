@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DetailGroup, DetailRow, Model3DApplication, Model3DEntry, Model3DVersion } from '../types'
-import { pickLangString } from './parseModel3D'
+import { pickLangString } from '../../shared/submodelElements'
 
 function row (label: string, value: string | undefined, icon?: string): DetailRow | null {
   return value && value.trim() !== '' ? { label, value, icon } : null

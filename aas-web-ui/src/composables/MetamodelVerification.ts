@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
 import { verification } from '@aas-core-works/aas-core3.1-typescript'
 

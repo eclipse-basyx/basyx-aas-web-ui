@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 PRJ_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 FRESH_INSTALL='0'
 Yellow='\033[1;33m'

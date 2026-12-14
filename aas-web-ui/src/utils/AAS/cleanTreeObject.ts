@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // UI-only properties added to AAS/Submodel(Element) objects for the tree and its search.
 // They are not part of the AAS metamodel and must never leave the UI (copy, JSON view, persistence).
 export const treeMetadataKeys = [

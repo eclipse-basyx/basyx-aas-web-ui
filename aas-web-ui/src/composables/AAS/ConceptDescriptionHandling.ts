@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // import { getEquivalentEclassSemanticIds, getEquivalentIriSemanticIds } from '@/utils/SemanticIdUtils';
 import { useCDRepositoryClient } from '@/composables/Client/CDRepositoryClient'
 import { formatDate } from '@/utils/DateUtils'

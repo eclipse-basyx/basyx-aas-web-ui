@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import * as aas from '@aas-core-works/aas-core3.1-typescript'
 import { useFormStore } from '../stores/formData'
 import { getSubmodel } from './mainSubmodel'

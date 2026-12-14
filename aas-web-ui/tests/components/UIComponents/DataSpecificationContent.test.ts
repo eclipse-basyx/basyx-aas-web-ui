@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'

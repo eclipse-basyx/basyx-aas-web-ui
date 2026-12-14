@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FormStateObject } from '../types/form'
 import type { SubmodelElementListElement } from '../types/template'
 import { createInitialSubmodelListItem } from './createInitialFormState'

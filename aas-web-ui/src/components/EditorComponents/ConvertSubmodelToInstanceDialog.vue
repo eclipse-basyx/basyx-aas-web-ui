@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-dialog v-model="conversionDialog" max-width="560px" :persistent="conversionLoading">
     <v-sheet border rounded="lg">

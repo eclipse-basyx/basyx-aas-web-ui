@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FormulaExpression } from '../types/formula'
 import { describe, expect, it } from 'vitest'
 import { classifyFormulaComplexity, hasFieldAccess } from './formulaComplexity'

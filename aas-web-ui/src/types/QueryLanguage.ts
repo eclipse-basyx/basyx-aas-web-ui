@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export type QueryTarget = 'aas-repository' | 'aas-registry' | 'submodel-repository'
 
 export type AasSearchScope = 'registry' | 'repository'

@@ -1,35 +1,29 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import DisplayField from '@/components/Widgets/DisplayField.vue'
 import Gauge from '@/components/Widgets/Gauge.vue'
 
-const { apexInstances } = vi.hoisted(() => ({
-  apexInstances: [] as Array<{
-    options: any
-    render: ReturnType<typeof vi.fn>
-    destroy: ReturnType<typeof vi.fn>
-    updateOptions: ReturnType<typeof vi.fn>
-  }>,
+const { gaugeCharts } = vi.hoisted(() => ({
+  gaugeCharts: [] as Array<{ setOption: ReturnType<typeof vi.fn>, dispose: ReturnType<typeof vi.fn> }>,
 }))
 
-vi.mock('apexcharts', () => ({
-  default: class ApexChartsMock {
-    options: any
-    render = vi.fn()
-    destroy = vi.fn()
-    updateOptions = vi.fn()
-
-    constructor (_element: HTMLElement, options: any) {
-      this.options = options
-      apexInstances.push(this)
-    }
+vi.mock('@/composables/ECharts', () => ({
+  createChart: () => {
+    const handle = { setOption: vi.fn(), dispose: vi.fn() }
+    gaugeCharts.push(handle)
+    return { chart: { setOption: handle.setOption }, dispose: handle.dispose }
   },
 }))
 
 vi.mock('vuetify', () => ({
   useTheme: () => ({
     global: {
+      name: { value: 'light' },
       current: { value: { dark: false } },
     },
   }),
@@ -57,7 +51,7 @@ const slotStubs = {
 
 describe('Gauge', () => {
   beforeEach(() => {
-    apexInstances.length = 0
+    gaugeCharts.length = 0
   })
 
   it('skips empty series and keeps every remaining label, value, and unit visible', async () => {
@@ -70,8 +64,6 @@ describe('Gauge', () => {
           [{ time: '2026-01-01T00:00:00Z', value: 'not-a-number' }],
           [{ time: '2026-01-01T00:00:00Z', value: '0' }],
         ],
-        chartOptionsExternal: null,
-        timeVariable: { idShort: 'time' },
         yVariables: [
           { idShort: 'Empty' },
           { idShort: 'Pressure', unit: 'bar' },
@@ -91,9 +83,16 @@ describe('Gauge', () => {
       'Pressure: 12.35 bar',
       'Voltage: 0.00 V',
     ])
-    expect(apexInstances).toHaveLength(2)
-    expect(apexInstances.map(instance => instance.options.series)).toEqual([[12.345], [0]])
-    expect(apexInstances.map(instance => instance.options.labels)).toEqual([['Pressure'], ['Voltage']])
+    expect(gaugeCharts).toHaveLength(2)
+    const gauges = gaugeCharts.map(chart => chart.setOption.mock.calls[0][0].series[0])
+    expect(gauges.map(gauge => gauge.data)).toEqual([
+      [{ value: 12.345, name: 'Pressure' }],
+      [{ value: 0, name: 'Voltage' }],
+    ])
+    expect(gauges[0]).toMatchObject({ type: 'gauge', startAngle: 230, endAngle: -50 })
+
+    wrapper.unmount()
+    expect(gaugeCharts.every(chart => chart.dispose.mock.calls.length === 1)).toBe(true)
   })
 })
 

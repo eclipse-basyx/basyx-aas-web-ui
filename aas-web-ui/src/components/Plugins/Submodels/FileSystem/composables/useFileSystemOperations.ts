@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Composable for FileSystem CRUD operations and API interactions.
  */
@@ -15,7 +19,7 @@ import type {
 } from '../types'
 import { useRoute } from 'vue-router'
 import { useRequestHandling } from '@/composables/RequestHandling'
-import { convertFileNameToIdentifier, createThumbnail, mimeToExtension } from '@/utils/FileHandling'
+import { convertFileNameToIdentifier, createThumbnail, mimeToExtension, videoContentType } from '@/utils/FileHandling'
 
 export function useFileSystemOperations (submodelElementData: () => SubmodelElementData) {
   const route = useRoute()
@@ -130,7 +134,9 @@ export function useFileSystemOperations (submodelElementData: () => SubmodelElem
           fileUrls.value[idShort] = thumbnailUrl
         })
       } else if (blob && blob instanceof Blob) {
-        fileUrls.value[idShort] = URL.createObjectURL(blob).toString()
+        // Object URLs share the Web UI origin; a repository-chosen type such as text/html would run script when opened.
+        const type = videoContentType(blob.type) ?? 'application/octet-stream'
+        fileUrls.value[idShort] = URL.createObjectURL(blob.slice(0, blob.size, type))
       }
     }
   }

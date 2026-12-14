@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /* eslint-disable unicorn/no-this-outside-of-class */
 import { defineStore } from 'pinia'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'

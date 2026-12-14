@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DefinitionFormState } from '../../types/forms'
 import { describe, expect, it } from 'vitest'
 import { useDefinitionValidation } from '../../hooks/validations/useDefinitionValidation'

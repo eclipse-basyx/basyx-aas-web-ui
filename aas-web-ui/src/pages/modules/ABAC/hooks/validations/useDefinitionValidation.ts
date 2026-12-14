@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AbacValidationMessages, DefinitionDialogErrors } from '../../i18n/locales'
 import type { Definition, DefinitionKind } from '../../types/definitions'
 import type { DocumentUpdateOptions, DocumentValidationResult } from '../../types/json'

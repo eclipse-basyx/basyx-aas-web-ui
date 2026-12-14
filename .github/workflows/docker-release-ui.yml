@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 name: Build and Push Docker Images on Release
 
 on:
@@ -307,7 +311,7 @@ jobs:
             }' release-assets/release-image-metadata.json > release-assets/release-supply-chain-manifest.json
 
       - name: Attach SBOM assets to GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
             release-assets/*.spdx.json

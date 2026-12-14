@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DefinitionDialogProps } from '../types/definitions'
 import type { JsonErrorMessage } from '../types/json'
 import type { PolicyFormContext } from '../types/policy'

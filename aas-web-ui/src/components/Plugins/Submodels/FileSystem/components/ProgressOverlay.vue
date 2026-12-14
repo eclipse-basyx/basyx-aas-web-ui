@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-card class="pa-6" min-width="350">
     <v-card-title class="text-center">{{ title }}</v-card-title>

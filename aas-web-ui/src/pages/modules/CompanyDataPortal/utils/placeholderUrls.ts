@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // URL placeholders live here instead of inline in templates: vue-tsc 3.3.14 generates
 // broken code for `//` inside template attributes (vuejs/language-tools#6322).
 export const placeholderUrls = {

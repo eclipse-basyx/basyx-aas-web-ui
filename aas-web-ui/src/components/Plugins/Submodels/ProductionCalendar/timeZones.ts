@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { wallClockMinutes } from './dates'
 
 const MS_PER_MINUTE = 60_000

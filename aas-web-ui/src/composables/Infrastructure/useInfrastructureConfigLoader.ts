@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ParsedInfrastructureConfig, YamlInfrastructuresConfig } from '@/types/Infrastructure'
 import { load } from 'js-yaml'
 import { useEnvStore } from '@/store/EnvironmentStore'

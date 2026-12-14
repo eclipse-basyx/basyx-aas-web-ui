@@ -1,4 +1,8 @@
-﻿import type { Rule } from '../types/rules'
+﻿// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
+import type { Rule } from '../types/rules'
 import { describe, expect, it } from 'vitest'
 import { findDefinitionReferences } from './definitionUsage'
 

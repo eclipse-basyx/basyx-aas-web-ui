@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-card border rounded="lg">
     <v-card-title class="d-flex flex-column flex-sm-row align-start align-sm-center ga-2 px-4 py-3">

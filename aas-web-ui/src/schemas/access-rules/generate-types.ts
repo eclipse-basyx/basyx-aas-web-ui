@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { JSONSchema } from 'json-schema-to-typescript'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
