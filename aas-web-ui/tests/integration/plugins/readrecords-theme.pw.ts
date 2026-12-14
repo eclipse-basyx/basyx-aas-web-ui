@@ -1,17 +1,50 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-test('Timespan Range uses the shared picker and submits min/max without rewriting initial bounds', async ({ page }) => {
-  const timespan = {
-    idShort: 'Timespan', modelType: 'Range', valueType: 'xs:dateTime',
-    min: '2026-01-01T00:00:00Z', max: '2099-12-31T23:59:59Z',
-    semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: 'https://admin-shell.io/idta/TimeSeries/Timespan/1/1' }] },
-  }
-  await page.route('**/submodel-elements/ReadRecords', async route => {
+const timespan = {
+  idShort: 'Timespan', modelType: 'Range', valueType: 'xs:dateTime',
+  min: '2026-01-01T00:00:00Z', max: '2099-12-31T23:59:59Z',
+  semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: 'https://admin-shell.io/idta/TimeSeries/Timespan/1/1' }] },
+}
+const operation = { idShort: 'ReadRecords', modelType: 'Operation', inputVariables: [{ value: timespan }], outputVariables: [], inoutputVariables: [] }
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/config/basyx-infra.yml', route => route.fulfill({
+    contentType: 'text/yaml',
+    body: 'infrastructures:\n  default: test\n  test:\n    name: Picker test\n    template: mono-all\n    security:\n      type: none\n    components:\n      aasEnvironment:\n        baseUrl: "http://localhost:8081"\n',
+  }))
+  await page.route(url => url.pathname.startsWith('/submodels/') && url.pathname.split('/').length === 3, async route => {
     const response = await route.fetch()
-    const operation = await response.json()
-    operation.inputVariables = [{ value: timespan }]
-    await route.fulfill({ json: operation })
+    const submodel = await response.json()
+    submodel.submodelElements = [...(submodel.submodelElements ?? []).filter((element: { idShort: string }) => element.idShort !== 'ReadRecords'), operation]
+    await route.fulfill({ json: submodel })
   })
+  await page.route('**/submodel-elements/ReadRecords', route => route.fulfill({ json: operation }))
+})
+
+async function enterEditMode (page: Page) {
+  const url = new URL(page.url())
+  url.pathname = url.pathname.replace('aasviewer', 'aaseditor')
+  await page.goto(url.toString(), { waitUntil: 'networkidle' })
+  await page.getByText('ReadRecords', { exact: true }).first().click()
+}
+
+test('Editing-disabled runtime keeps Timespan read-only', async ({ page }) => {
+  test.skip(process.env.IT_ALLOW_EDITING !== 'false', 'Requires a runtime built with VITE_ALLOW_EDITING=false')
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.getByText('SensorExampleAAS', { exact: true }).first().click()
+  await page.getByText('TimeSeries', { exact: true }).first().click()
+  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await expect(page.getByRole('region', { name: 'Select range', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'execute', exact: true })).toHaveCount(0)
+  const url = new URL(page.url())
+  url.pathname = '/aaseditor'
+  await page.goto(url.toString(), { waitUntil: 'networkidle' })
+  await expect(page).not.toHaveURL(/\/aaseditor(?:\?|$)/)
+  await expect(page.getByRole('region', { name: 'Select range', exact: true })).toHaveCount(0)
+})
+
+test('Timespan Range uses the shared picker and submits min/max without rewriting initial bounds', async ({ page }) => {
   const inputs: unknown[] = []
   await page.route('**/ReadRecords/invoke', async route => {
     inputs.push(route.request().postDataJSON().inputArguments)
@@ -21,6 +54,8 @@ test('Timespan Range uses the shared picker and submits min/max without rewritin
   await page.getByText('SensorExampleAAS', { exact: true }).first().click()
   await page.getByText('TimeSeries', { exact: true }).first().click()
   await page.getByText('ReadRecords', { exact: true }).first().click()
+  await expect(page.getByRole('region', { name: 'Select range', exact: true })).toHaveCount(0)
+  await enterEditMode(page)
   await expect(page.getByRole('region', { name: 'Select range', exact: true })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Run asynchronously' }).uncheck()
   await page.getByRole('button', { name: 'execute', exact: true }).click()
@@ -44,6 +79,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByText('SensorExampleAAS', { exact: true }).first().click()
     await page.getByText('TimeSeries', { exact: true }).first().click()
     await page.getByText('ReadRecords', { exact: true }).first().click()
+    await enterEditMode(page)
     await expect(page.getByRole('region', { name: 'Select range', exact: true })).toBeVisible()
     const picker = page.locator('.read-records-range')
     // A custom primary/contrast pair must work too, not just the shipped palette.

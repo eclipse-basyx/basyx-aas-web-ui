@@ -41,7 +41,11 @@ See [feature documentation](TIMESPAN_DATE_PICKER.md).
   after upstream synchronization and the compliance changes.
 - Focused client/viewer tests subsequently passed (34 tests across two files),
   including malformed responses, Timespan payloads, and read-only/edit-mode gating.
-- [ ] Update/run final edit-mode browser tests and ALLOW_EDITING=false acceptance.
+- Standalone branch Vite browser acceptance passed: Timespan invocation and
+  unchanged initial bounds, light/dark theme tokens, narrow panels, 44px presets,
+  Clear range invocation gating, and a separate VITE_ALLOW_EDITING=false runtime
+  (four browser tests total). Backend operation/schema responses are mocked;
+  navigation uses the local example backend. This is not deployed-system validation.
 - [ ] Screenshots attached: wide, narrow, dark, and read-only views.
 - [ ] Automated Eclipse ECA checks pass for all authors, including Erik Eicke.
 
