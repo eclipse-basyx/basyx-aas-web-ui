@@ -1,83 +1,34 @@
+<!--
+SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-0" fluid>
-    <div class="chart-container">
-      <div ref="pieChart" />
+    <div :aria-label="ariaLabel" role="img">
+      <div ref="chartElement" class="chart" />
     </div>
   </v-container>
 </template>
 
 <script lang="ts" setup>
-  import ApexCharts, { type ApexOptions } from 'apexcharts'
-  import { useTheme } from 'vuetify'
+  import { tooltipHtml, useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: Array<{ label: string, value: number }>
     chartTitle?: string
   }>()
 
-  const theme = useTheme()
+  const chartElement = ref<HTMLElement | null>(null)
+  const { getChart, isDark } = useECharts(chartElement, renderChart)
 
-  const pieChart = ref<HTMLElement | null>(null)
-  let chartInstance: ApexCharts | null = null
-
-  // Computed properties
-  const currentTheme = computed(() => {
-    return theme.global.current.value.dark
+  const ariaLabel = computed(() => {
+    const slices = (props.chartData || []).map(item => `${item.label}: ${item.value.toFixed(2)} CO₂eq`)
+    return `${props.chartTitle || 'Pie chart'}: ${slices.join(', ')}`
   })
 
-  onMounted(async () => {
-    await nextTick() // Ensure the DOM is updated
-    if (pieChart.value) {
-      renderChart()
-    } else {
-      console.error('PieChart element is not available.')
-    }
-  })
-
-  onUnmounted(() => {
-    if (chartInstance) {
-      chartInstance.destroy()
-      chartInstance = null
-    }
-  })
-
-  watch(
-    () => props.chartData,
-    () => {
-      if (chartInstance) {
-        updateChartData()
-      } else {
-        renderChart()
-      }
-    },
-    { deep: true },
-  )
-
-  // Watch for theme changes and update the chart
-  watch(
-    () => currentTheme.value,
-    newVal => {
-      if (chartInstance) {
-        chartInstance.updateOptions(
-          {
-            dataLabels: {
-              style: {
-                colors: [newVal ? '#000000' : '#ffffff'],
-              },
-            },
-            stroke: {
-              colors: [newVal ? '#212121' : '#ffffff'],
-            },
-            theme: {
-              mode: newVal ? 'dark' : 'light',
-            },
-          },
-          false,
-          true,
-        )
-      }
-    },
-  )
+  watch(() => props.chartData, renderChart, { deep: true })
 
   function renderChart (): void {
     if (!props.chartData || props.chartData.length === 0) {
@@ -85,82 +36,31 @@
       return
     }
 
-    if (pieChart.value) {
-      const series = props.chartData.map(item => item.value)
-      const labels = props.chartData.map(item => item.label)
-
-      const chartOptions = {
-        chart: {
-          id: 'pie',
-          type: 'pie',
-          height: 400,
-          background: '#ffffff00',
+    getChart()?.setOption({
+      // Slices are named by index, because the legend merges entries with the same name.
+      legend: { bottom: 0, left: 'center', icon: 'circle', formatter: (name: string) => props.chartData[Number(name)]?.label ?? name },
+      tooltip: {
+        trigger: 'item',
+        formatter: (params: any) => tooltipHtml(props.chartData[params.dataIndex]?.label ?? '', [{ marker: params.marker, label: 'CO₂eq', value: params.value.toFixed(2) }]),
+      },
+      series: [{
+        type: 'pie',
+        radius: '80%',
+        center: ['50%', '45%'],
+        label: {
+          position: 'inside',
+          color: isDark.value ? '#000000' : '#ffffff',
+          fontWeight: 'bold',
+          formatter: (params: any) => `${params.percent.toFixed(1)}%`,
         },
-        series: series,
-        labels: labels,
-        legend: {
-          position: 'bottom',
-          horizontalAlign: 'center',
-          markers: {
-            strokeWidth: 0,
-          },
-        },
-        dataLabels: {
-          enabled: true,
-          formatter: function (val: number) {
-            return val.toFixed(1) + '%'
-          },
-          style: {
-            colors: [currentTheme.value ? '#000000' : '#ffffff'],
-          },
-        },
-        stroke: {
-          colors: [currentTheme.value ? '#212121' : '#ffffff'],
-        },
-        tooltip: {
-          custom: function ({ series, seriesIndex, w }: any) {
-            const label = w.globals.labels[seriesIndex]
-            const value = series[seriesIndex]
-            return (
-              '<div style="background: #fff; color: #000; padding: 10px">'
-              + '<div style="color: #000; font-weight: 600; margin-bottom: 4px;">'
-              + label
-              + '</div>'
-              + '<div style="color: #000;">'
-              + value.toFixed(2)
-              + ' CO₂eq</div>'
-              + '</div>'
-            )
-          },
-        },
-        theme: {
-          mode: currentTheme.value ? 'dark' : 'light',
-        },
-      }
-
-      // Create and render the chart
-      chartInstance = new ApexCharts(pieChart.value, chartOptions as ApexOptions)
-      chartInstance.render()
-    }
-  }
-
-  function updateChartData (): void {
-    if (chartInstance && props.chartData && props.chartData.length > 0) {
-      const series = props.chartData.map(item => item.value)
-      const labels = props.chartData.map(item => item.label)
-
-      // Update series and labels
-      chartInstance.updateOptions({
-        series: series,
-        labels: labels,
-      })
-    }
+        data: props.chartData.map((item, index) => ({ name: String(index), value: item.value })),
+      }],
+    })
   }
 </script>
 
 <style scoped>
-    .chart-container {
-        width: 100%;
-        height: 100%;
-    }
+  .chart {
+    height: 400px;
+  }
 </style>

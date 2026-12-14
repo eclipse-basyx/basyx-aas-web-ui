@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { NewPackaging } from 'aas-package3-typescript'
 import { describe, expect, it, vi } from 'vitest'
 import { useAASXPackaging } from '@/composables/AAS/AASXPackaging'

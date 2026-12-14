@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="px-2 pt-2 pb-0" fluid>
     <v-list-subheader class="mb-3">Infrastructures</v-list-subheader>

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useIDUtils } from '@/composables/IDUtils'
 
 function getDisplayNameText (referable: any, language: string): string {
@@ -100,6 +104,21 @@ export function useReferableUtils () {
       }
     }
     return defaultDescriptionToDisplay
+  }
+
+  /**
+   * Checks if the ID, idShort, display name or description of a Referable object contains the search text, ignoring case,
+   * e.g. to filter a list by the search field above it. An empty search matches every Referable object.
+   *
+   * @param {any} referable - The Referable object to check.
+   * @param {string} search - The search text; leading and trailing whitespace is ignored.
+   * @returns {boolean} Returns true if the search text is empty or found in one of the fields, false otherwise.
+   */
+  function referableMatchesSearch (referable: any, search: string): boolean {
+    const searchLower = search.trim().toLowerCase()
+    return searchLower === ''
+      || [referable?.id, referable?.idShort, nameToDisplay(referable), descriptionToDisplay(referable)]
+        .some(text => typeof text === 'string' && text.toLowerCase().includes(searchLower))
   }
 
   /**
@@ -262,6 +281,7 @@ export function useReferableUtils () {
   return {
     nameToDisplay,
     descriptionToDisplay,
+    referableMatchesSearch,
     checkIdShort,
     getSubmodelElementByIdShort,
     getSubmodelElementsByIdShort,

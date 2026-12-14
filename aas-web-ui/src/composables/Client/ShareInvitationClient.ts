@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AcceptedInvitation, ResourceAccessResult } from '@/types/ResourceAccess'
 import type { PendingInvitation } from '@/utils/ShareLinks'
 import { useRequestHandling } from '@/composables/RequestHandling'

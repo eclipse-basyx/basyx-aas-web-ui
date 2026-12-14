@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <template v-if="(props.documentIds ?? []).length > 0">
     <v-card class="mt-3" variant="outlined">

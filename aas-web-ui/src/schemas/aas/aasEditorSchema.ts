@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CodeSchema } from '@/components/Code/codeSchema'
 import source from './aas-3.1.schema.json'
 

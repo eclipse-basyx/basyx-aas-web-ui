@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-sheet border class="models3d-viewer position-relative overflow-hidden" rounded>
     <!-- Interactive 3D view -->

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-0" fluid>
     <v-card v-if="multiLanguagePropertyObject" class="mt-4" color="elevatedCard">

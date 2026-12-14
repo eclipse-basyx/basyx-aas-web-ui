@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FeatureControlOverrides } from '@/utils/FeatureControl'
 import { defineStore } from 'pinia'
 import { urlRegex } from '@/composables/UrlUtils'

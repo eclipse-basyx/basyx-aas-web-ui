@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CompanyLookupResponse, PagedCompanyDescriptors } from '../types/api'
 import type { Ref } from 'vue'
 import { type InfiniteData, useInfiniteQuery } from '@tanstack/vue-query'

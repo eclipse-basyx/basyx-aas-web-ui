@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { hasContent } from '@/utils/StringUtils'
 
 // Todo: regex import { urlRegex } from '@/composables/UrlUtils' does not allow localhost

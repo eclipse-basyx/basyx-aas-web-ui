@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useHotkey } from 'vuetify'
 import { useRouteShortcuts } from '@/composables/Shortcuts/useRouteShortcuts'
 import { useShortcutDefinitions } from '@/composables/Shortcuts/useShortcutDefinitions'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
 import { useSMEProperty } from '@/composables/AAS/SubmodelElements/Property'
 import {

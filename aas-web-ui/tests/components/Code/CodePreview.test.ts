@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
@@ -56,6 +60,14 @@ describe('attachment previews', () => {
     expect(wrapper.getComponent(viewer).props()).toMatchObject({
       exportText: '<root><child/></root>', text: '<root>\n  <child/>\n</root>', fileName: 'document.xml',
     })
+    wrapper.unmount()
+  })
+
+  it('shows the empty state instead of an error while the direct content is not available yet', async () => {
+    const wrapper = mount(JSONPreview, { props: { jsonContent: undefined }, global })
+    await flushPromises()
+    expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(wrapper.getComponent(viewer).props()).toMatchObject({ error: null, text: '' })
     wrapper.unmount()
   })
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AbacValidationMessages, RuleDialogErrors } from '../../i18n/locales'
 import type { DocumentUpdateOptions, DocumentValidationResult, JsonObject } from '../../types/json'
 import { createRuleSchema } from '@/schemas/access-rules/validation/accessRulesValidation'

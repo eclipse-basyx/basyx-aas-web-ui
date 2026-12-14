@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
 import { getSemanticIdValue } from '@/utils/AAS/SemanticIdUtils'
 import { base64Decode } from '@/utils/EncodeDecodeUtils'

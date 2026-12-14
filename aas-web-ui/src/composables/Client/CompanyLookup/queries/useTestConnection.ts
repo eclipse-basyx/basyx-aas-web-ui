@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useMutation } from '@tanstack/vue-query'
 import { useRequestHandling } from '@/composables/RequestHandling'
 import { hasContent } from '@/utils/StringUtils'

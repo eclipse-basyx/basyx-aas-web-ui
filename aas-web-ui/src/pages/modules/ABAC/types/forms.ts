@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ACL, AttributeItem, LogicalExpression, ObjectItem, Value } from '@/schemas/access-rules/types/accessRules.generated'
 
 /**

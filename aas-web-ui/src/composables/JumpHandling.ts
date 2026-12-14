@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useRouter } from 'vue-router'
 import { useAASHandling } from '@/composables/AAS/AASHandling'
 import { useReferenceComposable } from '@/composables/AAS/ReferenceComposable'

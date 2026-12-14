@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 // This file is generated at build time with version information
 export const VERSION_INFO = {
   version: import.meta.env.VITE_APP_VERSION || 'dev-local',

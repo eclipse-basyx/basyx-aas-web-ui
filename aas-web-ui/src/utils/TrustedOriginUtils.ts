@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /** Accept only an HTTP(S) origin, without credentials, path, query, or fragment. */
 export function parseTrustedOrigin (value: unknown): string | null {
   if (typeof value !== 'string' || value.trim() === '') {

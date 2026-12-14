@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DefinitionKind, DefinitionSchemaProperty } from '../types/definitions'
 import type { SchemaValidationMessages } from './validationMessages'
 import type { ErrorObject, ValidateFunction } from 'ajv'

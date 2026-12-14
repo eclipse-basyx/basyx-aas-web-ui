@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # Time Series Data plugin example
 
 This example starts a complete local environment for exploring the AAS Web UI's Time Series Data plugin. It demonstrates three common ways to provide time-series data:

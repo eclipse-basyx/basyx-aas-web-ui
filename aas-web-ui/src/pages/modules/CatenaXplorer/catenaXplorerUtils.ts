@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
 export interface AssetIdFilterOption {
@@ -113,7 +117,6 @@ export function buildEdcShellDescriptorsCurlCommand (
   endpointUrl: string,
   counterPartyId: string,
   counterPartyAddress: string,
-  protocol: string,
   assetIdName: string,
   assetIdValue: string,
   transferProcessId?: string,
@@ -122,7 +125,6 @@ export function buildEdcShellDescriptorsCurlCommand (
   const requestBody: Record<string, unknown> = {
     counterPartyId: toTrimmedString(counterPartyId),
     counterPartyAddress: toTrimmedString(counterPartyAddress),
-    protocol: toTrimmedString(protocol),
     limit: 100,
   }
   const name = toTrimmedString(assetIdName)

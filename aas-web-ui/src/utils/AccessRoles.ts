@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AccessRelation, GrantRelation, RepositoryRelation, ResourceAccessTargetKind } from '@/types/ResourceAccess'
 
 export interface AccessRoleOption<T extends GrantRelation = GrantRelation> {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { LiteralOperandState } from '../../types/forms'
 import { describe, expect, it } from 'vitest'
 import { decodeExpression, encodeExpression } from './expression'

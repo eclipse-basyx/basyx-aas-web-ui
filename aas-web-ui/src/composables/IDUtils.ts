@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import md5 from 'md5'
 import { v4 as uuidv4 } from 'uuid'
 import { useEnvStore } from '@/store/EnvironmentStore'

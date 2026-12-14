@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
 import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'
 

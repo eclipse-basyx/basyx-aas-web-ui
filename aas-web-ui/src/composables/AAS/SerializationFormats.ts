@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export type SerializationFormat = 'plain-json' | 'plain-xml' | 'aasx-json' | 'aasx-xml'
 
 export type SerializationFormatConfig = {

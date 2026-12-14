@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export const AAS_INTERFACES: string[] = [
   'AAS-REGISTRY-3.0',
   'AAS-DISCOVERY-3.0',

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # PCF Calculation
 
 This example demonstrates the `PCF Process` Module in the AAS Web UI. The module allows users to select a product shell (`assetkind`=`Type`) for a product that is being manufactured. A PCF calculation will take place based on selected materials resulting in a product instance shell (`assetkind`=`Instance`) with a calculated PCF Submodel.

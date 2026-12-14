@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export const enValidationMessages = {
   schemaMoreIssues: '{count} additional schema diagnostics omitted',
   schemaEnum: 'Use one of these values: {values}',

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 const versionRevisionRegex = /\/(\d+)\/(\d+)(\/|$)/ // This regex matches the version/revision string of a semanticId ".../version/revision"
 
 /**
@@ -421,6 +425,20 @@ export function extractVersionRevision (semanticId: string): { version: string, 
   }
 
   return failResponse
+}
+
+/**
+ * Joins a version and its revision for display, e.g. `2` and `1` to `2.1`.
+ *
+ * @param {string | null} [version] - The version, e.g. from `administration` or `extractVersionRevision()`.
+ * @param {string | null} [revision] - The revision, if any.
+ * @returns {string} The version followed by `.<revision>`, or an empty string without a version.
+ */
+export function versionRevisionToDisplay (version?: string | null, revision?: string | null): string {
+  if (!version) {
+    return ''
+  }
+  return revision ? `${version}.${revision}` : version
 }
 
 /**

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container v-if="loading" class="h-100 w-100 d-flex justify-center align-center">
     <v-progress-circular color="primary" indeterminate :size="70" :width="8" />

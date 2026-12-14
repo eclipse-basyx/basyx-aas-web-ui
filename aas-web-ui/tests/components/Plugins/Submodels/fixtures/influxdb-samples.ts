@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export const INFLUX_HEADER = ',result,table,_start,_stop,_time,_value,_field,_measurement,host,topic'
 
 export const INFLUX_LINKED_AIR_QUALITY_SINGLE_TABLE = [

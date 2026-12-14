@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ComparisonOperator, LiteralOperandState, LiteralOption } from '../../types/forms'
 
 const STRING_OPERATORS: ReadonlySet<ComparisonOperator> = new Set(['contains', 'starts-with', 'ends-with', 'regex'])

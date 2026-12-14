@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -83,9 +87,7 @@ function createWrapper (props?: Record<string, unknown>) {
         'v-empty-state': true,
         'AutoRefreshSelector': true,
         'TimeRangeSelector': true,
-        'LineChart': true,
-        'AreaChart': true,
-        'ScatterChart': true,
+        'TemporalChart': true,
         'Histogram': true,
         'Gauge': true,
         'DisplayField': true,
@@ -204,29 +206,29 @@ describe('TimeSeries_v1_1.vue UI and emits contract', () => {
     expect(vm.segmentType).toBe('ExternalSegment')
   })
 
-  it('resets chart options and emits new-options on chart type clear/update', () => {
+  it('resets chart settings and emits new-options on chart type clear/update', () => {
     const wrapper = createWrapper()
     const vm = wrapper.vm as any
 
-    vm.chartOptions = { markerSize: 5 }
+    vm.chartSettings = { curve: 'straight' }
     vm.clearChartOptions({ id: 1, name: 'Line Chart' })
 
-    expect(vm.chartOptions).toEqual({})
+    expect(vm.chartSettings).toEqual({})
     expect(wrapper.emitted('new-options')).toBeTruthy()
     expect(wrapper.emitted('new-options')?.at(-1)?.[0]).toEqual({
       chartType: { id: 1, name: 'Line Chart' },
     })
   })
 
-  it('emits chart options payload via getChartOptions', () => {
+  it('emits changed chart settings', async () => {
     const wrapper = createWrapper()
     const vm = wrapper.vm as any
 
-    vm.getChartOptions({ toolbar: { show: false } })
+    vm.chartSettings.curve = 'stepline'
+    await nextTick()
 
-    expect(wrapper.emitted('new-options')).toBeTruthy()
     expect(wrapper.emitted('new-options')?.at(-1)?.[0]).toEqual({
-      chartOptions: { toolbar: { show: false } },
+      chartSettings: { curve: 'stepline' },
     })
   })
 

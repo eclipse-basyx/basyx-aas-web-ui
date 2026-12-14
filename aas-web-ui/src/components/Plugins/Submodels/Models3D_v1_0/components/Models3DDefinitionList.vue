@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <dl class="models3d-definitions text-body-small">
     <template v-for="entry in rows" :key="entry.label + entry.value">

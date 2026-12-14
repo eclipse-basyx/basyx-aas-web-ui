@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ExpressionState } from '../../types/forms'
 import { describe, expect, it } from 'vitest'
 import { encodeExpression } from './expression'

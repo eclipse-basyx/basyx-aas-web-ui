@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { UserData } from '@/types/Infrastructure'
 import type { AccessPrincipal } from '@/types/ResourceAccess'
 import { base64Decode } from '@/utils/EncodeDecodeUtils'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { NewPackaging, type ReadWriteSeeker } from 'aas-package3-typescript'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAASXImport } from '@/composables/AAS/AASXImport'

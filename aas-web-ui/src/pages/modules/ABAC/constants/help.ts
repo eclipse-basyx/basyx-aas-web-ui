@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Documentation topics use verified anchors in IDTA-01004 v3.2, matching the pinned schema version.
  * Review these links when updating the schema snapshot.

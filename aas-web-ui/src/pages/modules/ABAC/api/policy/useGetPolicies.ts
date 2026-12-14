@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { PolicyVersion } from '../../types/policy'
 import { useQuery } from '@tanstack/vue-query'
 import { useAbacContext } from '../useAbacContext'

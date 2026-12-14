@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { SchemaObject as SchemaNode } from 'ajv'
 import Ajv from 'ajv'
 import { describe, expect, it } from 'vitest'

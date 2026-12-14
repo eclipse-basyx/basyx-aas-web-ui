@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <slot name="activator" :props="activatorProps">
     <v-list-item v-bind="activatorProps" class="text-error">
