@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <div class="read-records-range">
     <div class="range-summary-line">

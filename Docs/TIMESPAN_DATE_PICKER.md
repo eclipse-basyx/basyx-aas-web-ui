@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 # Timespan date-time picker
 
 In the editable Operation view, a Timespan Range with xs:dateTime and the

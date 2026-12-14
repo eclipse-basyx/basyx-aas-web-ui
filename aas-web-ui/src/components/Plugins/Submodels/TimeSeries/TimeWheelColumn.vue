@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <div class="time-wheel-column">
     <div class="text-caption text-medium-emphasis text-center mb-2">{{ label }}</div>

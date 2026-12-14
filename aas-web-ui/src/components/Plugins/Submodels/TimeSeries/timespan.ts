@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { parseAbsoluteDate, type ResolvedTimeRange, resolveTimeRange } from './timeRange'
 
 export const TIMESPAN_SEMANTIC_ID = 'https://admin-shell.io/idta/TimeSeries/Timespan/1/1'

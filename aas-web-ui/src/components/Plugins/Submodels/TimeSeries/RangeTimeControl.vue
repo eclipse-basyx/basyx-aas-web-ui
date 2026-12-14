@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <div class="range-time-control" :class="{ 'range-time-invalid': !valid }">
     <v-menu v-model="open" :close-on-content-click="false" location="bottom start" @after-enter="scrollToSelection">

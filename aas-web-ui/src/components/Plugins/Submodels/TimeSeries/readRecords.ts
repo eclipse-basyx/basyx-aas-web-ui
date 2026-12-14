@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ResolvedTimeRange } from './timeRange'
 import { timespanArgument } from './timespan'
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { emptyTimePoint, formatRangeTimestamp, isUnselectedTime, normalizeRecordRange, offsetLabel, parseDateInput, pointError, pointFromUtc, pointToUtc, quickRecordRange, rangeDuration, recordRangeValid, validOffset } from '@/components/Plugins/Submodels/TimeSeries/fixedOffsetRange'
 

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <div class="date-range-calendar" :class="{ 'calendar-figma': design, 'calendar-connected': start && stop && start !== stop }">
     <div class="d-flex align-center justify-space-between mb-2">
