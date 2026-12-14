@@ -134,22 +134,17 @@ SPDX-License-Identifier: MIT
       </v-list>
     </v-card>
     <!-- Data Preview Chart -->
-    <v-card>
-      <!-- Title -->
-      <v-list class="py-0" nav>
-        <v-list-item>
-          <template #title>
-            <div class="text-title-small">{{ 'Preview Chart: ' }}</div>
-          </template>
-        </v-list-item>
-      </v-list>
+    <v-card border rounded="lg">
+      <!-- Header: title, chart type and the chart's own tools, which the chart teleports into the toolbar -->
+      <div class="d-flex flex-wrap align-center ga-3 px-4 py-2 bg-cardHeader">
+        <div class="text-title-small">{{ 'Preview Chart: ' }}</div>
 
-      <v-card-text class="pt-1">
-        <!-- Chart Type Selection -->
         <v-select
           v-model="selectedChartType"
+          class="chart-type-select"
           clearable
           density="compact"
+          hide-details
           item-title="name"
           item-value="name"
           :items="chartTypes"
@@ -158,6 +153,14 @@ SPDX-License-Identifier: MIT
           variant="outlined"
           @update:model-value="clearChartOptions"
         />
+
+        <v-spacer />
+        <div :id="chartToolbarId" class="d-flex flex-wrap align-center ga-2" />
+      </div>
+
+      <v-divider />
+
+      <v-card-text>
 
         <v-empty-state
           v-if="hasFetched && !hasTimeSeriesValues"
@@ -172,6 +175,7 @@ SPDX-License-Identifier: MIT
           v-model:curve="chartSettings.curve"
           :chart-data="timeSeriesValues"
           :time-range="resolvedTimeRange"
+          :toolbar-target="`#${chartToolbarId}`"
           :type="temporalChartType"
           :viewport-reset-key="viewportResetKey"
           :y-variables="yVariables"
@@ -181,6 +185,7 @@ SPDX-License-Identifier: MIT
           v-if="selectedChartType && selectedChartType.id == 4 && hasTimeSeriesValues"
           v-model:stacked="chartSettings.stacked"
           :chart-data="timeSeriesValues"
+          :toolbar-target="`#${chartToolbarId}`"
         />
 
         <Gauge
@@ -282,6 +287,7 @@ SPDX-License-Identifier: MIT
   const TEMPORAL_CHART_TYPES: Record<number, TemporalChartType> = { 1: 'line', 2: 'area', 3: 'scatter' }
   const selectedChartType = ref(null as any) // Object to store the selected chart type
   const chartSettings = ref<ChartSettings>({}) // Settings the user changed in the chart preview
+  const chartToolbarId = `chart-toolbar-${useId()}`
   const timeRangeSelection = ref<TimeRangeSelection>(cloneTimeRangeSelection(DEFAULT_TIME_RANGE))
   const autoRefreshSelection = ref<AutoRefreshSelection>(cloneAutoRefreshSelection(DEFAULT_AUTO_REFRESH))
   const committedTimeRangeSelection = ref<TimeRangeSelection>(cloneTimeRangeSelection(DEFAULT_TIME_RANGE))
@@ -1011,3 +1017,10 @@ SPDX-License-Identifier: MIT
     emit('new-options', yValObject)
   }
 </script>
+
+<style scoped>
+  .chart-type-select {
+    flex: 0 1 220px;
+    min-width: 180px;
+  }
+</style>

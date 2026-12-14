@@ -13,8 +13,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import { format } from 'echarts/core'
-  import { useECharts } from '@/composables/ECharts'
+  import { tooltipHtml, useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: Array<{ label: string, value: number }>
@@ -42,7 +41,7 @@ SPDX-License-Identifier: MIT
       legend: { bottom: 0, left: 'center', icon: 'circle', formatter: (name: string) => props.chartData[Number(name)]?.label ?? name },
       tooltip: {
         trigger: 'item',
-        formatter: (params: any) => `<b>${format.encodeHTML(props.chartData[params.dataIndex]?.label ?? '')}</b><br>${params.value.toFixed(2)} CO₂eq`,
+        formatter: (params: any) => tooltipHtml(props.chartData[params.dataIndex]?.label ?? '', [{ marker: params.marker, label: 'CO₂eq', value: params.value.toFixed(2) }]),
       },
       series: [{
         type: 'pie',

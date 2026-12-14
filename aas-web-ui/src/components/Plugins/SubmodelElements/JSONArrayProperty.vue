@@ -21,7 +21,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import { type ChartDownloadFormat, useECharts } from '@/composables/ECharts'
+  import { type ChartDownloadFormat, tooltipHtml, useECharts } from '@/composables/ECharts'
 
   interface ChartSeries {
     name: string
@@ -59,7 +59,10 @@ SPDX-License-Identifier: MIT
     const length = Math.max(0, ...series.value.map(item => item.data.length))
     getChart()?.setOption({
       legend: { show: series.value.length > 1, bottom: 0, icon: 'circle' },
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params: any[]) => tooltipHtml(`Index ${params[0]?.axisValue ?? ''}`, params.map(item => ({ marker: item.marker, label: item.seriesName, value: String(item.value) }))),
+      },
       xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length }, (_, index) => index + 1) },
       yAxis: { type: 'value', scale: true },
       series: series.value.map(item => ({

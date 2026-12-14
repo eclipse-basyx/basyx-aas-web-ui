@@ -6,53 +6,59 @@ SPDX-License-Identifier: MIT
 
 <template>
   <v-container class="pa-0" fluid>
-    <template v-if="type !== 'scatter'">
-      <!-- Options -->
-      <v-list class="pa-0" nav style="margin-left: -8px; margin-top: -14px">
-        <v-list-item class="pb-0">
-          <template #title>
-            <div class="text-title-small">{{ 'Options: ' }}</div>
-          </template>
-        </v-list-item>
-      </v-list>
-
-      <v-row align="center">
-        <v-col cols="auto">
-          <v-select
-            v-model="curve"
-            density="compact"
-            hide-details
-            :items="curveOptions"
-            label="Interpolation"
-            variant="outlined"
-          />
-        </v-col>
-      </v-row>
-    </template>
-
-    <div class="d-flex justify-end mt-3">
-      <v-btn-group border size="small">
-        <v-tooltip
-          v-for="tool in tools"
-          :key="tool.label"
-          location="top"
-          :text="tool.label"
+    <!-- In the TimeSeries plugin the tools sit in the card header; elsewhere they stay above the chart. -->
+    <Teleport defer :disabled="!toolbarTarget" :to="toolbarTarget || 'body'">
+      <div class="d-flex flex-wrap align-center ga-2" :class="{ 'justify-end mb-2': !toolbarTarget }">
+        <v-btn-toggle
+          v-if="type !== 'scatter'"
+          v-model="curve"
+          aria-label="Interpolation"
+          border
+          mandatory
+          size="small"
         >
-          <template #activator="{ props: tooltipProps }">
-            <v-btn
-              v-bind="tooltipProps"
-              :active="tool.pressed"
-              :aria-label="tool.label"
-              :aria-pressed="tool.pressed"
-              :icon="tool.icon"
-              @click="tool.action"
-            />
-          </template>
-        </v-tooltip>
+          <v-tooltip
+            v-for="option in curveOptions"
+            :key="option.value"
+            location="top"
+            :text="option.label"
+          >
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                v-bind="tooltipProps"
+                :aria-label="option.label"
+                :icon="option.icon"
+                :value="option.value"
+              />
+            </template>
+          </v-tooltip>
+        </v-btn-toggle>
 
-        <ChartDownloadMenu @download="download" />
-      </v-btn-group>
-    </div>
+        <v-btn-group border size="small">
+          <v-tooltip
+            v-for="tool in tools"
+            :key="tool.label"
+            location="top"
+            :text="tool.label"
+          >
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                v-bind="tooltipProps"
+                :active="tool.pressed"
+                :aria-label="tool.label"
+                :aria-pressed="tool.pressed"
+                :icon="tool.icon"
+                @click="tool.action"
+              />
+            </template>
+          </v-tooltip>
+        </v-btn-group>
+
+        <v-btn-group border size="small">
+          <ChartDownloadMenu @download="download" />
+        </v-btn-group>
+      </div>
+    </Teleport>
 
     <div :aria-label="ariaLabel" role="application">
       <div ref="chartElement" class="chart" />
@@ -62,10 +68,10 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import type { ChartCurve, TemporalChartType } from '@/components/Widgets/chartSettings'
-  import { format, time } from 'echarts/core'
+  import { time } from 'echarts/core'
   import { type ResolvedTimeRange, toTimeAxisRange } from '@/components/Plugins/Submodels/TimeSeries/timeRange'
   import { useChartHandling } from '@/composables/ChartHandling'
-  import { type ChartDownloadFormat, useECharts } from '@/composables/ECharts'
+  import { type ChartDownloadFormat, tooltipHtml, useECharts } from '@/composables/ECharts'
 
   type CursorMode = 'zoom' | 'pan'
 
@@ -75,6 +81,8 @@ SPDX-License-Identifier: MIT
     yVariables: any
     timeRange: ResolvedTimeRange | null
     viewportResetKey?: string
+    // CSS selector of the element the tools are teleported into
+    toolbarTarget?: string
   }>()
 
   const curve = defineModel<ChartCurve>('curve', { default: 'smooth' })
@@ -85,7 +93,11 @@ SPDX-License-Identifier: MIT
   const { getChart, downloadChart } = useECharts(chartElement, renderChart)
 
   const cursorMode = ref<CursorMode>('zoom')
-  const curveOptions: ChartCurve[] = ['smooth', 'straight', 'stepline']
+  const curveOptions: Array<{ value: ChartCurve, label: string, icon: string }> = [
+    { value: 'smooth', label: 'Smooth', icon: 'mdi-chart-bell-curve' },
+    { value: 'straight', label: 'Straight', icon: 'mdi-vector-polyline' },
+    { value: 'stepline', label: 'Step line', icon: 'mdi-stairs' },
+  ]
   let isViewportZoomed = false
   let lastViewportResetKey = props.viewportResetKey
 
@@ -231,12 +243,11 @@ SPDX-License-Identifier: MIT
     }
 
     const tooltips = prepareYValueTooltip(props.chartData, props.yVariables)
-    const header = time.format(items[0].value[0], '{dd} {MMM} {yyyy} {HH}:{mm}:{ss}', false)
-    const rows = items.map(item => {
-      const value = tooltips[item.seriesIndex]?.formatter(item.value[1]) ?? String(item.value[1])
-      return `${item.marker}${format.encodeHTML(item.seriesName)}: <b>${format.encodeHTML(value)}</b>`
-    })
-    return [format.encodeHTML(header), ...rows].join('<br>')
+    return tooltipHtml(time.format(items[0].value[0], '{dd} {MMM} {yyyy} {HH}:{mm}:{ss}', false), items.map(item => ({
+      marker: item.marker,
+      label: item.seriesName,
+      value: tooltips[item.seriesIndex]?.formatter(item.value[1]) ?? String(item.value[1]),
+    })))
   }
 
   function download (fileFormat: ChartDownloadFormat): void {

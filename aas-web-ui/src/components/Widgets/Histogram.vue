@@ -6,19 +6,12 @@ SPDX-License-Identifier: MIT
 
 <template>
   <v-container class="pa-0" fluid>
-    <!-- Options -->
-    <v-list class="pa-0" nav style="margin-left: -8px; margin-top: -14px">
-      <v-list-item class="pb-0">
-        <template #title>
-          <div class="text-title-small">{{ 'Options: ' }}</div>
-        </template>
-      </v-list-item>
-    </v-list>
-
-    <v-row align="center">
-      <v-col cols="auto">
+    <!-- In the TimeSeries plugin the tools sit in the card header; elsewhere they stay above the chart. -->
+    <Teleport defer :disabled="!toolbarTarget" :to="toolbarTarget || 'body'">
+      <div class="d-flex flex-wrap align-center ga-2" :class="{ 'justify-end mb-2': !toolbarTarget }">
         <v-text-field
           v-model="numberOfCategories"
+          class="bins-field"
           density="compact"
           hide-details
           label="Bins"
@@ -27,23 +20,25 @@ SPDX-License-Identifier: MIT
           @blur="updateChart()"
           @keydown.enter="updateChart()"
         />
-      </v-col>
 
-      <v-col cols="auto">
-        <v-switch
-          v-model="stacked"
-          density="compact"
-          hide-details
-          label="stacked"
-        />
-      </v-col>
-
-      <v-col class="d-flex justify-end">
         <v-btn-group border size="small">
+          <v-tooltip location="top" text="Stacked">
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                v-bind="tooltipProps"
+                :active="stacked"
+                aria-label="Stacked"
+                :aria-pressed="stacked"
+                icon="mdi-chart-bar-stacked"
+                @click="stacked = !stacked"
+              />
+            </template>
+          </v-tooltip>
+
           <ChartDownloadMenu @download="download" />
         </v-btn-group>
-      </v-col>
-    </v-row>
+      </div>
+    </Teleport>
 
     <div :aria-label="ariaLabel" role="img">
       <div ref="chartElement" class="chart" />
@@ -53,10 +48,12 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { useChartHandling } from '@/composables/ChartHandling'
-  import { CHART_COLORS, type ChartDownloadFormat, useECharts } from '@/composables/ECharts'
+  import { CHART_COLORS, type ChartDownloadFormat, tooltipHtml, useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: any
+    // CSS selector of the element the tools are teleported into
+    toolbarTarget?: string
   }>()
 
   const stacked = defineModel<boolean>('stacked', { default: false })
@@ -75,7 +72,10 @@ SPDX-License-Identifier: MIT
   function renderChart (): void {
     getChart()?.setOption({
       legend: { show: false },
-      tooltip: { trigger: 'item' },
+      tooltip: {
+        trigger: 'item',
+        formatter: (params: any) => tooltipHtml(params.name, [{ marker: params.marker, label: `Value ${params.seriesIndex + 1}`, value: String(params.value) }]),
+      },
       xAxis: { type: 'category', axisLabel: { rotate: 45 } },
       yAxis: { type: 'value' },
     })
@@ -118,5 +118,10 @@ SPDX-License-Identifier: MIT
 <style scoped>
   .chart {
     height: 350px;
+  }
+
+  .bins-field {
+    width: 96px;
+    flex: none;
   }
 </style>

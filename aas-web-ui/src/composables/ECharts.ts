@@ -12,7 +12,7 @@ import {
   ToolboxComponent,
   TooltipComponent,
 } from 'echarts/components'
-import { type ECharts, init, registerTheme, use } from 'echarts/core'
+import { type ECharts, format, init, registerTheme, use } from 'echarts/core'
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
 import { useTheme } from 'vuetify'
 import { downloadFile } from '@/utils/generalUtils'
@@ -55,7 +55,7 @@ export function createChart (element: HTMLElement, theme: VuetifyTheme): ChartHa
   const chart = init(element, themeName)
   chart.setOption({
     // Axis labels stay inside these margins; the bottom leaves room for the legend.
-    grid: { left: 8, right: 24, top: 16, bottom: 40, outerBoundsMode: 'same' },
+    grid: { left: 4, right: 8, top: 16, bottom: 40, outerBoundsMode: 'same' },
   })
 
   // ECharts does not follow its container size by itself.
@@ -119,6 +119,21 @@ export function useECharts (element: Ref<HTMLElement | null>, render: () => void
   return { getChart, downloadChart, isDark }
 }
 
+export type TooltipRow = {
+  // ECharts' colored dot for the series, already HTML.
+  marker: string
+  label: string
+  value: string
+}
+
+// Tooltip content in the style of the app's dialogs: a header strip, then label and value per row.
+// Escapes the title, labels and values, because they come from the AAS.
+export function tooltipHtml (title: string, rows: TooltipRow[]): string {
+  const header = `<div style="padding: 6px 12px; font-weight: 500; background: rgb(var(--v-theme-cardHeader)); border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity))">${format.encodeHTML(title)}</div>`
+  const cells = rows.map(row => `<span>${row.marker}${format.encodeHTML(row.label)}</span><b style="text-align: right">${format.encodeHTML(row.value)}</b>`)
+  return `${header}<div style="display: grid; grid-template-columns: auto auto; column-gap: 16px; row-gap: 2px; padding: 6px 12px 8px">${cells.join('')}</div>`
+}
+
 // RFC 4180 CSV with a byte order mark, so spreadsheet tools read units like °C correctly.
 export function toCsv (rows: unknown[][]): string {
   return '﻿' + rows.map(row => row.map(value => toCsvCell(value)).join(',')).join('\r\n')
@@ -158,13 +173,14 @@ function registerVuetifyTheme (theme: VuetifyTheme, fontFamily: string): string 
     backgroundColor: 'transparent',
     textStyle: { fontFamily, color: text },
     legend: { textStyle: { color: text }, itemWidth: 12, itemHeight: 12, itemGap: 16 },
+    // Bordered and rounded like the app's dialogs; tooltipHtml draws the header strip and rows.
     tooltip: {
       backgroundColor: colors.surface,
-      borderWidth: 0,
-      padding: [8, 12],
+      borderColor: border,
+      borderWidth: 1,
+      padding: 0,
       textStyle: { color: text, fontFamily, fontSize: 13 },
-      // Same radius and elevation as a Vuetify menu.
-      extraCssText: 'border-radius: 4px; box-shadow: 0 5px 5px -3px rgba(0,0,0,.2), 0 8px 10px 1px rgba(0,0,0,.14), 0 3px 14px 2px rgba(0,0,0,.12);',
+      extraCssText: 'border-radius: 8px; overflow: hidden; box-shadow: 0 4px 8px rgba(0,0,0,.2);',
       axisPointer: { lineStyle: { color: mutedText }, crossStyle: { color: mutedText } },
     },
     categoryAxis: axis,

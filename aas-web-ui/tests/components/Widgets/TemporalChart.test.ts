@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import type * as EChartsModule from '@/composables/ECharts'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -31,9 +32,11 @@ const { charts, createFakeChart, downloadChart } = vi.hoisted(() => {
   return { charts, createFakeChart, downloadChart: vi.fn() }
 })
 
-vi.mock('@/composables/ECharts', async () => {
+vi.mock('@/composables/ECharts', async importOriginal => {
   const { onMounted } = await import('vue')
+  const { tooltipHtml } = await importOriginal<typeof EChartsModule>()
   return {
+    tooltipHtml,
     useECharts: (_element: unknown, render: () => void) => {
       let chart: any = null
       onMounted(render)
@@ -82,6 +85,7 @@ function mountChart (
         'v-col': true,
         'v-select': true,
         'v-btn-group': { template: '<div><slot /></div>' },
+        'v-btn-toggle': { template: '<div><slot /></div>' },
         'v-tooltip': { template: '<div><slot name="activator" :props="{}" /></div>' },
         'v-btn': { template: '<button @click="$emit(\'click\')" />' },
         'ChartDownloadMenu': { template: '<button aria-label="Download" @click="$emit(\'download\', \'csv\')" />' },
