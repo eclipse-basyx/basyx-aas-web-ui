@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <v-menu v-model="open" :close-on-content-click="false" location="bottom end" max-width="480">
     <template #activator="{ props: activator }">

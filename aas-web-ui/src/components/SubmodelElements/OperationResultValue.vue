@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 <template>
   <div class="pa-3">
     <div v-if="!recordTable" class="text-title-small mb-2">{{ resultTitle }}</div>

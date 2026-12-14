@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { RecordColumn, RecordFilter } from '@/utils/AAS/RecordTableUtils'
 import { describe, expect, it } from 'vitest'
 import { filterRecordRows, recordFilterError, recordsCsv, sortRecordRows } from '@/utils/AAS/RecordTableUtils'

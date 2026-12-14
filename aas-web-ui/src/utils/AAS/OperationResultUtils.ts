@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { OperationResultElement } from '@/types/OperationResult'
 import { resultChildren } from '@/types/OperationResult'
 

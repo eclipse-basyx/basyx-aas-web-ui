@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { OperationInvocationResult, OperationResultDefinition, OperationResultElement } from '@/types/OperationResult'
 import type { OperationPersistenceBoundary } from '@/types/OperationTree'
 import { defineStore } from 'pinia'

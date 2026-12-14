@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export interface ResultReference {
   type?: string
   keys?: { type?: string, value: string }[]

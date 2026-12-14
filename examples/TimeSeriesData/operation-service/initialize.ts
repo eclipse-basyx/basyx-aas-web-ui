@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 

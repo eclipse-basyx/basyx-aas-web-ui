@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
+<!-- SPDX-License-Identifier: MIT -->
+
 # Read-only operation result tables
 
 Eligible collections of scalar record Properties are displayed as one row per
