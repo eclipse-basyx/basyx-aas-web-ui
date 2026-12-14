@@ -23,14 +23,8 @@ SPDX-License-Identifier: MIT
 </script>
 
 <style scoped>
-  /* Buttons of 30 px plus the group border are as tall as the 32 px fields. */
+  /* 30 px buttons leave room around the 18 px icons; with the group border they are 32 px high. */
   .chart-toolbar :deep(.v-btn) {
     --v-btn-height: 30px;
-  }
-
-  .chart-toolbar :deep(.v-field) {
-    --v-input-control-height: 32px;
-    --v-field-input-padding-top: 4px;
-    --v-field-padding-bottom: 4px;
   }
 </style>

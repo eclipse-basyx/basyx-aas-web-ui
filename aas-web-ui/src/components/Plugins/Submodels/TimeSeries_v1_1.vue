@@ -1019,12 +1019,3 @@ SPDX-License-Identifier: MIT
     emit('new-options', yValObject)
   }
 </script>
-
-<style scoped>
-  /* As tall as the chart tools next to it */
-  .chart-type-select :deep(.v-field) {
-    --v-input-control-height: 32px;
-    --v-field-input-padding-top: 4px;
-    --v-field-padding-bottom: 4px;
-  }
-</style>
