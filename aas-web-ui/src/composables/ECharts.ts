@@ -6,7 +6,6 @@ import type { Ref } from 'vue'
 import type { ThemeInstance } from 'vuetify'
 import { BarChart, GaugeChart, LineChart, PieChart, ScatterChart } from 'echarts/charts'
 import {
-  AriaComponent,
   DataZoomComponent,
   GridComponent,
   LegendComponent,
@@ -19,6 +18,7 @@ import { useTheme } from 'vuetify'
 import { downloadFile } from '@/utils/generalUtils'
 
 // Register only what the widgets use, so the bundle stays small.
+// No ECharts aria: each widget labels its own wrapper, and a second label would be read twice.
 // The toolbox stays hidden; it provides the box zoom that the Vuetify toolbar switches on.
 // The SVG renderer is only used to export charts as SVG.
 use([
@@ -27,7 +27,6 @@ use([
   LineChart,
   PieChart,
   ScatterChart,
-  AriaComponent,
   DataZoomComponent,
   GridComponent,
   LegendComponent,
@@ -55,7 +54,6 @@ export function createChart (element: HTMLElement, theme: VuetifyTheme): ChartHa
   const themeName = registerVuetifyTheme(theme, getComputedStyle(element).fontFamily.replaceAll('"', '\''))
   const chart = init(element, themeName)
   chart.setOption({
-    aria: { enabled: true },
     // Axis labels stay inside these margins; the bottom leaves room for the legend.
     grid: { left: 8, right: 24, top: 16, bottom: 40, outerBoundsMode: 'same' },
   })

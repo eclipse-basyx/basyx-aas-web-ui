@@ -69,7 +69,8 @@ describe('useECharts', () => {
     expect(render).toHaveBeenCalledTimes(1)
     expect(charts).toHaveLength(1)
     expect(charts[0]).toMatchObject({ theme: 'basyx-light' })
-    expect(charts[0].setOption.mock.calls[0][0]).toMatchObject({ aria: { enabled: true } })
+    expect(charts[0].setOption.mock.calls[0][0]).toMatchObject({ grid: { outerBoundsMode: 'same' } })
+    expect(charts[0].setOption.mock.calls[0][0]).not.toHaveProperty('aria')
 
     setTheme.value(true)
     await nextTick()
