@@ -5,14 +5,19 @@
 import { expect, test } from '@playwright/test'
 import { normalizeBasePath } from './basePath'
 
-test('authenticating a service account requests a token without logging out at the provider', async ({ page }) => {
+test('a service account can authenticate without provider logout and test connections after switching to Direct', async ({ page }) => {
   await page.route('**/config/basyx-infra.yml', route => route.fulfill({
     contentType: 'text/yaml',
     body: `infrastructures:
   default: service
   service:
     name: Service
-    components: {}
+    template: catena-x
+    catenaX:
+      accessMode: edc
+      edc:
+        proxyId: example
+    trustedOrigins: [https://extra.example]
     security:
       type: oauth2
       config:
@@ -57,6 +62,14 @@ test('authenticating a service account requests a token without logging out at t
   await expect.poll(storedService).toMatchObject(authenticated)
 
   await page.getByRole('button', { name: 'Edit Service' }).click()
+  await expect(page.getByLabel('Additional Trusted Origins')).toHaveValue('https://extra.example')
+  await page.getByRole('button', { name: 'Direct', exact: true }).click()
+  await page.getByLabel('Submodel Service Endpoint URL').fill('https://draft.example')
+  await page.route('https://draft.example/**', route => route.fulfill({ json: { profiles: ['test'] } }))
+  const probe = page.waitForRequest('https://draft.example/description', { timeout: 10_000 })
+  await page.getByRole('button', { name: 'Test all connections' }).click()
+  await probe
+
   await page.getByRole('button', { name: /Security Configuration/ }).click()
   const authenticate = page.getByRole('button', { name: 'Authenticated', exact: true })
   await expect(authenticate).toBeEnabled()

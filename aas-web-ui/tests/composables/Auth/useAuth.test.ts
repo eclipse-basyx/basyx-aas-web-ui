@@ -4,6 +4,7 @@
 
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive, toRaw } from 'vue'
 
 const state = vi.hoisted(() => ({
   others: [] as InfrastructureConfig[],
@@ -229,11 +230,18 @@ describe('useAuth', () => {
   })
 
   it('re-enters the router after a local OAuth logout without an end-session endpoint', async () => {
+    state.selectedInfrastructure = reactive({
+      ...state.selectedInfrastructure,
+      trustedOrigins: ['https://extra.example'],
+      token: { accessToken: 'token' },
+    })
     const { useAuth } = await import('@/composables/Auth/useAuth')
     const { logout } = useAuth({ replace: mocks.routerReplace } as any)
 
     await logout()
 
+    const [updated] = mocks.dispatchUpdateInfrastructure.mock.calls[0]
+    expect(structuredClone(toRaw(updated))).toEqual({ ...state.selectedInfrastructure, token: undefined })
     expect(mocks.startLogoutTransaction).toHaveBeenCalledOnce()
     expect(mocks.routerReplace).toHaveBeenCalledWith('/')
     expect(mocks.dispatchTriggerAASListReload).not.toHaveBeenCalled()
