@@ -52,7 +52,7 @@
     "@vue/devtools-api": "^8.2.1",
     "aas-package3-typescript": "^1.2.0",
     "ajv": "^8.20.0",
-    "apexcharts": "^8.10.0",
+    "apexcharts": "^8.10.1",
     "basyx-typescript-sdk": "^2.4.3",
     "fflate": "^0.8.4",
     "html5-qrcode": "^2.3.9",
