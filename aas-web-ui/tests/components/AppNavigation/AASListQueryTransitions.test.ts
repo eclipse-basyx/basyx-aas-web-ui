@@ -267,6 +267,50 @@ describe('AAS list query transitions', () => {
     expect((wrapper.vm as any).advancedQueryDialog).toBe(false)
   })
 
+  it('restores the committed favorite and target after cancelling another favorite', async () => {
+    state.infrastructureTemplate.value = 'mono-all'
+    state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }
+    state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+    const query = { $condition: { $boolean: true } }
+    await (wrapper.vm as any).loadQueryFavorite({ id: 'a', name: 'Registry A', target: 'aas-registry', query })
+    const route = { ...state.routeQuery.value }
+    await (wrapper.vm as any).loadQueryFavorite({ id: 'b', name: 'Repository B', target: 'aas-repository', query: { $condition: { $boolean: false } } }, 'edit')
+    wrapper.findComponent({ name: 'AdvancedQueryDialog' }).vm.$emit('update:modelValue', false)
+    await flushPromises()
+    ;(wrapper.vm as any).openSearchDialog()
+    expect((wrapper.vm as any).advancedFavoriteId).toBe('a')
+    expect((wrapper.vm as any).advancedFavoriteName).toBe('Registry A')
+    expect((wrapper.vm as any).advancedQueryTarget).toBe('aas-registry')
+    expect(JSON.parse((wrapper.vm as any).advancedQueryDraft)).toEqual(query)
+    expect(state.routeQuery.value).toEqual(route)
+  })
+
+  it('prevents overlapping favorite runs and paginates the committed registry after failure', async () => {
+    state.infrastructureTemplate.value = 'mono-all'
+    state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }
+    state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+    const query = { $condition: { $boolean: true } }
+    mocks.queryPage.mockResolvedValueOnce({ items: [], hasMore: true, nextCursor: 'registry-page-2', success: true })
+    await (wrapper.vm as any).loadQueryFavorite({ id: 'a', name: 'Registry A', target: 'aas-registry', query })
+    let resolveQuery!: (page: any) => void
+    mocks.queryPage.mockReturnValueOnce(new Promise(resolve => {
+      resolveQuery = resolve
+    }))
+    const favorite = { id: 'b', name: 'Repository B', target: 'aas-repository', query }
+    const pending = (wrapper.vm as any).loadQueryFavorite(favorite)
+    await flushPromises()
+    await (wrapper.vm as any).loadQueryFavorite({ ...favorite, id: 'c' })
+    expect(mocks.queryPage).toHaveBeenCalledTimes(2)
+    resolveQuery({ items: [], hasMore: false, success: false })
+    await pending
+    await (wrapper.vm as any).querySearch.loadMore()
+    expect(mocks.queryPage).toHaveBeenLastCalledWith('https://infra.example/shell-descriptors', 'aas-registry', query, { limit: 100, cursor: 'registry-page-2' })
+  })
+
   it('restores the active search target when running a favorite fails', async () => {
     state.infrastructureTemplate.value = 'mono-all'
     state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }

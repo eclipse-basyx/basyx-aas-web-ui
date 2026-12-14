@@ -21,13 +21,19 @@
     v-for="entry in entries"
     :key="entry.favorite.id"
     :aria-label="entry.reason ? `${entry.favorite.name}, unavailable: ${entry.reason}` : `Run ${entry.favorite.name}`"
+    :lines="entry.reason ? false : 'one'"
     :link="!entry.reason"
+    prepend-gap="4"
     prepend-icon="mdi-star-outline"
     :subtitle="entry.reason || entry.targetLabel"
     @click="select(entry.favorite, entry.reason)"
   >
     <template #title>
       <span :class="entry.reason ? 'text-disabled' : undefined">{{ entry.favorite.name }}</span>
+    </template>
+
+    <template #subtitle>
+      <span :class="entry.reason ? 'd-block text-wrap' : undefined">{{ entry.reason || entry.targetLabel }}</span>
     </template>
 
     <template #append>

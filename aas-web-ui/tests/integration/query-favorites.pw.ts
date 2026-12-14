@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 import { expect, test } from '@playwright/test'
+import { normalizeBasePath } from './basePath'
+
+const basePath = normalizeBasePath(process.env.IT_BASE_PATH ?? '/ui/')
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/config/basyx-infra.yml', route => route.fulfill({
@@ -16,7 +19,7 @@ test('saved favorites can be edited and deleted with confirmation', async ({ pag
     version: 1,
     favorites: [{ id: 'browser-test', name: 'All assets', target: 'aas-repository', query: { $condition: { $boolean: true } } }],
   })))
-  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.goto(basePath, { waitUntil: 'networkidle' })
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
   await expect(page.getByText('All assets', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Edit All assets', exact: true }).click()
@@ -37,8 +40,23 @@ test('saved favorites can be edited and deleted with confirmation', async ({ pag
 
 test('invalid stored favorites show a recoverable error instead of a crash', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('basyxQueryFavorites', '{broken'))
-  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.goto(basePath, { waitUntil: 'networkidle' })
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Saved query favorites could not be loaded.' })).toBeVisible()
   await expect(page.getByText('No saved query favorites', { exact: true })).toBeVisible()
+})
+
+test('unavailable reasons wrap without hiding edit and delete actions', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
+    version: 1,
+    favorites: [{ id: 'unavailable', name: 'Unavailable query', target: 'aas-registry', query: { $condition: { $contains: [{ $field: '$sm#idShort' }, { $strVal: 'Nameplate' }] } } }],
+  })))
+  await page.goto(basePath, { waitUntil: 'networkidle' })
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  const entry = page.getByLabel(/^Unavailable query, unavailable:/)
+  await expect(entry).toBeVisible()
+  const subtitle = entry.locator('.v-list-item-subtitle')
+  await expect.poll(() => subtitle.evaluate(element => element.clientHeight >= element.scrollHeight)).toBe(true)
+  await expect(entry.getByRole('button', { name: 'Edit Unavailable query', exact: true })).toBeVisible()
+  await expect(entry.getByRole('button', { name: 'Delete Unavailable query', exact: true })).toBeVisible()
 })

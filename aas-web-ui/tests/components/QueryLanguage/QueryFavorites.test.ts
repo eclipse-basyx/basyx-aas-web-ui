@@ -282,6 +282,20 @@ describe('query favorites controls', () => {
     wrapper.unmount()
   })
 
+  it('enables execution when the optional executionEnabled prop is omitted', async () => {
+    const wrapper = mount(AdvancedQueryDialog, {
+      ...mountOptions(),
+      props: { modelValue: true, endpoint: 'https://repo.example', infrastructureTemplate: 'full', loading: false, mobile: false, query: JSON.stringify(query), target: 'aas-repository', title: 'Advanced query' },
+      global: { ...mountOptions().global, stubs: { QueryLanguageEditor: true } },
+    })
+    wrapper.findComponent({ name: 'QueryLanguageEditor' }).vm.$emit('validation-change', { isValid: true, messages: [] })
+    await flushPromises()
+    expect(button('Run query').attributes('disabled')).toBeUndefined()
+    await button('Run query').trigger('click')
+    expect(wrapper.emitted('execute')).toEqual([[query]])
+    wrapper.unmount()
+  })
+
   it('allows saving an existing favorite when its query target is unavailable', async () => {
     const store = useQueryFavoritesStore()
     const availableQuery = query

@@ -113,7 +113,7 @@ SPDX-License-Identifier: MIT
   import type { QueryLanguageQuery, QueryTarget } from '@/types/QueryLanguage'
   import { buildQueryEndpoint, validateQueryForTarget } from '@/utils/QueryLanguageUtils'
 
-  const props = defineProps<{
+  const props = withDefaults(defineProps<{
     endpoint: string
     loading: boolean
     mobile: boolean
@@ -124,7 +124,7 @@ SPDX-License-Identifier: MIT
     favoritesEnabled?: boolean
     favoriteId?: string
     executionEnabled?: boolean
-  }>()
+  }>(), { executionEnabled: true })
 
   const emit = defineEmits<{
     'execute': [query: QueryLanguageQuery]

@@ -444,6 +444,7 @@ SPDX-License-Identifier: MIT
     @execute="executeAdvancedQuery"
     @reset="resetAdvancedQueryDraft"
     @update:favorite-id="advancedFavoriteId = $event"
+    @update:model-value="restoreCancelledQueryDraft"
     @update:query="advancedQueryDraft = $event"
   />
 </template>
@@ -530,6 +531,8 @@ SPDX-License-Identifier: MIT
   const advancedFavoriteId = ref<string>()
   const advancedFavoriteName = ref('')
   const favoriteQueryTarget = ref<QueryFavorite['target']>()
+  let advancedQueryRunning = false
+  let previousQueryDraft: { query: string, id: string | undefined, name: string, target: QueryFavorite['target'] | undefined } | undefined
   const deleteDialog = ref(false) // Variable to store if the Delete Dialog should be shown
   const downloadAASDialog = ref(false) // Variable to store if the DownloadAAS Dialog should be shown
   const aasToDelete = ref({}) // Variable to store the AAS to be deleted
@@ -1074,6 +1077,7 @@ SPDX-License-Identifier: MIT
 
   function openSearchDialog (): void {
     if (isMobile.value) return
+    rememberQueryDraft()
     advancedQueryDraftGeneration += 1
     if (advancedQueryDraft.value.trim() === '') {
       const structuredQuery = buildStructuredSearchQuery(
@@ -1091,11 +1095,14 @@ SPDX-License-Identifier: MIT
   }
 
   function resetAdvancedQueryDraft (): void {
+    const snapshot = previousQueryDraft
     clearAdvancedQueryDraft()
+    previousQueryDraft = snapshot
     advancedQueryDraft.value = createQueryExample(aasQueryTarget.value)
   }
 
   function clearAdvancedQueryDraft (): void {
+    previousQueryDraft = undefined
     advancedQueryDraftGeneration += 1
     advancedQueryDraft.value = ''
     advancedFavoriteId.value = undefined
@@ -1104,6 +1111,8 @@ SPDX-License-Identifier: MIT
   }
 
   async function loadQueryFavorite (favorite: QueryFavorite, mode: 'run' | 'edit' = 'run'): Promise<void> {
+    if (mode === 'run' && advancedQueryRunning) return
+    if (mode === 'edit') rememberQueryDraft()
     const draftGeneration = ++advancedQueryDraftGeneration
     const infrastructureId = selectedInfrastructureId.value
     const queryText = JSON.stringify(favorite.query, null, 2)
@@ -1133,6 +1142,8 @@ SPDX-License-Identifier: MIT
     query: QueryLanguageQuery,
     options: { target?: QueryTarget, closeDialog?: boolean } = {},
   ): Promise<boolean> {
+    if (advancedQueryRunning) return false
+    advancedQueryRunning = true
     const generation = ++routeSearchGeneration
     const draftGeneration = advancedQueryDraftGeneration
     const previousScope = requestedAasSearchScope.value
@@ -1156,6 +1167,7 @@ SPDX-License-Identifier: MIT
       ignoreNextSearchRouteUpdate = true
       const changed = await aasSearchRoute.commitAdvancedQuery(query, aasSearchRouteContext())
       if (!changed) ignoreNextSearchRouteUpdate = false
+      if (draftGeneration === advancedQueryDraftGeneration) previousQueryDraft = undefined
       if (closeDialog && draftGeneration === advancedQueryDraftGeneration) advancedQueryDialog.value = false
       return true
     } finally {
@@ -1165,7 +1177,23 @@ SPDX-License-Identifier: MIT
         await nextTick()
       }
       changingAasSearchScope = false
+      advancedQueryRunning = false
     }
+  }
+
+  function rememberQueryDraft (): void {
+    if (advancedQueryDialog.value) return
+    previousQueryDraft = { query: advancedQueryDraft.value, id: advancedFavoriteId.value, name: advancedFavoriteName.value, target: favoriteQueryTarget.value }
+  }
+
+  function restoreCancelledQueryDraft (open: boolean): void {
+    if (open || !previousQueryDraft) return
+    advancedQueryDraftGeneration += 1
+    advancedQueryDraft.value = previousQueryDraft.query
+    advancedFavoriteId.value = previousQueryDraft.id
+    advancedFavoriteName.value = previousQueryDraft.name
+    favoriteQueryTarget.value = previousQueryDraft.target
+    previousQueryDraft = undefined
   }
 
   async function runAdvancedQuery (query: QueryLanguageQuery): Promise<boolean> {
