@@ -175,6 +175,11 @@ describe('TemporalChart', () => {
     expect(chart.setOption).toHaveBeenLastCalledWith({ dataZoom: [{ moveOnMouseMove: true }] })
     expect(button('Pan').attributes('aria-pressed')).toBe('true')
 
+    // Zooming out to the full window resets the axis to the selected time range.
+    await button('Zoom out').trigger('click')
+    expect(lastAxisRange(chart)).toEqual({ min: absoluteRange.startMs, max: absoluteRange.stopMs })
+    expect(chart.dispatchAction).toHaveBeenLastCalledWith({ type: 'dataZoom', start: 0, end: 100 })
+
     await button('Reset zoom').trigger('click')
     expect(chart.dispatchAction).toHaveBeenLastCalledWith({ type: 'dataZoom', start: 0, end: 100 })
   })

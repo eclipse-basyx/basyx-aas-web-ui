@@ -25,7 +25,7 @@ describe('JSONArrayProperty', () => {
       props: {
         submodelElementData: {
           idShort: 'values',
-          value: '[1, {"value": 2, "tooltip": {"formatter": "<img src=x onerror=alert(1)>"}}, "3.5", null]',
+          value: '[1, {"value": 2, "tooltip": {"formatter": "<img src=x onerror=alert(1)>"}}, "3.5", null, 1e999]',
         },
       },
       global: { stubs: { 'v-container': { template: '<div><slot /></div>' }, 'v-card': { template: '<div><slot /></div>' }, 'v-btn-group': true, 'ChartDownloadMenu': true } },
@@ -34,6 +34,6 @@ describe('JSONArrayProperty', () => {
 
     const { series } = chart.setOption.mock.calls.at(-1)![0]
     expect(series).toHaveLength(1)
-    expect(series[0].data).toEqual([1, Number.NaN, 3.5, Number.NaN])
+    expect(series[0].data).toEqual([1, Number.NaN, 3.5, Number.NaN, Number.NaN])
   })
 })

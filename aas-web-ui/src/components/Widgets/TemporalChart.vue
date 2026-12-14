@@ -204,6 +204,11 @@ SPDX-License-Identifier: MIT
     const center = (zoomWindow.start + zoomWindow.end) / 2
     const halfSpan = Math.min(50, ((zoomWindow.end - zoomWindow.start) * factor) / 2)
     const start = Math.min(Math.max(center - halfSpan, 0), 100 - 2 * halfSpan)
+    // Back at the full window, also catch up with the time range that auto refresh moved meanwhile.
+    if (start === 0 && halfSpan === 50) {
+      resetZoom()
+      return
+    }
     chart.dispatchAction({ type: 'dataZoom', start, end: start + 2 * halfSpan })
   }
 

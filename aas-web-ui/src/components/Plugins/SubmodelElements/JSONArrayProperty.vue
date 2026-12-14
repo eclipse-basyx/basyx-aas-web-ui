@@ -138,7 +138,10 @@ SPDX-License-Identifier: MIT
   // ECharts reads objects in series data as options, e.g. a tooltip formatter with HTML.
   // The value comes from the AAS, so only numbers reach the chart; anything else becomes a gap.
   function toNumbers (values: unknown[]): number[] {
-    return values.map(value => Number.parseFloat(String(value)))
+    return values.map(value => {
+      const number = Number.parseFloat(String(value))
+      return Number.isFinite(number) ? number : Number.NaN
+    })
   }
 </script>
 

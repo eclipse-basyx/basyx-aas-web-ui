@@ -114,7 +114,7 @@ describe('toCsv', () => {
   it('quotes separators and quotes, and keeps formulas from running', () => {
     expect(toCsv([
       ['Time', 'Temperature [°C]', 'a,b', 'say "hi"'],
-      ['=HYPERLINK("x")', -1.5, '+cmd', null],
-    ])).toBe('﻿Time,Temperature [°C],"a,b","say ""hi"""\r\n"\'=HYPERLINK(""x"")",-1.5,\'+cmd,')
+      ['=HYPERLINK("x")', -1.5, '+cmd', null, Number.NaN],
+    ])).toBe('﻿Time,Temperature [°C],"a,b","say ""hi"""\r\n"\'=HYPERLINK(""x"")",-1.5,\'+cmd,,')
   })
 })

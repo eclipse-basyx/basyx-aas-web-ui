@@ -127,7 +127,8 @@ export function toCsv (rows: unknown[][]): string {
 }
 
 function toCsvCell (value: unknown): string {
-  let text = value === null || value === undefined ? '' : String(value)
+  // Gaps in the chart (null, NaN) become empty cells.
+  let text = value === null || value === undefined || Number.isNaN(value) ? '' : String(value)
   // Text from the AAS must not run as a spreadsheet formula. Numbers like -1.5 stay as they are.
   if (/^[=+\-@\t\r]/.test(text) && !Number.isFinite(Number(text))) {
     text = `'${text}`
