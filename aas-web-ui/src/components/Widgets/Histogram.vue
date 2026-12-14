@@ -58,7 +58,7 @@ SPDX-License-Identifier: MIT
   const { prepareHistogramData } = useChartHandling()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart } = useECharts(chartElement)
+  const { getChart } = useECharts(chartElement, renderChart)
 
   const numberOfCategories = ref(20) // Default number of bins
 
@@ -66,7 +66,7 @@ SPDX-License-Identifier: MIT
 
   watch([() => props.chartData, stacked], updateChart, { deep: true })
 
-  onMounted(() => {
+  function renderChart (): void {
     getChart()?.setOption({
       legend: { show: false },
       tooltip: { trigger: 'item' },
@@ -74,7 +74,7 @@ SPDX-License-Identifier: MIT
       yAxis: { type: 'value' },
     })
     updateChart()
-  })
+  }
 
   function updateChart (): void {
     const { histograms, categories } = prepareHistogramData(props.chartData, numberOfCategories.value)

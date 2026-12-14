@@ -14,7 +14,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { format } from 'echarts/core'
-  import { useECharts } from '@/composables/ECharts'
+  import { CHART_COLORS, useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: Array<{ label: string, value: number }>
@@ -22,7 +22,7 @@ SPDX-License-Identifier: MIT
   }>()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart, isDark } = useECharts(chartElement)
+  const { getChart, isDark } = useECharts(chartElement, renderChart)
 
   const ariaLabel = computed(() => {
     const slices = (props.chartData || []).map(item => `${item.label}: ${item.value.toFixed(2)} CO₂eq`)
@@ -30,10 +30,6 @@ SPDX-License-Identifier: MIT
   })
 
   watch(() => props.chartData, renderChart, { deep: true })
-
-  watch(isDark, renderChart)
-
-  onMounted(renderChart)
 
   function renderChart (): void {
     if (!props.chartData || props.chartData.length === 0) {
@@ -49,15 +45,21 @@ SPDX-License-Identifier: MIT
       },
       series: [{
         type: 'pie',
-        radius: '70%',
+        radius: '80%',
         center: ['50%', '45%'],
         itemStyle: { borderColor: isDark.value ? '#212121' : '#ffffff', borderWidth: 2 },
         label: {
           position: 'inside',
           color: isDark.value ? '#000000' : '#ffffff',
+          fontWeight: 'bold',
           formatter: (params: any) => `${params.percent.toFixed(1)}%`,
         },
-        data: props.chartData.map(item => ({ name: item.label, value: item.value })),
+        // Labels can repeat, so pick the color by index as ECharts would pick it by name.
+        data: props.chartData.map((item, index) => ({
+          name: item.label,
+          value: item.value,
+          itemStyle: { color: CHART_COLORS[index % CHART_COLORS.length] },
+        })),
       }],
     })
   }

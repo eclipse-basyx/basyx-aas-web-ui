@@ -36,7 +36,7 @@ SPDX-License-Identifier: MIT
   import { useTheme } from 'vuetify'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
-  import { type ChartHandle, chartThemeName, createChart } from '@/composables/ECharts'
+  import { type ChartHandle, createChart } from '@/composables/ECharts'
 
   type GaugeItem = {
     key: string
@@ -113,11 +113,7 @@ SPDX-License-Identifier: MIT
     { deep: true },
   )
 
-  watch(currentTheme, dark => {
-    for (const { chart } of chartHandles) {
-      chart.setTheme(chartThemeName(dark))
-    }
-  })
+  watch(currentTheme, renderCharts)
 
   function setGaugeChartRef (element: Element | ComponentPublicInstance | null, index: number): void {
     gaugeChartElements.value[index] = element instanceof HTMLElement ? element : null
@@ -143,7 +139,7 @@ SPDX-License-Identifier: MIT
           max: 100,
           radius: '70%',
           progress: { show: true, width: 32 },
-          axisLine: { lineStyle: { width: 32 } },
+          axisLine: { lineStyle: { width: 32, color: [[1, currentTheme.value ? '#424242' : '#e9ebf1']] } },
           pointer: { show: false },
           axisTick: { show: false },
           splitLine: { show: false },

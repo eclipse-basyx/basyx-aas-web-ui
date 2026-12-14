@@ -41,12 +41,8 @@ export type ChartHandle = {
   dispose: () => void
 }
 
-export function chartThemeName (dark: boolean): string {
-  return dark ? 'dark' : 'default'
-}
-
 export function createChart (element: HTMLElement, dark: boolean): ChartHandle {
-  const chart = init(element, chartThemeName(dark))
+  const chart = init(element, dark ? 'dark' : 'default')
   chart.setOption({
     backgroundColor: 'transparent',
     color: CHART_COLORS,
@@ -68,19 +64,23 @@ export function createChart (element: HTMLElement, dark: boolean): ChartHandle {
   }
 }
 
-export function useECharts (element: Ref<HTMLElement | null>) {
+// `render` draws the whole chart. It runs again on a fresh chart when the theme changes,
+// because ECharts' setTheme only keeps the options of the first setOption call.
+export function useECharts (element: Ref<HTMLElement | null>, render: () => void) {
   const theme = useTheme()
 
   let handle: ChartHandle | null = null
 
   const isDark = computed(() => theme.global.current.value.dark)
 
-  watch(isDark, dark => handle?.chart.setTheme(chartThemeName(dark)))
-
-  onBeforeUnmount(() => {
-    handle?.dispose()
-    handle = null
+  watch(isDark, () => {
+    disposeChart()
+    render()
   })
+
+  onMounted(render)
+
+  onBeforeUnmount(disposeChart)
 
   // Creates the chart on first use, once the element is in the DOM.
   function getChart (): ECharts | null {
@@ -88,6 +88,11 @@ export function useECharts (element: Ref<HTMLElement | null>) {
       handle = createChart(element.value, isDark.value)
     }
     return handle?.chart ?? null
+  }
+
+  function disposeChart (): void {
+    handle?.dispose()
+    handle = null
   }
 
   return { getChart, isDark }

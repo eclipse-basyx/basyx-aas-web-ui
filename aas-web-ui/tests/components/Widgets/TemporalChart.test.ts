@@ -31,12 +31,16 @@ const { charts, createFakeChart } = vi.hoisted(() => {
   return { charts, createFakeChart }
 })
 
-vi.mock('@/composables/ECharts', () => ({
-  useECharts: () => {
-    let chart: any = null
-    return { getChart: () => (chart ||= createFakeChart()), isDark: { value: false } }
-  },
-}))
+vi.mock('@/composables/ECharts', async () => {
+  const { onMounted } = await import('vue')
+  return {
+    useECharts: (_element: unknown, render: () => void) => {
+      let chart: any = null
+      onMounted(render)
+      return { getChart: () => (chart ||= createFakeChart()), isDark: { value: false } }
+    },
+  }
+})
 
 vi.mock('@/composables/AAS/ConceptDescriptionHandling', () => ({
   useConceptDescriptionHandling: () => ({
@@ -96,7 +100,7 @@ describe('TemporalChart', () => {
 
     const option = charts[0].setOption.mock.calls[0][0]
     expect(option.xAxis).toMatchObject({ type: 'time', min: absoluteRange.startMs, max: absoluteRange.stopMs })
-    expect(option.toolbox).toMatchObject({ show: false, feature: { dataZoom: { yAxisIndex: false } } })
+    expect(option.toolbox).toMatchObject({ show: true, itemSize: 0, feature: { dataZoom: { yAxisIndex: false } } })
     expect(option.dataZoom[0]).toMatchObject({ type: 'inside', filterMode: 'filter', zoomOnMouseWheel: false })
     expect(option.series[0]).toMatchObject({
       name: 'value',

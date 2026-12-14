@@ -34,7 +34,7 @@ SPDX-License-Identifier: MIT
   }>()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart } = useECharts(chartElement)
+  const { getChart } = useECharts(chartElement, renderChart)
 
   const series = computed(() => prepareSeries())
 
@@ -45,8 +45,6 @@ SPDX-License-Identifier: MIT
 
   watch(series, renderChart)
 
-  onMounted(renderChart)
-
   function renderChart (): void {
     if (Object.keys(props.submodelElementData).length === 0) {
       return
@@ -54,7 +52,7 @@ SPDX-License-Identifier: MIT
 
     const length = Math.max(0, ...series.value.map(item => item.data.length))
     getChart()?.setOption({
-      legend: { show: series.value.length > 1, bottom: 0 },
+      legend: { show: series.value.length > 1, bottom: 0, icon: 'circle' },
       tooltip: { trigger: 'axis' },
       xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length }, (_, index) => index + 1) },
       yAxis: { type: 'value', scale: true },

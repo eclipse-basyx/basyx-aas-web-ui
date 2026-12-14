@@ -13,11 +13,10 @@ const { gaugeCharts } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/composables/ECharts', () => ({
-  chartThemeName: (dark: boolean) => (dark ? 'dark' : 'default'),
   createChart: () => {
     const handle = { setOption: vi.fn(), dispose: vi.fn() }
     gaugeCharts.push(handle)
-    return { chart: { setOption: handle.setOption, setTheme: vi.fn() }, dispose: handle.dispose }
+    return { chart: { setOption: handle.setOption }, dispose: handle.dispose }
   },
 }))
 

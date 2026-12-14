@@ -81,7 +81,7 @@ SPDX-License-Identifier: MIT
   const { prepareSeriesValues, prepareYValueTooltip, prepareLegend } = useChartHandling()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart } = useECharts(chartElement)
+  const { getChart } = useECharts(chartElement, renderChart)
 
   const cursorMode = ref<CursorMode>('zoom')
   const curveOptions: ChartCurve[] = ['smooth', 'straight', 'stepline']
@@ -117,8 +117,6 @@ SPDX-License-Identifier: MIT
     { deep: true },
   )
 
-  onMounted(renderChart)
-
   function renderChart (): void {
     const chart = getChart()
     if (!chart) {
@@ -126,10 +124,11 @@ SPDX-License-Identifier: MIT
     }
 
     chart.setOption({
-      legend: { bottom: 0, formatter: formatLegend },
+      legend: { bottom: 0, icon: 'circle', formatter: formatLegend },
       tooltip: { trigger: props.type === 'scatter' ? 'item' : 'axis', formatter: formatTooltip },
-      // Hidden: only provides the box zoom that the toolbar switches on.
-      toolbox: { show: false, feature: { dataZoom: { xAxisIndex: 0, yAxisIndex: false } } },
+      // Drawn at zero size: it only provides the box zoom that the Vuetify toolbar switches on.
+      // A toolbox with show: false never creates that feature.
+      toolbox: { show: true, itemSize: 0, showTitle: false, feature: { dataZoom: { xAxisIndex: 0, yAxisIndex: false } } },
       // Filtering the zoomed-out data rescales the y-axis to the visible values.
       dataZoom: [{ type: 'inside', xAxisIndex: 0, filterMode: 'filter', zoomOnMouseWheel: false, moveOnMouseWheel: false, moveOnMouseMove: false }],
       xAxis: {
@@ -157,6 +156,7 @@ SPDX-License-Identifier: MIT
       },
       series: buildSeries(),
     })
+    isViewportZoomed = false
     chart.on('datazoom', () => {
       isViewportZoomed = true
     })
@@ -169,7 +169,7 @@ SPDX-License-Identifier: MIT
 
   function buildSeries (): any[] {
     return series.value.map((item: any) => props.type === 'scatter'
-      ? { name: item.name, type: 'scatter', symbolSize: 8, data: item.data }
+      ? { name: item.name, type: 'scatter', symbolSize: 8, large: true, data: item.data }
       : {
         name: item.name,
         type: 'line',
@@ -177,7 +177,7 @@ SPDX-License-Identifier: MIT
         smooth: curve.value === 'smooth',
         step: curve.value === 'stepline' ? 'end' : false,
         lineStyle: { width: 3 },
-        areaStyle: props.type === 'area' ? { opacity: 0.4 } : undefined,
+        areaStyle: props.type === 'area' ? { opacity: 0.25 } : undefined,
         // Keeps large series fast and readable.
         showSymbol: false,
         sampling: 'lttb',
