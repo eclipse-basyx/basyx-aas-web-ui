@@ -1,6 +1,7 @@
+// SPDX-FileCopyrightText: OpenJS Foundation and other contributors, https://openjsf.org/
 // SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
 //
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 /**
  * This is the default settings file provided by Node-RED.

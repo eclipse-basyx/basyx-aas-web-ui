@@ -1,7 +1,8 @@
 <!--
+SPDX-FileCopyrightText: Contributor Covenant contributors <https://www.contributor-covenant.org>
 SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
 
-SPDX-License-Identifier: MIT
+SPDX-License-Identifier: CC-BY-4.0
 -->
 
 # Contributor Covenant Code of Conduct

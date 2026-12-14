@@ -40,15 +40,27 @@ The project maintains the following source code repositories:
 
 ### Content in this repository
 
-Roboto (OFL-1.1), Copyright 2011 The Roboto Project Authors. The font files
-in `aas-web-ui/public/fonts` are copied from `@fontsource/roboto`:
+Roboto 2.137 (Apache-2.0), Copyright 2011 Google Inc., the font files in
+`aas-web-ui/public/fonts`:
 
 * https://github.com/googlefonts/roboto-classic
-* https://github.com/fontsource/font-files
+
+The Contributor Covenant, version 2.0 (CC-BY-4.0), which
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) is adapted from:
+
+* https://www.contributor-covenant.org/version/2/0/code_of_conduct.html
+
+The default settings file of Node-RED (Apache-2.0), Copyright OpenJS Foundation
+and other contributors, adapted in
+`examples/CombinedExample/Infrastructure2/nodered/settings.js`:
+
+* https://github.com/node-red/node-red
 
 The AAS metamodel schema and the AAS query language and access rules schema
 (CC-BY-4.0), Copyright Industrial Digital Twin Association e.V. (IDTA),
-unmodified copies in `aas-web-ui/src/schemas`:
+unmodified copies in `aas-web-ui/src/schemas`. The Digital Twin Registry API in
+`aas-web-ui/src/pages/modules/CatenaXplorer/openapi.yaml` (CC-BY-4.0) is adapted
+from the IDTA AAS API specification:
 
 * https://github.com/admin-shell-io/aas-specs-metamodel
 * https://github.com/admin-shell-io/aas-specs-api
