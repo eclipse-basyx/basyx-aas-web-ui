@@ -49,7 +49,16 @@ See [feature documentation](TIMESPAN_DATE_PICKER.md).
   Clear range invocation gating, and a separate VITE_ALLOW_EDITING=false runtime
   (four browser tests total). Backend operation/schema responses are mocked;
   navigation uses the local example backend. This is not deployed-system validation.
-- [ ] Screenshots attached: wide, narrow, dark, and read-only views.
+- Final upstream-synchronized candidate: 3,253 whole-branch tests passed (17 skipped),
+  frozen installation, lint, typecheck, production build, and `reuse lint` passed.
+  All four browser checks were rerun after merging upstream `242c6b90`.
+- [x] Screenshot supplied: range picker with calendar, quick ranges, times, and offset.
 - [ ] Automated Eclipse ECA checks pass for all authors, including Erik Eicke.
 
 Favorites, Result Table, Spatial Layout, and deployment configuration are excluded.
+
+## Screenshot
+
+User-supplied staging screenshot illustrates the feature, not final-commit validation.
+
+![Timespan range picker](Figs/DatePicker/range-picker.png)
