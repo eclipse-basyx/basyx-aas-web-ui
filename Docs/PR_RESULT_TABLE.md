@@ -39,7 +39,7 @@ See [feature documentation](OPERATION_RESULT_TABLE.md).
 
 ## Validation
 
-- Frozen-lockfile installation, lint, 2,486 whole-branch tests, typecheck, and
+- Frozen-lockfile installation, lint, 3,178 whole-branch tests (17 skipped), typecheck, and
   production build passed on the upstream-synchronized candidate.
 - Tests cover sparse/schema-only fields, 8,094 records, integer precision,
   CSV safety, metadata failures, and transient result boundaries.
@@ -50,7 +50,18 @@ See [feature documentation](OPERATION_RESULT_TABLE.md).
   backend. This does not resolve reported deployed-system behavior.
 - [ ] Narrow-panel browser acceptance.
 - [ ] Investigate/reproduce the reported real-system cases.
-- [ ] Screenshots attached: table, filters, columns, and export options.
+- `reuse lint` and eight delegated-operation demo tests passed; standalone browser
+  checks were rerun after merging upstream `242c6b90`.
+- [x] Screenshots supplied: table, filters, columns, and export options.
 - [ ] Automated Eclipse ECA check passes.
 
 Date Picker, Favorites, Spatial Layout, and deployment configuration are excluded.
+
+## Screenshots
+
+User-supplied staging screenshots illustrate the feature, not final-commit validation.
+
+![Record results](Figs/ResultTable/Result.png)
+![Record filters](Figs/ResultTable/Filter.png)
+![Visible columns](Figs/ResultTable/Columns.png)
+![CSV export](Figs/ResultTable/Export.png)
