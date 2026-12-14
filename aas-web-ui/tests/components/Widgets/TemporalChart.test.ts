@@ -8,7 +8,7 @@ import { nextTick } from 'vue'
 import { resolveTimeRange } from '@/components/Plugins/Submodels/TimeSeries/timeRange'
 import TemporalChart from '@/components/Widgets/TemporalChart.vue'
 
-const { charts, createFakeChart } = vi.hoisted(() => {
+const { charts, createFakeChart, downloadChart } = vi.hoisted(() => {
   const charts: any[] = []
   function createFakeChart () {
     const handlers: Record<string, () => void> = {}
@@ -28,7 +28,7 @@ const { charts, createFakeChart } = vi.hoisted(() => {
     charts.push(chart)
     return chart
   }
-  return { charts, createFakeChart }
+  return { charts, createFakeChart, downloadChart: vi.fn() }
 })
 
 vi.mock('@/composables/ECharts', async () => {
@@ -37,7 +37,7 @@ vi.mock('@/composables/ECharts', async () => {
     useECharts: (_element: unknown, render: () => void) => {
       let chart: any = null
       onMounted(render)
-      return { getChart: () => (chart ||= createFakeChart()), isDark: { value: false } }
+      return { getChart: () => (chart ||= createFakeChart()), downloadChart }
     },
   }
 })
@@ -60,11 +60,15 @@ const absoluteRange = resolveTimeRange({
   stop: '2026-05-13T19:00:00.000Z',
 })
 
-function mountChart (type: 'line' | 'area' | 'scatter', yVariables: any[] = [{ idShort: 'value', unit: 'bar' }]) {
+function mountChart (
+  type: 'line' | 'area' | 'scatter',
+  yVariables: any[] = [{ idShort: 'value', unit: 'bar' }],
+  chartData: any[] = [[{ time: '2026-05-13T18:30:00.000Z', value: 1 }]],
+) {
   return mount(TemporalChart, {
     props: {
       type,
-      chartData: [[{ time: '2026-05-13T18:30:00.000Z', value: 1 }]],
+      chartData,
       timeRange: absoluteRange,
       viewportResetKey: 'range-a',
       yVariables,
@@ -80,6 +84,7 @@ function mountChart (type: 'line' | 'area' | 'scatter', yVariables: any[] = [{ i
         'v-btn-group': { template: '<div><slot /></div>' },
         'v-tooltip': { template: '<div><slot name="activator" :props="{}" /></div>' },
         'v-btn': { template: '<button @click="$emit(\'click\')" />' },
+        'ChartDownloadMenu': { template: '<button aria-label="Download" @click="$emit(\'download\', \'csv\')" />' },
       },
     },
   })
@@ -92,6 +97,7 @@ function lastAxisRange (chart: any) {
 describe('TemporalChart', () => {
   beforeEach(() => {
     charts.length = 0
+    downloadChart.mockClear()
   })
 
   it.each(['line', 'area', 'scatter'] as const)('renders a %s chart with the time range and zoom controls', async type => {
@@ -180,5 +186,21 @@ describe('TemporalChart', () => {
     expect(html).not.toContain('<img')
     expect(html).toContain('&lt;img')
     expect(html).toContain('1.00 bar')
+  })
+
+  it('downloads one CSV row per timestamp, with empty cells for missing values', async () => {
+    const wrapper = mountChart('line', [{ idShort: 'a' }, { idShort: 'b' }], [
+      [{ time: '2026-05-13T18:30:00.000Z', value: 1 }, { time: '2026-05-13T18:31:00.000Z', value: 2 }],
+      [{ time: '2026-05-13T18:30:00.000Z', value: 3 }],
+    ])
+    await nextTick()
+
+    await wrapper.find('[aria-label="Download"]').trigger('click')
+    expect(downloadChart).toHaveBeenCalledWith('csv', 'line-chart', expect.any(Function))
+    expect(downloadChart.mock.calls[0][2]()).toEqual([
+      ['Time', 'a', 'b'],
+      ['2026-05-13T18:30:00.000Z', '1.00', '3.00'],
+      ['2026-05-13T18:31:00.000Z', '2.00', ''],
+    ])
   })
 })

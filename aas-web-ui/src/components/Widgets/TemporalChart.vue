@@ -50,6 +50,8 @@ SPDX-License-Identifier: MIT
             />
           </template>
         </v-tooltip>
+
+        <ChartDownloadMenu @download="download" />
       </v-btn-group>
     </div>
 
@@ -64,7 +66,7 @@ SPDX-License-Identifier: MIT
   import { format, time } from 'echarts/core'
   import { type ResolvedTimeRange, toTimeAxisRange } from '@/components/Plugins/Submodels/TimeSeries/timeRange'
   import { useChartHandling } from '@/composables/ChartHandling'
-  import { useECharts } from '@/composables/ECharts'
+  import { type ChartDownloadFormat, useECharts } from '@/composables/ECharts'
 
   type CursorMode = 'zoom' | 'pan'
 
@@ -81,7 +83,7 @@ SPDX-License-Identifier: MIT
   const { prepareSeriesValues, prepareYValueTooltip, prepareLegend } = useChartHandling()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart } = useECharts(chartElement, renderChart)
+  const { getChart, downloadChart } = useECharts(chartElement, renderChart)
 
   const cursorMode = ref<CursorMode>('zoom')
   const curveOptions: ChartCurve[] = ['smooth', 'straight', 'stepline']
@@ -229,6 +231,26 @@ SPDX-License-Identifier: MIT
       return `${item.marker}${format.encodeHTML(item.seriesName)}: <b>${format.encodeHTML(value)}</b>`
     })
     return [format.encodeHTML(header), ...rows].join('<br>')
+  }
+
+  function download (fileFormat: ChartDownloadFormat): void {
+    downloadChart(fileFormat, `${props.type}-chart`, csvRows)
+  }
+
+  // One row per timestamp, with an empty cell where a series has no value at that time.
+  function csvRows (): unknown[][] {
+    const valuesByTime = new Map<number, unknown[]>()
+    for (const [index, item] of series.value.entries()) {
+      for (const [timestamp, value] of item.data) {
+        const row = valuesByTime.get(timestamp) ?? Array.from({ length: series.value.length }, () => '')
+        row[index] = value
+        valuesByTime.set(timestamp, row)
+      }
+    }
+    const rows = [...valuesByTime.entries()]
+      .toSorted(([a], [b]) => a - b)
+      .map(([timestamp, values]) => [new Date(timestamp).toISOString(), ...values])
+    return [['Time', ...series.value.map((item: any) => item.name)], ...rows]
   }
 </script>
 

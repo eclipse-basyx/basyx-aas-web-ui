@@ -43,6 +43,7 @@ declare module 'vue' {
     CarbonFootprint_v1_0: typeof import('./components/Plugins/Submodels/CarbonFootprint_v1_0.vue')['default']
     CatenaXEdcConfigPanel: typeof import('./components/AppNavigation/Settings/CatenaXEdcConfigPanel.vue')['default']
     CatenaXPartnerDialog: typeof import('./components/AppNavigation/Settings/CatenaXPartnerDialog.vue')['default']
+    ChartDownloadMenu: typeof import('./components/Widgets/ChartDownloadMenu.vue')['default']
     CodeEditor: typeof import('./components/Code/CodeEditor.vue')['default']
     CodeViewer: typeof import('./components/Code/CodeViewer.vue')['default']
     CollectionForm: typeof import('./components/EditorComponents/SubmodelElements/CollectionForm.vue')['default']

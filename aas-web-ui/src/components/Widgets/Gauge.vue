@@ -60,9 +60,7 @@ SPDX-License-Identifier: MIT
   const chartHandles: ChartHandle[] = []
 
   // Computed properties
-  const currentTheme = computed(() => {
-    return theme.global.current.value.dark
-  })
+  const themeName = computed(() => theme.global.name.value)
 
   const gaugeItems = computed<GaugeItem[]>(() => {
     if (!Array.isArray(props.chartData)) {
@@ -113,7 +111,7 @@ SPDX-License-Identifier: MIT
     { deep: true },
   )
 
-  watch(currentTheme, renderCharts)
+  watch(themeName, renderCharts)
 
   function setGaugeChartRef (element: Element | ComponentPublicInstance | null, index: number): void {
     gaugeChartElements.value[index] = element instanceof HTMLElement ? element : null
@@ -128,7 +126,7 @@ SPDX-License-Identifier: MIT
         continue
       }
 
-      const handle = createChart(chartElement, currentTheme.value)
+      const handle = createChart(chartElement, theme.global.current.value)
       handle.chart.setOption({
         series: [{
           type: 'gauge',
@@ -139,7 +137,7 @@ SPDX-License-Identifier: MIT
           max: 100,
           radius: '70%',
           progress: { show: true, width: 32 },
-          axisLine: { lineStyle: { width: 32, color: [[1, currentTheme.value ? '#424242' : '#e9ebf1']] } },
+          axisLine: { lineStyle: { width: 32 } },
           pointer: { show: false },
           axisTick: { show: false },
           splitLine: { show: false },

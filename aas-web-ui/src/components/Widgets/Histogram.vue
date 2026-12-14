@@ -37,6 +37,12 @@ SPDX-License-Identifier: MIT
           label="stacked"
         />
       </v-col>
+
+      <v-col class="d-flex justify-end">
+        <v-btn-group border size="small">
+          <ChartDownloadMenu @download="download" />
+        </v-btn-group>
+      </v-col>
     </v-row>
 
     <div :aria-label="ariaLabel" role="img">
@@ -47,7 +53,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { useChartHandling } from '@/composables/ChartHandling'
-  import { CHART_COLORS, useECharts } from '@/composables/ECharts'
+  import { CHART_COLORS, type ChartDownloadFormat, useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: any
@@ -58,7 +64,7 @@ SPDX-License-Identifier: MIT
   const { prepareHistogramData } = useChartHandling()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart } = useECharts(chartElement, renderChart)
+  const { getChart, downloadChart } = useECharts(chartElement, renderChart)
 
   const numberOfCategories = ref(20) // Default number of bins
 
@@ -95,6 +101,17 @@ SPDX-License-Identifier: MIT
         data: histogram,
       })),
     }, { replaceMerge: ['series'] })
+  }
+
+  function download (fileFormat: ChartDownloadFormat): void {
+    downloadChart(fileFormat, 'histogram', csvRows)
+  }
+
+  function csvRows (): unknown[][] {
+    const { histograms = [], categories = [] } = prepareHistogramData(props.chartData, numberOfCategories.value)
+    const header = ['Bin', ...histograms.map((_: number[], index: number) => `Value ${index + 1}`)]
+    const rows = categories.map((category: string, bin: number) => [category, ...histograms.map((histogram: number[]) => histogram[bin])])
+    return [header, ...rows]
   }
 </script>
 

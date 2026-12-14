@@ -14,7 +14,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { format } from 'echarts/core'
-  import { CHART_COLORS, useECharts } from '@/composables/ECharts'
+  import { useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: Array<{ label: string, value: number }>
@@ -38,28 +38,23 @@ SPDX-License-Identifier: MIT
     }
 
     getChart()?.setOption({
-      legend: { bottom: 0, left: 'center' },
+      // Slices are named by index, because the legend merges entries with the same name.
+      legend: { bottom: 0, left: 'center', icon: 'circle', formatter: (name: string) => props.chartData[Number(name)]?.label ?? name },
       tooltip: {
         trigger: 'item',
-        formatter: (params: any) => `<b>${format.encodeHTML(params.name)}</b><br>${params.value.toFixed(2)} CO₂eq`,
+        formatter: (params: any) => `<b>${format.encodeHTML(props.chartData[params.dataIndex]?.label ?? '')}</b><br>${params.value.toFixed(2)} CO₂eq`,
       },
       series: [{
         type: 'pie',
         radius: '80%',
         center: ['50%', '45%'],
-        itemStyle: { borderColor: isDark.value ? '#212121' : '#ffffff', borderWidth: 2 },
         label: {
           position: 'inside',
           color: isDark.value ? '#000000' : '#ffffff',
           fontWeight: 'bold',
           formatter: (params: any) => `${params.percent.toFixed(1)}%`,
         },
-        // Labels can repeat, so pick the color by index as ECharts would pick it by name.
-        data: props.chartData.map((item, index) => ({
-          name: item.label,
-          value: item.value,
-          itemStyle: { color: CHART_COLORS[index % CHART_COLORS.length] },
-        })),
+        data: props.chartData.map((item, index) => ({ name: String(index), value: item.value })),
       }],
     })
   }

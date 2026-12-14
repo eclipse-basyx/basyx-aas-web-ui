@@ -7,6 +7,12 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-card class="pa-3">
+      <div class="d-flex justify-end">
+        <v-btn-group border size="small">
+          <ChartDownloadMenu @download="download" />
+        </v-btn-group>
+      </div>
+
       <div :aria-label="ariaLabel" role="img">
         <div ref="chartElement" class="chart" />
       </div>
@@ -15,7 +21,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import { useECharts } from '@/composables/ECharts'
+  import { type ChartDownloadFormat, useECharts } from '@/composables/ECharts'
 
   interface ChartSeries {
     name: string
@@ -34,7 +40,7 @@ SPDX-License-Identifier: MIT
   }>()
 
   const chartElement = ref<HTMLElement | null>(null)
-  const { getChart } = useECharts(chartElement, renderChart)
+  const { getChart, downloadChart } = useECharts(chartElement, renderChart)
 
   const series = computed(() => prepareSeries())
 
@@ -61,10 +67,19 @@ SPDX-License-Identifier: MIT
         type: 'line',
         smooth: true,
         lineStyle: { width: 3 },
-        symbolSize: 6,
         data: item.data,
       })),
     }, { replaceMerge: ['series'] })
+  }
+
+  function download (fileFormat: ChartDownloadFormat): void {
+    downloadChart(fileFormat, props.submodelElementData.idShort || 'chart', csvRows)
+  }
+
+  function csvRows (): unknown[][] {
+    const length = Math.max(0, ...series.value.map(item => item.data.length))
+    const rows = Array.from({ length }, (_, index) => [index + 1, ...series.value.map(item => item.data[index])])
+    return [['Index', ...series.value.map(item => item.name)], ...rows]
   }
 
   function prepareSeries (): ChartSeries[] {
