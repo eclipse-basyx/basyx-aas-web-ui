@@ -1,0 +1,40 @@
+# Add named favorites for advanced AAS queries
+
+## Summary
+
+Users can save commonly used advanced AAS queries under a name and run them
+again from the existing search menu. Favorites are query definitions, not asset
+bookmarks or cached search results.
+
+- Save, edit, update, copy, and delete favorites with confirmation.
+- Validate query schema and target compatibility.
+- Explain why a favorite cannot run on the current infrastructure.
+- Persist locally and refresh when another browser tab changes storage.
+
+## Implementation
+
+The existing AAS list/search dialog owns execution. Separate menu and save-action
+components use a Pinia store with a versioned localStorage envelope. Backend
+queries use existing client composables; no favorites backend is introduced.
+See [feature documentation](QUERY_FAVORITES.md).
+
+## Scope and limitations
+
+- Desktop-only favorites menu/editor integration.
+- Storage is browser-origin scoped, not isolated by user or infrastructure,
+  encrypted, or shared between devices. Do not store secrets in query contents.
+- AAS Registry and AAS Repository targets only; execution uses the current
+  infrastructure. No favorites import/export or transactional multi-tab writes.
+- English labels; broader mobile/localization improvements are follow-up topics.
+
+## Validation
+
+- Frozen-lockfile installation, lint, 2,503 whole-branch tests, typecheck, and
+  production build passed on the upstream-synchronized candidate.
+- Store/component tests cover errors, availability, persistence, and transitions.
+- [ ] Standalone browser acceptance on the final PR commit.
+- [ ] Screenshots attached: favorites menu and save/update dialog.
+- [ ] Automated Eclipse ECA check passes.
+
+This is a standalone feature PR; Date Picker, Result Table, Spatial Layout,
+and deployment-specific configuration are not included.
