@@ -32,7 +32,10 @@ See [feature documentation](QUERY_FAVORITES.md).
 - Frozen-lockfile installation, lint, 2,503 whole-branch tests, typecheck, and
   production build passed on the upstream-synchronized candidate.
 - Store/component tests cover errors, availability, persistence, and transitions.
-- [ ] Standalone browser acceptance on the final PR commit.
+- Standalone branch Vite browser acceptance passed (two tests): editing a saved
+  favorite, persistence, cancel/confirm deletion, and malformed-storage feedback.
+  Favorites are seeded in browser storage; backend query execution is not
+  covered by these browser checks.
 - [ ] Screenshots attached: favorites menu and save/update dialog.
 - [ ] Automated Eclipse ECA check passes.
 
