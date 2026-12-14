@@ -25,7 +25,7 @@ SPDX-License-Identifier: MIT
 
   interface ChartSeries {
     name: string
-    data: any[]
+    data: number[]
   }
 
   // Options
@@ -105,7 +105,7 @@ SPDX-License-Identifier: MIT
         series = [
           {
             name: seriesName,
-            data: chartData,
+            data: toNumbers(chartData),
           },
         ]
       } else if (typeof chartData === 'object' && chartData !== null) {
@@ -116,7 +116,7 @@ SPDX-License-Identifier: MIT
           }
           return {
             name: key,
-            data: chartData[key],
+            data: toNumbers(chartData[key]),
           }
         })
       } else {
@@ -133,6 +133,12 @@ SPDX-License-Identifier: MIT
     }
 
     return series
+  }
+
+  // ECharts reads objects in series data as options, e.g. a tooltip formatter with HTML.
+  // The value comes from the AAS, so only numbers reach the chart; anything else becomes a gap.
+  function toNumbers (values: unknown[]): number[] {
+    return values.map(value => Number.parseFloat(String(value)))
   }
 </script>
 

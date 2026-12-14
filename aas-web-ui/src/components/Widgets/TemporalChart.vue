@@ -36,7 +36,6 @@ SPDX-License-Identifier: MIT
           v-for="tool in tools"
           :key="tool.label"
           location="top"
-          :open-delay="600"
           :text="tool.label"
         >
           <template #activator="{ props: tooltipProps }">
@@ -159,8 +158,10 @@ SPDX-License-Identifier: MIT
       series: buildSeries(),
     })
     isViewportZoomed = false
+    // Zooming back out to the full window counts as not zoomed, so the axis follows the time range again.
     chart.on('datazoom', () => {
-      isViewportZoomed = true
+      const zoomWindow = (chart.getOption().dataZoom as Array<{ start: number, end: number }> | undefined)?.[0]
+      isViewportZoomed = !!zoomWindow && (zoomWindow.start > 0 || zoomWindow.end < 100)
     })
     setCursorMode(cursorMode.value)
   }

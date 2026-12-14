@@ -51,7 +51,8 @@ export type ChartHandle = {
 type VuetifyTheme = ThemeInstance['current']['value']
 
 export function createChart (element: HTMLElement, theme: VuetifyTheme): ChartHandle {
-  const themeName = registerVuetifyTheme(theme, getComputedStyle(element).fontFamily)
+  // zrender writes the font into SVG attributes without escaping, so double quotes would break SVG exports.
+  const themeName = registerVuetifyTheme(theme, getComputedStyle(element).fontFamily.replaceAll('"', '\''))
   const chart = init(element, themeName)
   chart.setOption({
     aria: { enabled: true },

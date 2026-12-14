@@ -93,15 +93,6 @@ SPDX-License-Identifier: MIT
     })
   })
 
-  onMounted(async () => {
-    await nextTick()
-    renderCharts()
-  })
-
-  onUnmounted(() => {
-    destroyCharts()
-  })
-
   watch(
     [() => props.chartData, () => props.yVariables],
     async () => {
@@ -112,6 +103,15 @@ SPDX-License-Identifier: MIT
   )
 
   watch(themeName, renderCharts)
+
+  onMounted(async () => {
+    await nextTick()
+    renderCharts()
+  })
+
+  onUnmounted(() => {
+    destroyCharts()
+  })
 
   function setGaugeChartRef (element: Element | ComponentPublicInstance | null, index: number): void {
     gaugeChartElements.value[index] = element instanceof HTMLElement ? element : null

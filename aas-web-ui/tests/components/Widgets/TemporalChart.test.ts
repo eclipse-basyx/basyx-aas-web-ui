@@ -137,6 +137,7 @@ describe('TemporalChart', () => {
     expect(lastAxisRange(chart)).toEqual({ min: relativeRange.startMs, max: relativeRange.stopMs })
     expect(chart.dispatchAction).toHaveBeenLastCalledWith({ type: 'dataZoom', start: 0, end: 100 })
 
+    chart.getOption.mockReturnValue({ dataZoom: [{ start: 25, end: 75 }] })
     chart.handlers.datazoom()
     const autoRefreshedRange = resolveTimeRange(
       { mode: 'relative', value: 15, unit: 'minutes' },
@@ -147,6 +148,13 @@ describe('TemporalChart', () => {
 
     await wrapper.setProps({ viewportResetKey: 'range-b' })
     expect(lastAxisRange(chart)).toEqual({ min: autoRefreshedRange.startMs, max: autoRefreshedRange.stopMs })
+
+    // Zooming back out to the full window lets the axis follow the time range again.
+    chart.handlers.datazoom()
+    chart.getOption.mockReturnValue({ dataZoom: [{ start: 0, end: 100 }] })
+    chart.handlers.datazoom()
+    await wrapper.setProps({ timeRange: relativeRange })
+    expect(lastAxisRange(chart)).toEqual({ min: relativeRange.startMs, max: relativeRange.stopMs })
   })
 
   it('drives zoom and pan from the toolbar', async () => {
