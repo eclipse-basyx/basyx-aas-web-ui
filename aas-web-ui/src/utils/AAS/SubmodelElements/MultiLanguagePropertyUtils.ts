@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Checks if the given multi-language property object is a valid MultiLanguageProperty model with respect to AAS metamodel specs.
  *

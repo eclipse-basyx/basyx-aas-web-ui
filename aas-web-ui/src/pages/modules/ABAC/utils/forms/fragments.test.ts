@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FragmentTarget } from './fragments'
 import { describe, expect, it } from 'vitest'
 import schema from '@/schemas/access-rules/aas-queries-and-access-rules-3.2.schema.json'

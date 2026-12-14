@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_TIMESPAN_MAX, DEFAULT_TIMESPAN_MIN, TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'

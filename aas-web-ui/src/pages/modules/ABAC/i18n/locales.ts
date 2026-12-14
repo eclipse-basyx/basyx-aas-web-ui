@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { deValidationMessages, enValidationMessages } from '@/schemas/access-rules/validation/validationMessages'
 
 export const en = {

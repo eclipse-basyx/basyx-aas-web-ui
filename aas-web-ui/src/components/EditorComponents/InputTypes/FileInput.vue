@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- Toggle between File and URL -->
   <v-btn-toggle

@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: 2025 Industrial Digital Twin Association e.V. (IDTA)
+# SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: CC-BY-4.0
+
 openapi: 3.0.3
 info:
   title: Digital Twin Registry API

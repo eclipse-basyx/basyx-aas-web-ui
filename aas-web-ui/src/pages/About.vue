@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container style="max-width: 800px">
     <h1>About</h1>

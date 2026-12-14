@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function stripRuntimeMetadata<T extends Record<string, unknown>> (element: T): T {
   const { _cardinality, qualifiers: _qualifiers, ...rest } = element
   return rest as T

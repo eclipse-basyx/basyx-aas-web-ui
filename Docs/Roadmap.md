@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # BaSyx AAS Web UI Roadmap
 
 The following features are planned for the AAS Web UI over the next quarters.

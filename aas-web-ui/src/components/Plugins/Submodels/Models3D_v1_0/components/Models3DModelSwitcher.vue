@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-slide-group class="models3d-switcher" show-arrows>
     <v-slide-group-item v-for="(model, index) in models" :key="model.key">

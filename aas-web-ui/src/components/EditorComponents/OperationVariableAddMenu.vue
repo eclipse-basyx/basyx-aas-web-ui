@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <template v-for="direction in directions" :key="direction.value">
     <v-list-item @click="select(direction.value, false)">

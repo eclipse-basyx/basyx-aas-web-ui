@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-sheet border class="pa-3 mb-3" rounded="lg">
     <div class="d-flex flex-wrap align-start ga-2">

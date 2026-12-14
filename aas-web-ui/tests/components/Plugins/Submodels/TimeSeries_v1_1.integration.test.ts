@@ -1,5 +1,10 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import TimeSeries from '@/components/Plugins/Submodels/TimeSeries_v1_1.vue'
 import { INFLUX_LINKED_AIR_QUALITY_SINGLE_TABLE } from './fixtures/influxdb-samples'
 import { createTimeSeriesSubmodelData } from './fixtures/timeseries-sample-data'
@@ -77,9 +82,7 @@ function createWrapper () {
         'v-empty-state': true,
         'AutoRefreshSelector': true,
         'TimeRangeSelector': true,
-        'LineChart': true,
-        'AreaChart': true,
-        'ScatterChart': true,
+        'TemporalChart': true,
         'Histogram': true,
         'Gauge': true,
         'DisplayField': true,
@@ -156,7 +159,7 @@ describe('TimeSeries_v1_1.vue integration-style flows', () => {
     expect(vm.timeSeriesValues[0]).toHaveLength(2)
   })
 
-  it('runs full internal flow and emits chart options update', () => {
+  it('runs full internal flow and emits chart settings update', async () => {
     const wrapper = createWrapper()
     const vm = wrapper.vm as any
 
@@ -167,12 +170,13 @@ describe('TimeSeries_v1_1.vue integration-style flows', () => {
     vm.yVariables = [{ idShort: 'AirQuality' }]
 
     vm.fetchInternalData()
-    vm.getChartOptions({ xaxis: { type: 'datetime' } })
+    vm.chartSettings.stacked = true
+    await nextTick()
 
     expect(vm.timeSeriesValues).toHaveLength(1)
     expect(wrapper.emitted('new-options')).toBeTruthy()
     expect(wrapper.emitted('new-options')?.at(-1)?.[0]).toEqual({
-      chartOptions: { xaxis: { type: 'datetime' } },
+      chartSettings: { stacked: true },
     })
   })
 })

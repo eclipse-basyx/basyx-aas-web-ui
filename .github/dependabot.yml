@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -6,13 +10,69 @@ updates:
       interval: "daily"
       time: "06:00"
       timezone: "Etc/UTC"
+    cooldown:
+      default-days: 1
+    # A dependency goes to the first group it matches, so the order matters.
     groups:
+      vue-stack:
+        patterns:
+          - "vue"
+          - "vue-*"
+          - "@vue/*"
+          - "pinia"
+          - "@pinia/*"
+          - "@vue-flow/*"
+      vuetify-stack:
+        patterns:
+          - "vuetify"
+          - "vite-plugin-vuetify"
+          - "@mdi/*"
+          - "@fontsource/*"
+          - "sass-embedded"
+      vite-stack:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "vite-plugin-*"
+          - "unplugin-*"
       vitest-stack:
         patterns:
           - "vitest"
           - "@vitest/*"
-    cooldown:
-      default-days: 1
+          - "jsdom"
+      aas-stack:
+        patterns:
+          - "basyx-typescript-sdk"
+          - "@aas-core-works/*"
+          - "aas-package3-typescript"
+      bim-viewer:
+        patterns:
+          - "@thatopen/*"
+          - "web-ifc"
+          - "three"
+          - "@types/three"
+      charts:
+        patterns:
+          - "echarts"
+          - "zrender"
+      maps:
+        patterns:
+          - "leaflet"
+          - "@vue-leaflet/*"
+          - "@types/leaflet"
+      validation:
+        patterns:
+          - "zod"
+          - "ajv"
+          - "ajv-*"
+      # typescript stays out of every group: typescript-eslint lags behind
+      # new TypeScript releases, and one failing bump blocks the whole group.
+      lint-and-types:
+        patterns:
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "@types/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # Supply Chain Security
 
 This repository's release pipeline for `eclipsebasyx/aas-gui` follows open supply-chain standards and produces verifiable artifacts.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AttributeSourceState } from '../../types/forms'
 import type { JsonObject } from '../../types/json'
 import { ATTRIBUTE_SOURCE_KINDS, GLOBAL_ATTRIBUTE_VALUES } from '@/schemas/access-rules/constants'

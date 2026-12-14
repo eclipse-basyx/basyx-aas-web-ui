@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { AbacService } from '../types/service'
 import type { BaSyxComponentKey } from '@/types/BaSyx'
 import { useQuery } from '@tanstack/vue-query'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useAASHandling } from '@/composables/AAS/AASHandling'
 import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
 import { useSMHandling } from '@/composables/AAS/SMHandling'

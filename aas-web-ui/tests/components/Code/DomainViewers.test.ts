@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CompanyDescriptor } from '@/composables/Client/CompanyLookup/types/company'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'

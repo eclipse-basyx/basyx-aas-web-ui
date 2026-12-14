@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 function removeImportSpecifiers (fixer, sourceCode, declaration, specifiersToRemove) {
   if (sourceCode.getCommentsInside(declaration).length > 0) {
     return null

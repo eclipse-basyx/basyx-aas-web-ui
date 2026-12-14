@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQueryLanguageClient } from '@/composables/Client/QueryLanguageClient'
 
@@ -43,6 +47,28 @@ describe('QueryLanguageClient', () => {
       expect.any(Headers),
       'executing Query Language search',
       false,
+      false,
+      undefined,
+      undefined,
+    )
+  })
+
+  it('queries the given infrastructure with its credentials', async () => {
+    mocks.postRequest.mockResolvedValue({ success: true, data: { result: [] } })
+    const infrastructure = { id: 'other-infra' } as any
+
+    const query = { $condition: { $boolean: true } }
+    await useQueryLanguageClient().queryPage('https://other.example', 'aas-repository', query, { infrastructure })
+
+    expect(mocks.postRequest).toHaveBeenCalledWith(
+      'https://other.example/query/shells',
+      JSON.stringify(query),
+      expect.any(Headers),
+      'executing Query Language search',
+      false,
+      false,
+      undefined,
+      { infrastructure },
     )
   })
 

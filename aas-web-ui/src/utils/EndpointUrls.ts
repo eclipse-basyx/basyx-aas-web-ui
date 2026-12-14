@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 import { normalizeBaseUrl } from '@/utils/url'
 

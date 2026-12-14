@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { jsonization } from '@aas-core-works/aas-core3.1-typescript'
 import { NewPackaging, type ReadWriteSeeker } from 'aas-package3-typescript'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

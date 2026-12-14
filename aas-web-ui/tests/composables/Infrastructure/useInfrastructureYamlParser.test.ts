@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { YamlInfrastructuresConfig } from '@/types/Infrastructure'
 import { load } from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
@@ -167,6 +171,26 @@ describe('useInfrastructureYamlParser.ts', () => {
         ],
       },
     })
+  })
+
+  it('parses a Catena-X EDC infrastructure without components', () => {
+    const { parseYamlConfig } = useInfrastructureYamlParser()
+
+    // An EDC-only config needs no BaSyx components, only the EDC proxy
+    const parsed = parseYamlConfig(createYamlConfig({
+      name: 'Catena-X EDC',
+      template: 'catena-x',
+      catenaX: {
+        edc: { proxyId: 'default' },
+      },
+      security: { type: 'none' },
+    }))
+
+    expect(parsed.infrastructures).toHaveLength(1)
+    expect(parsed.infrastructures[0].catenaX?.edc?.proxyId).toBe('default')
+    expect(Object.values(parsed.infrastructures[0].components).map(component => component.url)).toEqual(
+      ['', '', '', '', '', '', ''],
+    )
   })
 
   it('parses custom-header security into a customHeader auth config', () => {

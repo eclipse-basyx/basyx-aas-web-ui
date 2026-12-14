@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { FormStateObject, FormStateValue } from '../types/form'
 import type { LangString, TemplateElement } from '../types/template'
 import type { ValidationIssue, ValidationResult } from '../types/validation'

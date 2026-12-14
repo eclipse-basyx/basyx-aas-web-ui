@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DefinitionKind } from '../../types/definitions'
 import type { ViewType } from '../../types/view'
 import type { BaSyxComponentKey } from '@/types/BaSyx'

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-container class="pa-0" fluid>
     <v-row justify="center">
@@ -13,7 +19,7 @@
           class="text-center"
           role="group"
         >
-          <div :ref="element => setGaugeChartRef(element, index)" />
+          <div :ref="element => setGaugeChartRef(element, index)" class="gauge" />
           <div class="text-title-medium">{{ item.label }}</div>
 
           <div class="text-headline-small text-primary">
@@ -27,10 +33,10 @@
 
 <script lang="ts" setup>
   import type { ComponentPublicInstance } from 'vue'
-  import ApexCharts, { type ApexOptions } from 'apexcharts'
   import { useTheme } from 'vuetify'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
+  import { type ChartHandle, createChart } from '@/composables/ECharts'
 
   type GaugeItem = {
     key: string
@@ -41,13 +47,7 @@
 
   const props = defineProps<{
     chartData: any
-    timeVariable: any
     yVariables: any
-    chartOptionsExternal: any
-  }>()
-
-  const emit = defineEmits<{
-    (event: 'chart-options', value: any): void
   }>()
 
   const theme = useTheme()
@@ -57,14 +57,10 @@
   const { nameToDisplay } = useReferableUtils()
 
   const gaugeChartElements = ref<Array<HTMLElement | null>>([])
-  const chartInstances: ApexCharts[] = []
-
-  const localChartOptions = ref({} as any)
+  const chartHandles: ChartHandle[] = []
 
   // Computed properties
-  const currentTheme = computed(() => {
-    return theme.global.current.value.dark
-  })
+  const themeName = computed(() => theme.global.name.value)
 
   const gaugeItems = computed<GaugeItem[]>(() => {
     if (!Array.isArray(props.chartData)) {
@@ -97,15 +93,6 @@
     })
   })
 
-  onMounted(async () => {
-    await nextTick()
-    renderCharts()
-  })
-
-  onUnmounted(() => {
-    destroyCharts()
-  })
-
   watch(
     [() => props.chartData, () => props.yVariables],
     async () => {
@@ -115,23 +102,16 @@
     { deep: true },
   )
 
-  // Watch for theme changes and update the charts
-  watch(
-    () => currentTheme.value,
-    newVal => {
-      for (const chartInstance of chartInstances) {
-        chartInstance.updateOptions(
-          {
-            theme: {
-              mode: newVal ? 'dark' : 'light',
-            },
-          },
-          false,
-          true,
-        )
-      }
-    },
-  )
+  watch(themeName, renderCharts)
+
+  onMounted(async () => {
+    await nextTick()
+    renderCharts()
+  })
+
+  onUnmounted(() => {
+    destroyCharts()
+  })
 
   function setGaugeChartRef (element: Element | ComponentPublicInstance | null, index: number): void {
     gaugeChartElements.value[index] = element instanceof HTMLElement ? element : null
@@ -140,79 +120,40 @@
   function renderCharts (): void {
     destroyCharts()
 
-    if (gaugeItems.value.length === 0) {
-      return
-    }
-
-    let firstChartOptions: ApexOptions | null = null
     for (const [index, item] of gaugeItems.value.entries()) {
       const chartElement = gaugeChartElements.value[index]
       if (!chartElement) {
         continue
       }
 
-      const chartOptions: ApexOptions = {
-        chart: {
-          id: `gauge-${index}`,
-          type: 'radialBar',
-          height: 280,
-          background: '#ffffff00',
-        },
-        plotOptions: {
-          radialBar: {
-            startAngle: -140,
-            endAngle: 140,
-            hollow: {
-              margin: 5,
-              size: '45%',
-              background: 'transparent',
-            },
-            dataLabels: {
-              name: {
-                show: false,
-              },
-              value: {
-                show: false,
-              },
-            },
-          },
-        },
-        labels: [item.label],
-        theme: {
-          mode: currentTheme.value ? 'dark' : 'light',
-        },
-        series: [item.value],
-      }
-
-      if (props.chartOptionsExternal) {
-        Object.assign(chartOptions, props.chartOptionsExternal)
-        chartOptions.chart = {
-          ...chartOptions.chart,
-          id: `gauge-${index}`,
-          type: 'radialBar',
-        }
-      }
-
-      // Values and labels belong to each individual gauge and must not be
-      // overwritten by options emitted for a previously rendered gauge.
-      chartOptions.labels = [item.label]
-      chartOptions.series = [item.value]
-
-      const chartInstance = new ApexCharts(chartElement, chartOptions)
-      chartInstances.push(chartInstance)
-      chartInstance.render()
-      firstChartOptions ||= chartOptions
-    }
-
-    if (firstChartOptions) {
-      localChartOptions.value = { ...firstChartOptions }
-      emit('chart-options', localChartOptions.value)
+      const handle = createChart(chartElement, theme.global.current.value)
+      handle.chart.setOption({
+        series: [{
+          type: 'gauge',
+          // ECharts counts angles counterclockwise from three o'clock: -140° to 140° from twelve o'clock.
+          startAngle: 230,
+          endAngle: -50,
+          min: 0,
+          max: 100,
+          radius: '70%',
+          progress: { show: true, width: 32 },
+          axisLine: { lineStyle: { width: 32 } },
+          pointer: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          axisLabel: { show: false },
+          title: { show: false },
+          detail: { show: false },
+          data: [{ value: item.value, name: item.label }],
+        }],
+      })
+      chartHandles.push(handle)
     }
   }
 
   function destroyCharts (): void {
-    for (const chartInstance of chartInstances.splice(0)) {
-      chartInstance.destroy()
+    for (const handle of chartHandles.splice(0)) {
+      handle.dispose()
     }
   }
 
@@ -225,3 +166,9 @@
     return `${item.label}: ${formatGaugeValue(item.value)}${unit}`
   }
 </script>
+
+<style scoped>
+  .gauge {
+    height: 280px;
+  }
+</style>

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { defineConfig } from '@playwright/test'
 import { normalizeBasePath } from './tests/integration/basePath'
 

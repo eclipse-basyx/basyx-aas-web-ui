@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+#
+# SPDX-License-Identifier: MIT
+
 services:
   # AAS Web UI
   aas-web-ui:

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-dialog v-model="dialog" fullscreen :opacity="0.84">
     <v-card class="d-flex flex-column" color="transparent">
@@ -105,7 +111,7 @@
   import { useRoute } from 'vue-router'
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
   import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'
-  import { checkContentType, mimeToExtension } from '@/utils/FileHandling'
+  import { checkContentType, mimeToExtension, rasterImageBlobType, videoContentType } from '@/utils/FileHandling'
 
   // Props
   interface Props {
@@ -247,11 +253,13 @@
     try {
       const blob = await fetchAttachmentFile(filePath.value)
 
-      if (blob) {
+      const type = blob ? await previewType(blob) : undefined
+      if (blob && type) {
         fileBlob.value = blob
-        // Create blob URL with correct MIME type for proper browser handling
-        const blobWithType = new Blob([blob], { type: props.previewFile.contentType })
-        previewFileUrl.value = URL.createObjectURL(blobWithType)
+        previewFileUrl.value = URL.createObjectURL(blob.slice(0, blob.size, type))
+      } else if (blob) {
+        error.value = true
+        errorMessage.value = 'The file content does not match a previewable type. Download it to view it locally.'
       } else {
         error.value = true
         errorMessage.value = 'Could not retrieve the file. Please check if the file exists and try again.'
@@ -262,6 +270,21 @@
       errorMessage.value = 'An unexpected error occurred while loading the file.'
     } finally {
       loading.value = false
+    }
+  }
+
+  // Object URLs share the Web UI origin, so they get a fixed media type that cannot run script when opened as a document.
+  async function previewType (blob: Blob): Promise<string | undefined> {
+    switch (fileContentType.value) {
+      case 'image': {
+        return rasterImageBlobType(blob)
+      }
+      case 'pdf': {
+        return 'application/pdf'
+      }
+      case 'video': {
+        return videoContentType(props.previewFile?.contentType ?? '')
+      }
     }
   }
 

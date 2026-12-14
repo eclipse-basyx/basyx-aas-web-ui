@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export type RelativeTimeUnit
   = | 'milliseconds'
     | 'seconds'
@@ -206,20 +210,16 @@ export function interpolateFluxTimeRange (query: string, range: ResolvedTimeRang
     .replace(/\bv\.windowPeriod\b/g, `${windowPeriodMs}ms`)
 }
 
-export function toApexTimeRange (range: ResolvedTimeRange | null): {
-  range?: number
-  min?: number
+export function toTimeAxisRange (range: ResolvedTimeRange | null): {
+  min: number | ((extent: { max: number }) => number)
   max?: number
 } {
   if (!range) {
-    return { range: 60_000 }
+    // Without a selected range, show the last minute of data.
+    return { min: extent => extent.max - 60_000, max: undefined }
   }
 
-  return {
-    range: undefined,
-    min: range.startMs,
-    max: range.stopMs,
-  }
+  return { min: range.startMs, max: range.stopMs }
 }
 
 export function calendarDateKey (date: Date): string {

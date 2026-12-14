@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { NewPackaging } from 'aas-package3-typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

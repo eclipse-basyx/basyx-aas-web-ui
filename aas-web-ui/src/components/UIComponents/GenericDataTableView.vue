@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <template v-if="submodelElementData && Array.isArray(submodelElementData) && submodelElementData.length > 0">
     <template v-for="(submodelElement, index) in submodelElementData" :key="index">

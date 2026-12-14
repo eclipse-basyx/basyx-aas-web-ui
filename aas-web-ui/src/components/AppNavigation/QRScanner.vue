@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <!-- AAS selection dialog (shown after successful scan + discovery) -->
   <v-dialog v-model="showSelectionDialog" :max-width="400" persistent>

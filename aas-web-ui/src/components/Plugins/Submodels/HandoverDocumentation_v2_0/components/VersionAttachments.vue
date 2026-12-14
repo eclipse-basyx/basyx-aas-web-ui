@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <div v-if="hasAttachments(versionSmc)" class="mt-4">
     <v-tabs color="primary" density="compact" :model-value="fileTab" @update:model-value="onFileTabUpdate">

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { MaybeRefOrGetter, WatchStopHandle } from 'vue'
 import type { LocationQuery, Router, RouteRecordNameGeneric } from 'vue-router'
 import {

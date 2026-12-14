@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 # AAS editor schema
 
 `aas-3.1.schema.json` is an unmodified copy of the IDTA AAS metamodel v3.1.2 schema.

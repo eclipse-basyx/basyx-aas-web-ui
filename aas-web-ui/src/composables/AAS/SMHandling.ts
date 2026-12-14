@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
 import { useSMRegistryClient } from '@/composables/Client/SMRegistryClient'
 import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'

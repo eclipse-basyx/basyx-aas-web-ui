@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 export function prepareSeriesValues (chartData: any, yVariables: any) {
   const newSeries = chartData.map((series: any, index: number) => {
     const chartValues = series.map((element: any) => ({

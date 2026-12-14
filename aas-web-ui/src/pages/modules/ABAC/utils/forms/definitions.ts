@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { DefinitionFor, DefinitionKind } from '../../types/definitions'
 import type { AccessValue, AclState, DefinitionFormState, FormLimitation, ObjectItemState, Representation } from '../../types/forms'
 import type { JsonObject } from '../../types/json'

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 /**
  * Extracts the endpoint from a descriptor based on the given interface short name.
  * AAS and Submodel 3.x requests also accept other numeric 3.x versions,

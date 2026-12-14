@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-list-item class="pt-0">
     <v-list-item-title :class="isOperationVariable ? 'pt-2' : ''">

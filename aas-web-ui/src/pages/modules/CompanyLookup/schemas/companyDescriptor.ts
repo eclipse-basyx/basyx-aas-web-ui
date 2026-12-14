@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { CompanyLookupI18NSchema } from '../i18n/setup'
 import type { AdministrativeInformation, CompanyDescriptor, Endpoint } from '@/composables/Client/CompanyLookup/types/company'
 import type { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'

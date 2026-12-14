@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <v-sheet class="pa-4 rounded-lg" rounded="lg">
     <div class="arbitrary-editor-toolbar">

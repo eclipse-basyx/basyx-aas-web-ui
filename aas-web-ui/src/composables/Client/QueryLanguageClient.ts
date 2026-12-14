@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
+import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { QueryLanguageQuery, QueryPage, QueryTarget } from '@/types/QueryLanguage'
 import { appendQueryParams, normalizeLimit, parseNextCursor } from '@/composables/Client/PaginationUtils'
 import { useRequestHandling } from '@/composables/RequestHandling'
@@ -6,6 +11,10 @@ import { buildQueryEndpoint } from '@/utils/QueryLanguageUtils'
 export interface QueryPageOptions {
   limit?: number
   cursor?: string
+  /**
+   * Infrastructure to query instead of the selected one.
+   */
+  infrastructure?: InfrastructureConfig
 }
 
 export function useQueryLanguageClient () {
@@ -38,6 +47,9 @@ export function useQueryLanguageClient () {
       headers,
       'executing Query Language search',
       false,
+      false,
+      undefined,
+      options.infrastructure ? { infrastructure: options.infrastructure } : undefined,
     )
 
     if (!response?.success) {

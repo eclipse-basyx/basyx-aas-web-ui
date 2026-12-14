@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { BaSyxComponentKey } from '@/types/BaSyx'
 
 /**
@@ -243,7 +247,8 @@ export interface YamlSecurityConfig {
 export interface YamlInfrastructureConfig {
   name?: string
   template?: InfrastructureTemplate | string
-  components: {
+  // Optional, e.g. for a Catena-X infrastructure with only an EDC
+  components?: {
     aasDiscovery?: YamlComponentConfig
     aasRegistry?: YamlComponentConfig
     submodelRegistry?: YamlComponentConfig

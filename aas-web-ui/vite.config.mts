@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { execSync } from 'node:child_process'
 import { fileURLToPath, URL } from 'node:url'
 // Uncomment the line below to enable HTTPS on the dev server.

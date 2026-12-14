@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { hasContent, stripLastCharacter } from '@/utils/StringUtils'
 
 export function normalizeBaseUrl (url: string, endpoint: string): string | undefined {

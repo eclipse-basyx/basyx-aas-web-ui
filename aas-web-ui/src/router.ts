@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { LocationQueryRaw, RouteLocationRaw, Router, RouteRecordNameGeneric, RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'

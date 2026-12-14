@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { type Composer, createI18n } from 'vue-i18n'
 import { type Locale, Locales } from '../types/locale'
 import { type CompanyLookupI18NSchema, de, en } from './locales'

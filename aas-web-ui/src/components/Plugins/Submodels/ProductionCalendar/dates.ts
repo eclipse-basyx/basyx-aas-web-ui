@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 const MINUTES_PER_MS = 1 / 60_000
 
 /** Adds days to a `YYYY-MM-DD` date. */

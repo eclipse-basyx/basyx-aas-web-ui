@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -79,9 +83,7 @@ function createWrapper () {
         'v-empty-state': true,
         'AutoRefreshSelector': true,
         'TimeRangeSelector': true,
-        'LineChart': true,
-        'AreaChart': true,
-        'ScatterChart': true,
+        'TemporalChart': true,
         'Histogram': true,
         'Gauge': true,
         'DisplayField': true,

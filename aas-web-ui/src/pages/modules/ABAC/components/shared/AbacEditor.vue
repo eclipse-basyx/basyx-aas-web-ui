@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
 <template>
   <div class="d-flex flex-column abac-editor" :class="{ 'abac-editor--borderless': borderless, 'abac-editor--resizable': rows !== 'auto', 'flex-1-1': rows === 'auto' }">
     <span v-if="hasContent(label)" class="px-4 pb-2 text-body-small" :class="{ 'text-error': isError }">

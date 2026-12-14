@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
 import type { ComparisonOperator, ExpressionState, LiteralOperandState, LiteralOption } from '../../types/forms'
 import { COMPARISON_OPERATORS, LITERAL_OPTIONS } from '../../constants/forms'
 import { isObject } from '../object'
