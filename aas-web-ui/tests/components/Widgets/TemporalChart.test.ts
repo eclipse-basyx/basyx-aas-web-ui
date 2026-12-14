@@ -189,6 +189,16 @@ describe('TemporalChart', () => {
     expect(chart.dispatchAction).toHaveBeenLastCalledWith({ type: 'dataZoom', start: 0, end: 100 })
   })
 
+  it('marks the selected interpolation for screen readers', async () => {
+    const wrapper = mountChart('line')
+    await nextTick()
+    const pressed = () => ['Smooth', 'Straight', 'Step line'].map(label => wrapper.find(`[aria-label="${label}"]`).attributes('aria-pressed'))
+
+    expect(pressed()).toEqual(['true', 'false', 'false'])
+    await wrapper.setProps({ curve: 'stepline' })
+    expect(pressed()).toEqual(['false', 'false', 'true'])
+  })
+
   it('escapes series names in the tooltip', async () => {
     mountChart('line', [{ idShort: '<img src=x onerror=alert(1)>', unit: 'bar' }])
     await nextTick()

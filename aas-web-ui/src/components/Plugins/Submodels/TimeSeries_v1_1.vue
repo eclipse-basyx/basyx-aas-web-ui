@@ -141,7 +141,6 @@ SPDX-License-Identifier: MIT
 
         <v-select
           v-model="selectedChartType"
-          class="chart-type-select"
           clearable
           density="compact"
           hide-details
