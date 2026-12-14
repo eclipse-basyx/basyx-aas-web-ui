@@ -40,7 +40,12 @@ See [feature documentation](OPERATION_RESULT_TABLE.md).
   production build passed on the upstream-synchronized candidate.
 - Tests cover sparse/schema-only fields, 8,094 records, integer precision,
   CSV safety, metadata failures, and transient result boundaries.
-- [ ] Standalone browser acceptance and narrow-panel checks.
+- Standalone branch Vite browser acceptance passed (two tests): sorting,
+  pagination/counts, search, filtering, column selection, CSV downloads,
+  transient tree navigation/reload behavior, and sparse/schema-only values.
+  Operation/schema responses are mocked; navigation uses the local example
+  backend. This does not resolve reported deployed-system behavior.
+- [ ] Narrow-panel browser acceptance.
 - [ ] Investigate/reproduce the reported real-system cases.
 - [ ] Screenshots attached: table, filters, columns, and export options.
 - [ ] Automated Eclipse ECA check passes.

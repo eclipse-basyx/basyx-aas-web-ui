@@ -1,6 +1,43 @@
 import { expect, test } from '@playwright/test'
 
+test.beforeEach(async ({ page }) => {
+  const operation = { modelType: 'Operation', idShort: 'ReadRecords', inputVariables: [], outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }], inoutputVariables: [] }
+  await page.route('**/config/basyx-infra.yml', route => route.fulfill({
+    contentType: 'text/yaml',
+    body: 'infrastructures:\n  default: test\n  test:\n    name: Results test\n    template: mono-all\n    security:\n      type: none\n    components:\n      aasEnvironment:\n        baseUrl: "http://localhost:8081"\n',
+  }))
+  await page.route(url => url.pathname.startsWith('/submodels/') && url.pathname.split('/').length === 3, async route => {
+    const response = await route.fetch()
+    const submodel = await response.json()
+    submodel.submodelElements = [...(submodel.submodelElements ?? []).filter((element: { idShort: string }) => element.idShort !== 'ReadRecords'), operation]
+    await route.fulfill({ json: submodel })
+  })
+  await page.route('**/submodel-elements/ReadRecords', route => route.fulfill({ json: operation }))
+  await page.route('**/submodel-elements/ReadRecords/invoke-async', route => route.fulfill({ status: 405 }))
+})
+
 test('ReadRecords results survive tree navigation and paginate without persistence', async ({ page }) => {
+  const schema = [
+    { modelType: 'Property', idShort: 'time', valueType: 'xs:dateTime' },
+    { modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double' },
+    { modelType: 'Property', idShort: 'Humidity', valueType: 'xs:double' },
+  ]
+  await page.route('**/submodel-elements/Metadata', route => route.fulfill({
+    json: { modelType: 'SubmodelElementCollection', idShort: 'Metadata', value: [{ modelType: 'SubmodelElementCollection', idShort: 'Record', value: schema }] },
+  }))
+  await page.route('**/submodel-elements/ReadRecords/invoke', route => route.fulfill({
+    json: { executionState: 'Completed', success: true, outputArguments: [{ value: {
+      modelType: 'SubmodelElementCollection', idShort: 'Records',
+      value: Array.from({ length: 25 }, (_, index) => ({
+        modelType: 'SubmodelElementCollection', idShort: `Record${index + 1}`,
+        value: [
+          { ...schema[0], value: new Date(Date.parse('2026-01-01T00:00:00Z') + index * 1000).toISOString() },
+          { ...schema[1], value: String(20 + index) },
+          { ...schema[2], value: '50' },
+        ],
+      })),
+    } }] },
+  }))
   await page.goto('/', { waitUntil: 'networkidle' })
   await page.getByText('SensorExampleAAS', { exact: true }).first().click()
   await page.getByText('TimeSeries', { exact: true }).first().click()
@@ -10,12 +47,12 @@ test('ReadRecords results survive tree navigation and paginate without persisten
   await page.getByRole('button', { name: 'execute', exact: true }).click()
 
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
-  await expect(page.getByRole('columnheader', { name: 'Temperature [°C]', exact: true })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Temperature', exact: true })).toBeVisible()
   const rows = page.locator('.records-table tbody tr')
   await expect(rows).toHaveCount(10)
-  await page.getByRole('columnheader', { name: 'Temperature [°C]', exact: true }).click()
+  await page.getByRole('columnheader', { name: 'Temperature', exact: true }).click()
   await expect(rows.first()).toContainText('Record1')
-  await page.getByRole('columnheader', { name: 'Temperature [°C]', exact: true }).press('Enter')
+  await page.getByRole('columnheader', { name: 'Temperature', exact: true }).press('Enter')
   await expect(rows.first()).toContainText('Record25')
   await page.getByRole('columnheader', { name: 'time', exact: true }).click()
   await expect(rows.first()).toContainText('Record1')
