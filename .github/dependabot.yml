@@ -65,12 +65,13 @@ updates:
           - "zod"
           - "ajv"
           - "ajv-*"
+      # typescript stays out of every group: typescript-eslint lags behind
+      # new TypeScript releases, and one failing bump blocks the whole group.
       lint-and-types:
         patterns:
           - "eslint"
           - "eslint-*"
           - "@eslint/*"
-          - "typescript"
           - "@types/*"
   - package-ecosystem: "github-actions"
     directory: "/"
