@@ -42,7 +42,7 @@ EXPOSE 3001
 CMD ["node", "/usr/src/app/dist-bff/edc-bff/server.js"]
 
 # Production Stage
-FROM nginx:1.31.11-alpine-slim@sha256:4914b6d4001f5e5b0543ff428395c5ed68f636cd0316559d5f510bc2ec07f8ca AS production-stage
+FROM nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS production-stage
 ARG HTTP_PROXY
 ARG HTTPS_PROXY
 # Set working directory
