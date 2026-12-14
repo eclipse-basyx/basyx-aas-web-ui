@@ -24,8 +24,8 @@ SPDX-License-Identifier: MIT
           label="Bins"
           type="number"
           variant="outlined"
-          @blur="initializeSeries()"
-          @keydown.enter="initializeSeries()"
+          @blur="updateChart()"
+          @keydown.enter="updateChart()"
         />
       </v-col>
 
@@ -35,214 +35,71 @@ SPDX-License-Identifier: MIT
           density="compact"
           hide-details
           label="stacked"
-          @change="changeVariant()"
         />
       </v-col>
     </v-row>
 
-    <div class="chart-container">
-      <div ref="histogramChart" />
+    <div :aria-label="ariaLabel" role="img">
+      <div ref="chartElement" class="chart" />
     </div>
   </v-container>
 </template>
 
 <script lang="ts" setup>
-  import ApexCharts, { type ApexOptions } from 'apexcharts'
-  import { useTheme } from 'vuetify'
   import { useChartHandling } from '@/composables/ChartHandling'
+  import { CHART_COLORS, useECharts } from '@/composables/ECharts'
 
   const props = defineProps<{
     chartData: any
-    timeVariable: any
-    yVariables: any
-    chartOptionsExternal: any
   }>()
 
-  const emit = defineEmits<{
-    (event: 'chart-options', value: any): void
-  }>()
-
-  const theme = useTheme()
+  const stacked = defineModel<boolean>('stacked', { default: false })
 
   const { prepareHistogramData } = useChartHandling()
 
-  const histogramChart = ref<HTMLElement | null>(null)
-  let chartInstance: ApexCharts | null = null
+  const chartElement = ref<HTMLElement | null>(null)
+  const { getChart } = useECharts(chartElement)
 
-  const localChartOptions = ref({} as any)
   const numberOfCategories = ref(20) // Default number of bins
-  const stacked = ref(false) // Default stacked state
 
-  // Computed properties
-  const currentTheme = computed(() => {
-    return theme.global.current.value.dark
+  const ariaLabel = computed(() => `Histogram with ${numberOfCategories.value} bins`)
+
+  watch([() => props.chartData, stacked], updateChart, { deep: true })
+
+  onMounted(() => {
+    getChart()?.setOption({
+      legend: { show: false },
+      tooltip: { trigger: 'item' },
+      xAxis: { type: 'category', axisLabel: { rotate: 45 } },
+      yAxis: { type: 'value' },
+    })
+    updateChart()
   })
 
-  onMounted(async () => {
-    await nextTick() // Ensure the DOM is updated
-    if (histogramChart.value) {
-      renderChart()
-    } else {
-      console.error('Histogram element is not available.')
-    }
-  })
-
-  onUnmounted(() => {
-    if (chartInstance) {
-      chartInstance.destroy()
-      chartInstance = null
-    }
-  })
-
-  watch(
-    () => props.chartData,
-    () => {
-      if (chartInstance) {
-        updateChartData()
-      } else {
-        renderChart()
-      }
-    },
-    { deep: true },
-  )
-
-  // Watch for theme changes and update the chart
-  watch(
-    () => currentTheme.value,
-    newVal => {
-      if (chartInstance) {
-        chartInstance.updateOptions(
-          {
-            theme: {
-              mode: newVal ? 'dark' : 'light',
-            },
-          },
-          false,
-          true,
-        )
-      }
-    },
-  )
-
-  function renderChart (): void {
-    if (Object.keys(props.chartData).length === 0) {
-      console.warn('No chart data available to render.')
+  function updateChart (): void {
+    const { histograms, categories } = prepareHistogramData(props.chartData, numberOfCategories.value)
+    if (!histograms || !categories || histograms.length === 0 || categories.length === 0) {
+      console.warn('No histogram data available to render.')
       return
     }
 
-    if (histogramChart.value) {
-      const { histograms, categories } = prepareHistogramData(props.chartData, numberOfCategories.value)
-
-      if (!histograms || !categories || histograms.length === 0 || categories.length === 0) {
-        console.warn('No histogram data available to render.')
-        return
-      }
-
-      const series = histograms.map((histogram: any) => ({
+    getChart()?.setOption({
+      xAxis: { data: categories },
+      series: histograms.map((histogram: number[], index: number) => ({
         name: 'Number of values in bin',
+        type: 'bar',
+        stack: stacked.value ? 'total' : undefined,
+        // All series share one name, so pick the color by index as ECharts would pick it by name.
+        itemStyle: { borderRadius: [4, 4, 0, 0], color: CHART_COLORS[index % CHART_COLORS.length] },
+        label: { show: true, position: 'top', formatter: (params: any) => (params.value ? String(params.value) : '') },
         data: histogram,
-      }))
-
-      const chartOptions = {
-        chart: {
-          id: 'histogram',
-          type: 'bar',
-          height: 350,
-          stacked: false,
-          background: '#ffffff00',
-          zoom: {
-            enabled: false,
-          },
-        },
-        plotOptions: {
-          bar: {
-            borderRadius: 4,
-            horizontal: false,
-            dataLabels: {
-              position: 'top',
-            },
-          },
-        },
-        legend: {
-          show: false,
-        },
-        dataLabels: {
-          enabled: true,
-          offsetX: -6,
-        },
-        xaxis: {
-          categories: categories,
-        },
-        theme: {
-          mode: currentTheme.value ? 'dark' : 'light',
-        },
-        series: series,
-      }
-
-      // Override chart options with external options
-      if (props.chartOptionsExternal) {
-        Object.assign(chartOptions, props.chartOptionsExternal)
-
-        // Save the stacked state from external options
-        stacked.value = chartOptions.chart.stacked || false
-      }
-
-      // Create and render the chart
-      chartInstance = new ApexCharts(histogramChart.value, chartOptions as ApexOptions)
-      chartInstance.render()
-
-      // Store the chart options
-      localChartOptions.value = { ...chartOptions }
-
-      // Emit the initial chart options
-      emit('chart-options', localChartOptions.value)
-    }
-  }
-
-  function updateChartData (): void {
-    if (chartInstance) {
-      const { histograms, categories } = prepareHistogramData(props.chartData, numberOfCategories.value)
-
-      if (!histograms || !categories || histograms.length === 0 || categories.length === 0) {
-        return
-      }
-
-      const series = histograms.map((histogram: any) => ({
-        name: 'Number of values in bin',
-        data: histogram,
-      }))
-
-      // Update series data
-      chartInstance.updateSeries(series, true)
-
-      // Update categories
-      chartInstance.updateOptions({
-        xaxis: {
-          categories: categories,
-        },
-      })
-    }
-  }
-
-  function initializeSeries (): void {
-    updateChartData()
-  }
-
-  function changeVariant (): void {
-    if (chartInstance) {
-      chartInstance.updateOptions({
-        chart: {
-          stacked: stacked.value,
-        },
-      })
-
-      localChartOptions.value = {
-        ...localChartOptions.value,
-        chart: { ...localChartOptions.value.chart, stacked: stacked.value },
-      }
-
-      // Emit the updated options
-      emit('chart-options', localChartOptions.value)
-    }
+      })),
+    }, { replaceMerge: ['series'] })
   }
 </script>
+
+<style scoped>
+  .chart {
+    height: 350px;
+  }
+</style>

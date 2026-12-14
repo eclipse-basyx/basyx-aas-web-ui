@@ -9,7 +9,7 @@ import {
   interpolateFluxTimeRange,
   resolveTimeRange,
   type TimeRangeSelection,
-  toApexTimeRange,
+  toTimeAxisRange,
   validateTimeRangeSelection,
 } from '@/components/Plugins/Submodels/TimeSeries/timeRange'
 
@@ -154,7 +154,7 @@ describe('Time Series time-range utilities', () => {
     expect(findLatestTimestamp([dataset])?.toISOString()).toBe('2026-05-13T19:16:00.000Z')
   })
 
-  it('converts relative and absolute ranges to ApexCharts options', () => {
+  it('converts relative and absolute ranges to time axis bounds', () => {
     const relative = resolveTimeRange({ mode: 'relative', value: 5, unit: 'minutes' }, stop)
     const absolute = resolveTimeRange({
       mode: 'absolute',
@@ -162,7 +162,11 @@ describe('Time Series time-range utilities', () => {
       stop: '2026-05-13T19:00:00.000Z',
     })
 
-    expect(toApexTimeRange(relative)).toEqual({ range: undefined, min: relative.startMs, max: relative.stopMs })
-    expect(toApexTimeRange(absolute)).toEqual({ range: undefined, min: absolute.startMs, max: absolute.stopMs })
+    expect(toTimeAxisRange(relative)).toEqual({ min: relative.startMs, max: relative.stopMs })
+    expect(toTimeAxisRange(absolute)).toEqual({ min: absolute.startMs, max: absolute.stopMs })
+
+    const fallback = toTimeAxisRange(null)
+    expect(typeof fallback.min === 'function' && fallback.min({ max: 120_000 })).toBe(60_000)
+    expect(fallback.max).toBeUndefined()
   })
 })

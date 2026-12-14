@@ -7,16 +7,15 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-card class="pa-3">
-      <div class="chart-container">
-        <div ref="jsonChart" />
+      <div :aria-label="ariaLabel" role="img">
+        <div ref="chartElement" class="chart" />
       </div>
     </v-card>
   </v-container>
 </template>
 
 <script lang="ts" setup>
-  import ApexCharts, { type ApexOptions } from 'apexcharts'
-  import { useTheme } from 'vuetify'
+  import { useECharts } from '@/composables/ECharts'
 
   interface ChartSeries {
     name: string
@@ -34,111 +33,40 @@ SPDX-License-Identifier: MIT
     submodelElementData: any
   }>()
 
-  const theme = useTheme()
+  const chartElement = ref<HTMLElement | null>(null)
+  const { getChart } = useECharts(chartElement)
 
-  const jsonChart = ref<HTMLElement | null>(null)
-  let chartInstance: ApexCharts | null = null
+  const series = computed(() => prepareSeries())
 
-  const currentTheme = computed(() => {
-    return theme.global.current.value.dark
+  const ariaLabel = computed(() => {
+    const names = series.value.map(item => item.name)
+    return `line chart with ${names.length} data series: ${names.join(', ')}`
   })
 
-  onMounted(async () => {
-    await nextTick() // Ensure the DOM is updated
-    if (jsonChart.value) {
-      renderChart()
-    } else {
-      console.error('JsonChart element is not available.')
-    }
-  })
+  watch(series, renderChart)
 
-  onUnmounted(() => {
-    if (chartInstance) {
-      chartInstance.destroy()
-      chartInstance = null
-    }
-  })
-
-  watch(
-    () => props.submodelElementData,
-    () => {
-      if (chartInstance) {
-        updateChartData()
-      } else {
-        renderChart()
-      }
-    },
-    { deep: true },
-  )
-
-  // Watch for theme changes and update the chart
-  watch(
-    () => currentTheme.value,
-    newVal => {
-      if (chartInstance) {
-        chartInstance.updateOptions(
-          {
-            markers: {
-              strokeColors: newVal ? '#1E1E1E' : '#FFFFFF',
-            },
-            theme: {
-              mode: newVal ? 'dark' : 'light',
-            },
-            title: {
-              style: {
-                color: newVal ? '#FFFFFF' : '#1E1E1E',
-              },
-            },
-          },
-          false,
-          true,
-        )
-      }
-    },
-  )
+  onMounted(renderChart)
 
   function renderChart (): void {
     if (Object.keys(props.submodelElementData).length === 0) {
       return
     }
 
-    if (jsonChart.value) {
-      const series = prepareSeries()
-
-      // Create chartOptions inside renderChart to use the latest data
-      const chartOptions = {
-        chart: {
-          id: 'line-chart',
-          height: 320,
-          type: 'line',
-          background: '#00000000',
-          zoom: {
-            enabled: false,
-          },
-        },
-        stroke: {
-          width: 3,
-          curve: 'smooth',
-        },
-        markers: {
-          size: 3,
-          strokeColors: currentTheme.value ? '#1E1E1E' : '#FFFFFF',
-          strokeWidth: 2,
-          hover: {
-            size: undefined,
-            sizeOffset: 2,
-          },
-        },
-        theme: {
-          mode: currentTheme.value ? 'dark' : 'light',
-        },
-        series: series,
-      }
-
-      // Create and render the chart
-      chartInstance = new ApexCharts(jsonChart.value, chartOptions as ApexOptions)
-      chartInstance.render()
-    }
+    const length = Math.max(0, ...series.value.map(item => item.data.length))
+    getChart()?.setOption({
+      legend: { show: series.value.length > 1, bottom: 0 },
+      tooltip: { trigger: 'axis' },
+      xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length }, (_, index) => index + 1) },
+      yAxis: { type: 'value', scale: true },
+      series: series.value.map(item => ({
+        name: item.name,
+        type: 'line',
+        smooth: true,
+        lineStyle: { width: 3 },
+        symbolSize: 6,
+        data: item.data,
+      })),
+    }, { replaceMerge: ['series'] })
   }
 
   function prepareSeries (): ChartSeries[] {
@@ -193,12 +121,10 @@ SPDX-License-Identifier: MIT
 
     return series
   }
-
-  function updateChartData (): void {
-    if (chartInstance) {
-      const series = prepareSeries()
-      // Update series data
-      chartInstance.updateSeries(series, true)
-    }
-  }
 </script>
+
+<style scoped>
+  .chart {
+    height: 320px;
+  }
+</style>
