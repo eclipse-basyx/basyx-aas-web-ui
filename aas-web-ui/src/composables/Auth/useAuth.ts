@@ -75,7 +75,7 @@ export function useAuth (router?: Router) {
 
           // Update infrastructure with new token
           const updatedInfra = {
-            ...infra,
+            ...toRaw(infra),
             isAuthenticated: true,
             token: {
               accessToken: result.accessToken,
@@ -208,7 +208,7 @@ export function useAuth (router?: Router) {
    */
   function clearInfrastructureToken (infra: InfrastructureConfig): void {
     infrastructureStore.setAuthenticationStatusForInfrastructure(infra.id, false)
-    void infrastructureStore.dispatchUpdateInfrastructure({ ...infra, token: undefined })
+    void infrastructureStore.dispatchUpdateInfrastructure({ ...toRaw(infra), token: undefined })
   }
 
   async function completeLocalLogout (logoutError?: unknown): Promise<void> {

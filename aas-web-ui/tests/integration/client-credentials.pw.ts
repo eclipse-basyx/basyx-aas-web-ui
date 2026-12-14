@@ -42,12 +42,23 @@ test('authenticating a service account requests a token without logging out at t
   await page.getByRole('button', { name: 'Manage Infrastructures' }).click()
   await page.getByRole('button', { name: 'Edit Service' }).click()
   await page.getByRole('button', { name: /Security Configuration/ }).click()
-  await page.getByLabel('Client Secret', { exact: true }).fill('test-secret')
+  const secret = page.getByLabel('Client Secret', { exact: true })
+  await secret.fill('test-secret')
   await page.getByRole('button', { name: 'Authenticate', exact: true }).click()
 
   await expect.poll(() => requests).toEqual(['client_credentials'])
-  await expect.poll(() => page.evaluate(() => {
+  const storedService = () => page.evaluate(() => {
     const stored = JSON.parse(localStorage.getItem('basyxInfrastructures')!)
     return stored.infrastructures[0]
-  })).toMatchObject({ isAuthenticated: true, token: { accessToken: 'service-token' } })
+  })
+  const authenticated = { isAuthenticated: true, token: { accessToken: 'service-token' } }
+  await expect.poll(storedService).toMatchObject(authenticated)
+
+  await page.getByRole('button', { name: 'Edit Service' }).click()
+  await page.getByRole('button', { name: /Security Configuration/ }).click()
+  const authenticate = page.getByRole('button', { name: 'Authenticated', exact: true })
+  await expect(authenticate).toBeEnabled()
+  await secret.clear()
+  await expect(authenticate).toBeDisabled()
+  expect(await storedService()).toMatchObject(authenticated)
 })
