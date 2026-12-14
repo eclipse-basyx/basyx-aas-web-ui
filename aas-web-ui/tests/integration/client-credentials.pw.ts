@@ -18,7 +18,7 @@ test('authenticating a service account requests a token without logging out at t
       config:
         flow: client_credentials
         issuer: https://idp.example
-        clientId: service
+        clientId: 12345
 `,
   }))
   await page.route('https://idp.example/.well-known/openid-configuration', route => route.fulfill({
@@ -33,7 +33,9 @@ test('authenticating a service account requests a token without logging out at t
     return route.fulfill({ status: 400, body: 'Invalid redirect uri' })
   })
   await page.route('https://idp.example/token', route => {
-    requests.push(route.request().postDataJSON().grant_type)
+    const params = route.request().postDataJSON()
+    expect(params.client_id).toBe('12345')
+    requests.push(params.grant_type)
     return route.fulfill({ json: { access_token: 'service-token', token_type: 'Bearer' } })
   })
 

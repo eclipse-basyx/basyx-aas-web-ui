@@ -70,12 +70,21 @@ export function useAuth (router?: Router) {
             return
           }
 
+          const current = infrastructureStore.getInfrastructures.find(entry => entry.id === infra.id)
+          if (!current) {
+            return
+          }
+
           const { authenticateOAuth2ClientCredentials } = await import('@/composables/Auth/OAuth2Auth')
           const result = await authenticateOAuth2ClientCredentials(config)
 
+          if (!infrastructureStore.getInfrastructures.includes(current)) {
+            return
+          }
+
           // Update infrastructure with new token
           const updatedInfra = {
-            ...toRaw(infra),
+            ...toRaw(current),
             isAuthenticated: true,
             token: {
               accessToken: result.accessToken,

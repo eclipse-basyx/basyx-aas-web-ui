@@ -2,9 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
+import type { InfrastructureConfig } from '@/types/Infrastructure'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
+  others: [] as InfrastructureConfig[],
   selectedInfrastructure: {
     id: 'secured-infrastructure',
     auth: {
@@ -52,6 +54,9 @@ vi.mock('@/composables/Auth/OAuth2Navigation', () => ({
 
 vi.mock('@/store/InfrastructureStore', () => ({
   useInfrastructureStore: () => ({
+    get getInfrastructures () {
+      return [state.selectedInfrastructure, ...state.others]
+    },
     get getSelectedInfrastructure () {
       return state.selectedInfrastructure
     },
@@ -91,6 +96,7 @@ describe('useAuth', () => {
         },
       },
     }
+    state.others = []
     state.snackbar = { status: false }
     mocks.discoverOpenIdConfiguration.mockResolvedValue({})
     mocks.routerReplace.mockResolvedValue(undefined)
@@ -131,6 +137,7 @@ describe('useAuth', () => {
         },
       },
     } as any
+    state.others.push(otherInfrastructure)
     mocks.authenticateOAuth2ClientCredentials.mockResolvedValue({ accessToken: 'other-token', expiresAt: 1 })
     const { useAuth } = await import('@/composables/Auth/useAuth')
     const { loginToInfrastructure } = useAuth()
@@ -168,6 +175,37 @@ describe('useAuth', () => {
     }))
     expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledTimes(1)
     expect(mocks.dispatchTriggerTreeviewReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a delayed token after a newer service account login', async () => {
+    const service = (clientId: string) => ({
+      id: 'secured-infrastructure',
+      auth: {
+        securityType: 'OAuth2',
+        oauth2: { host: 'https://idp.example', clientId, clientSecret: 'secret', authFlow: 'client-credentials' },
+      },
+    })
+    let finishFirst!: (result: { accessToken: string }) => void
+    mocks.authenticateOAuth2ClientCredentials
+      .mockImplementationOnce(() => new Promise(resolve => {
+        finishFirst = resolve
+      }))
+      .mockResolvedValueOnce({ accessToken: 'new-token' })
+    const { useAuth } = await import('@/composables/Auth/useAuth')
+    const { login } = useAuth()
+
+    state.selectedInfrastructure = service('old')
+    const pending = login()
+    await vi.waitFor(() => expect(mocks.authenticateOAuth2ClientCredentials).toHaveBeenCalledOnce())
+    state.selectedInfrastructure = service('new')
+    await login()
+    finishFirst({ accessToken: 'old-token' })
+    await pending
+
+    expect(mocks.dispatchUpdateInfrastructure).toHaveBeenCalledOnce()
+    expect(mocks.dispatchUpdateInfrastructure).toHaveBeenCalledWith(expect.objectContaining({
+      token: expect.objectContaining({ accessToken: 'new-token' }),
+    }))
   })
 
   it('clears the token of an infrastructure other than the selected one without leaving the page', async () => {
