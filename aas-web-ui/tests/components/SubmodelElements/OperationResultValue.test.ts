@@ -49,6 +49,7 @@ describe('OperationResultValue metadata', () => {
     await flushPromises()
     expect(mocks.fetchSme).toHaveBeenCalledWith('http://localhost:8081/submodels/id/submodel-elements/Metadata')
     expect(mocks.fetchCds).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchCds.mock.calls[0][2]).toBeInstanceOf(Map)
     expect(wrapper.text()).toContain('°C')
     expect(wrapper.text()).toContain('xs:integer')
     expect(records).toEqual(before)
@@ -61,8 +62,9 @@ describe('OperationResultValue metadata', () => {
     await flushPromises()
     const table = wrapper.getComponent({ name: 'OperationRecordsTable' })
     expect(table.props('columns').map((column: { title: string }) => column.title)).toEqual(['Record', 'Humidity', 'Temperature'])
-    expect(table.props('rows')[0]).toEqual({ record: 'Record1', field0: '(no value)', field1: '20' })
+    expect(table.props('rows')[0]).toEqual({ 'record': 'Record1', 'field:Temperature': '20' })
     expect(mocks.fetchCds).toHaveBeenCalledTimes(2)
+    expect(mocks.fetchCds.mock.calls[0][2]).toBe(mocks.fetchCds.mock.calls[1][2])
     expect(schema[0].value).toBe('999')
     wrapper.unmount()
   })
@@ -73,6 +75,18 @@ describe('OperationResultValue metadata', () => {
     expect(mocks.fetchCds).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('do not match')
     expect(wrapper.text()).not.toContain('°C')
+    wrapper.unmount()
+  })
+  it('parses returned values with their returned type when metadata declares another type', async () => {
+    const doubles = { ...records, value: [{ ...records.value[0], value: [{ ...temperature, valueType: 'xs:double', value: '20.5' }] }] }
+    const wrapper = mount(OperationResultValue, {
+      props: { element: doubles, operationPath: 'http://localhost:8081/submodels/id/submodel-elements/ReadRecords' },
+      global: { stubs: { OperationRecordsTable: { name: 'OperationRecordsTable', props: ['title', 'rows', 'columns'], template: '<div />' } } },
+    })
+    await flushPromises()
+    const column = wrapper.getComponent({ name: 'OperationRecordsTable' }).props('columns').find((item: { key: string }) => item.key === 'field:Temperature')
+    expect(column.valueType).toBe('xs:double')
+    expect(column.unit).toBeFalsy()
     wrapper.unmount()
   })
   it('keeps values visible if metadata is missing', async () => {

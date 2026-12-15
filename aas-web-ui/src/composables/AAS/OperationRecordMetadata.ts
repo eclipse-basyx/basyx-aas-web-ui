@@ -62,6 +62,7 @@ export function useOperationRecordMetadata (
       }
       schema.value = definitions
       let mismatch = false
+      const cdCache = new Map()
       const entries = await Promise.all(definitions.map(async definition => {
         const field = requestedFields.find(field => field.idShort === definition.idShort)
         const returnedIds = field?.semanticId?.keys?.map(key => key.value) ?? []
@@ -70,7 +71,7 @@ export function useOperationRecordMetadata (
           mismatch = true
           return [definition.idShort ?? '', '']
         }
-        const cds = await fetchCds(definition)
+        const cds = await fetchCds(definition, undefined, cdCache)
         return [definition.idShort ?? '', unitSuffix({ conceptDescriptions: cds })]
       }))
       if (current !== generation) {

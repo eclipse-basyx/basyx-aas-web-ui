@@ -18,7 +18,7 @@ describe('operationResultRows', () => {
       { modelType: 'SubmodelElementCollection', idShort: 'Record001', value: [time, load] },
     ] }, schema)
     expect(table?.fields.map(field => field.idShort)).toEqual(['network', 'Time', 'node_load1'])
-    expect(table?.items[0]).toEqual({ record: 'Record001', field0: '(no value)', field1: time.value, field2: '0.17' })
+    expect(table?.items[0]).toEqual({ 'record': 'Record001', 'field:Time': time.value, 'field:node_load1': '0.17' })
     expect(table?.undeclaredFields).toEqual([])
     const empty = operationRecordTable({ modelType: 'SubmodelElementCollection', value: [] }, schema)
     expect(empty?.fields).toEqual(schema)
@@ -32,7 +32,7 @@ describe('operationResultRows', () => {
     ] }, [declared])
     expect(table?.fields).toEqual([declared, extra])
     expect(table?.undeclaredFields).toEqual(['ExtraMetric'])
-    expect(table?.items[0].field1).toBe('1.5')
+    expect(table?.items[0]['field:ExtraMetric']).toBe('1.5')
   })
   it('pivots uniform records by field name and preserves lexical values', () => {
     const time = { modelType: 'Property', idShort: 'time', valueType: 'xs:dateTime', value: '2026-11-24T09:00:00Z' }
@@ -41,9 +41,9 @@ describe('operationResultRows', () => {
     const records = { modelType: 'SubmodelElementCollection', value: [record, { ...record, idShort: 'Record2', value: [temperature, time] }] }
     const table = operationRecordTable(records)
     expect(table?.items).toHaveLength(2)
-    expect(table?.items[1].field0).toBe(time.value)
-    expect(table?.items[1].field1).toBe('20')
-    expect(operationRecordTable({ ...records, value: [record, { ...record, value: [time] }] })?.items[1].field1).toBe('(no value)')
+    expect(table?.items[1]['field:time']).toBe(time.value)
+    expect(table?.items[1]['field:Temperature']).toBe('20')
+    expect(operationRecordTable({ ...records, value: [record, { ...record, value: [time] }] })?.items[1]['field:Temperature']).toBeUndefined()
     expect(operationRecordTable({ ...records, value: [record, { ...record, value: [time, time] }] })).toBeUndefined()
   })
   it('pivots sparse production-style metrics into the union of columns without filling gaps', () => {
@@ -58,8 +58,8 @@ describe('operationResultRows', () => {
     const table = operationRecordTable(records)
     expect(table?.fields.map(field => field.idShort)).toEqual(['Time', 'node_load1', 'node_network_transmit_bytes_rate5m'])
     expect(table?.items).toEqual([
-      { record: 'Record001', field0: time.value, field1: '0.17', field2: '(no value)' },
-      { record: 'Record002', field0: '2026-11-10T23:00:14.963Z', field1: '(no value)', field2: network.value },
+      { 'record': 'Record001', 'field:Time': time.value, 'field:node_load1': '0.17' },
+      { 'record': 'Record002', 'field:Time': '2026-11-10T23:00:14.963Z', 'field:node_network_transmit_bytes_rate5m': network.value },
     ])
     expect(records).toEqual(before)
   })
@@ -72,8 +72,8 @@ describe('operationResultRows', () => {
     })) }
     const table = operationRecordTable(records)
     expect(table?.items).toHaveLength(8094)
-    expect(table?.items[8093].field2).toBe('8093')
-    expect(table?.items[8093].field1).toBe('(no value)')
+    expect(table?.items[8093]['field:network']).toBe('8093')
+    expect(table?.items[8093]['field:node_load1']).toBeUndefined()
   })
   it('keeps incompatible types and nested structures in the generic lossless view', () => {
     const field = { modelType: 'Property', idShort: 'Metric', valueType: 'xs:double', value: '1.5' }

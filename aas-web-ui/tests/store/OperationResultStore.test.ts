@@ -64,6 +64,31 @@ describe('OperationResultStore', () => {
     expect(store.forNode(node.persistence, node)?.element.idShort).toBe('Records')
   })
 
+  it('hides output results when the owning Operation changed while the output is unchanged', () => {
+    const store = useOperationResultStore()
+    store.remember('/op', definition, result)
+    const changedOwner = { ...definition, inputVariables: [{ value: { ...definition.inputVariables[0].value, idShort: 'Start' } }] }
+    const current = decorateResolvedOperationNode(records, '/op', ['outputVariables', 0, 'value'], definition)
+    const stale = decorateResolvedOperationNode(records, '/op', ['outputVariables', 0, 'value'], changedOwner)
+    expect(store.forNode(current.persistence, current)).toBeDefined()
+    expect(store.forOperation('/op', changedOwner)).toBeUndefined()
+    expect(store.forNode(stale.persistence, stale)).toBeUndefined()
+  })
+
+  it('matches nested collection children by unique name, not their returned position', () => {
+    const store = useOperationResultStore()
+    const temperature = { modelType: 'Property', idShort: 'Temperature', value: '0' }
+    const humidity = { modelType: 'Property', idShort: 'Humidity', value: '0' }
+    const owner = { ...definition, outputVariables: [{ value: { ...records, value: [temperature, humidity] } }] }
+    const node = decorateResolvedOperationNode(temperature, '/op', ['outputVariables', 0, 'value', 'value', 0])
+    store.remember('/op', owner, { outputArguments: [{ value: { ...records, value: [{ ...humidity, value: '48' }, { ...temperature, value: '20' }] } }] })
+    expect(store.forNode(node.persistence, node)?.element.value).toBe('20')
+    store.remember('/op', owner, { outputArguments: [{ value: { ...records, value: [humidity] } }] })
+    expect(store.forNode(node.persistence, node)).toBeUndefined()
+    store.remember('/op', owner, { outputArguments: [{ value: { ...records, value: [temperature, temperature] } }] })
+    expect(store.forNode(node.persistence, node)).toBeUndefined()
+  })
+
   it('replaces results with empty outputs and clears results on infrastructure changes or reload', () => {
     const store = useOperationResultStore()
     const node = decorateResolvedOperationNode(records, '/op', ['outputVariables', 0, 'value'])

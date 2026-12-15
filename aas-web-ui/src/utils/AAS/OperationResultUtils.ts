@@ -18,7 +18,11 @@ function isScalarProperty (field: OperationResultElement): field is OperationRes
 
 // Pivot scalar record collections, including sparse records with different
 // metrics. Preserve each record independently; never fill or aggregate values.
-export function operationRecordTable (element: OperationResultElement, schema?: OperationResultElement[]): { headers: { title: string, key: string }[], items: Record<string, string>[], fields: OperationResultElement[], undeclaredFields: string[] } | undefined {
+export function recordFieldKey (idShort: string): string {
+  return `field:${idShort}`
+}
+
+export function operationRecordTable (element: OperationResultElement, schema?: OperationResultElement[], includeRows = true): { headers: { title: string, key: string }[], items: Record<string, string>[], fields: OperationResultElement[], undeclaredFields: string[] } | undefined {
   const records = resultChildren(element)
   if (element.modelType !== 'SubmodelElementCollection' || !records) {
     return
@@ -60,7 +64,7 @@ export function operationRecordTable (element: OperationResultElement, schema?: 
   const undeclaredFields = schema ? [...fieldDefinitions.keys()].filter(name => !declared.has(name)) : []
   const ordered = new Map(declared)
   for (const [name, field] of fieldDefinitions) {
-    if (!ordered.has(name)) {
+    if (!ordered.has(name) || ordered.get(name)?.valueType !== field.valueType) {
       ordered.set(name, field)
     }
   }
@@ -69,14 +73,13 @@ export function operationRecordTable (element: OperationResultElement, schema?: 
   return {
     fields,
     undeclaredFields,
-    headers: [{ title: 'Record', key: 'record' }, ...names.map((name, index) => ({ title: `${name} (${fields[index].valueType})`, key: `field${index}` }))],
-    items: records.map((record, index) => Object.fromEntries([
-      ['record', record.idShort || String(index + 1)],
-      ...names.map((name, fieldIndex) => {
-        const value = valuesByRecord[index].get(name)
-        return [`field${fieldIndex}`, value == null ? '(no value)' : String(value)]
-      }),
-    ])),
+    headers: [{ title: 'Record', key: 'record' }, ...names.map((name, index) => ({ title: `${name} (${fields[index].valueType})`, key: recordFieldKey(name) }))],
+    items: includeRows
+      ? records.map((record, index) => Object.fromEntries([
+          ['record', record.idShort || String(index + 1)],
+          ...[...valuesByRecord[index]].filter(([, value]) => value != null).map(([name, value]) => [recordFieldKey(name), String(value)]),
+        ]))
+      : [],
   }
 }
 

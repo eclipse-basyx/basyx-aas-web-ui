@@ -53,8 +53,9 @@ export const useOperationResultStore = defineStore('operationResults', () => {
       return
     }
     const definitionNode = resolveOperationLocator(snapshot.definition, boundary.locator)
-    // A changed definition must not be confused with an earlier invocation.
-    if (!definitionNode || canonicalTreeElementJson(node) !== canonicalTreeElementJson(definitionNode)) {
+    // A changed node or owning Operation must not be confused with an earlier invocation.
+    if (!definitionNode || canonicalTreeElementJson(node) !== canonicalTreeElementJson(definitionNode)
+      || (boundary.operationJson !== undefined && boundary.operationJson !== canonicalTreeElementJson(snapshot.definition))) {
       return
     }
     const definedVariable = (direction === 'outputVariables' ? snapshot.definition.outputVariables : snapshot.definition.inoutputVariables)?.[index]?.value
@@ -68,8 +69,33 @@ export const useOperationResultStore = defineStore('operationResults', () => {
     if (matches.length !== 1) {
       return
     }
-    const returned = matches[0].value
-    const element = childLocator.length === 0 ? returned : resolveOperationLocator(returned, childLocator)
+    let element = matches[0].value
+    let defined = definedVariable
+    // Walk both trees: collections identify children by name, lists by position.
+    for (let offset = 0; offset < childLocator.length; offset += 2) {
+      const [segment, childIndex] = childLocator.slice(offset, offset + 2)
+      if (segment !== 'value' || typeof childIndex !== 'number'
+        || !Array.isArray(defined?.value) || !Array.isArray(element?.value)) {
+        return
+      }
+      const child = defined.value[childIndex] as OperationResultElement | undefined
+      if (!child) {
+        return
+      }
+      if (defined.modelType === 'SubmodelElementCollection') {
+        const candidates = (element.value as OperationResultElement[]).filter(item => item.idShort === child.idShort)
+        const definitions = (defined.value as OperationResultElement[]).filter(item => item.idShort === child.idShort)
+        if (!child.idShort || candidates.length !== 1 || definitions.length !== 1) {
+          return
+        }
+        element = candidates[0]
+      } else if (defined.modelType === 'SubmodelElementList') {
+        element = element.value[childIndex] as OperationResultElement
+      } else {
+        return
+      }
+      defined = child
+    }
     if (!element) {
       return
     }

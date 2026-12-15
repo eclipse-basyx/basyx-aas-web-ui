@@ -33,7 +33,7 @@
   import type { RecordColumn } from '@/utils/AAS/RecordTableUtils'
   import { useOperationRecordMetadata } from '@/composables/AAS/OperationRecordMetadata'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
-  import { operationRecordTable, operationResultRows } from '@/utils/AAS/OperationResultUtils'
+  import { operationRecordTable, operationResultRows, recordFieldKey } from '@/utils/AAS/OperationResultUtils'
 
   const props = defineProps<{ element: OperationResultElement, operationPath?: string }>()
   const { nameToDisplay } = useReferableUtils()
@@ -50,7 +50,7 @@
     }
     return name
   })
-  const returnedTable = computed(() => operationRecordTable(props.element))
+  const returnedTable = computed(() => operationRecordTable(props.element, undefined, false))
   const { units, notice: metadataNotice, schema } = useOperationRecordMetadata(
     () => props.operationPath,
     () => props.element.idShort === 'Records' && props.element.modelType === 'SubmodelElementCollection'
@@ -60,8 +60,8 @@
   const recordTable = computed(() => operationRecordTable(props.element, schema.value))
   const recordColumns = computed<RecordColumn[]>(() => [
     { key: 'record', title: 'Record' },
-    ...(recordTable.value?.fields ?? []).map((field, index) => ({
-      key: `field${index}`,
+    ...(recordTable.value?.fields ?? []).map(field => ({
+      key: recordFieldKey(field.idShort!),
       title: `${nameToDisplay(field)}${recordTable.value?.undeclaredFields.includes(field.idShort ?? '') ? ' (undeclared)' : ''}`,
       valueType: field.valueType, unit: units.value[field.idShort ?? ''],
     })),

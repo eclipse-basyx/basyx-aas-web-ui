@@ -470,6 +470,7 @@ SPDX-License-Identifier: MIT
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import {
+    canonicalTreeElementJson,
     createOperationPersistenceBoundary,
     getOperationChildCollectionKey,
     isOperationOwnedNode,
@@ -1048,7 +1049,12 @@ SPDX-License-Identifier: MIT
     element.parent = parent
     element.path = `${operationPath}#${fragment}`
     element.selectionKey = element.path
-    element.persistence = createOperationPersistenceBoundary(operationPath, locator, element)
+    element.persistence = createOperationPersistenceBoundary(
+      operationPath,
+      locator,
+      element,
+      parent?.persistence?.kind === 'operation' ? parent.persistence.operationJson : canonicalTreeElementJson(parent),
+    )
 
     if (directVariable) {
       element.operationVariableDirection = directVariable.direction

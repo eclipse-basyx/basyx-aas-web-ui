@@ -115,7 +115,7 @@ export function useSMEHandling () {
         console.warn(`Resolving Operation fragment '${operationFragment}' failed!`)
         return failResponse
       }
-      smOrSme = decorateResolvedOperationNode(resolved, smePath, locator)
+      smOrSme = decorateResolvedOperationNode(resolved, smePath, locator, smOrSme)
     } else {
       smOrSme.path = smePath
       smOrSme.selectionKey = smePath

@@ -34,8 +34,8 @@ export function recordColumnKind (column: RecordColumn): 'number' | 'time' | 'te
   return 'text'
 }
 
-function comparable (value: string, column: RecordColumn): string | number | bigint | undefined {
-  if (value === '(no value)') {
+function comparable (value: string | undefined, column: RecordColumn): string | number | bigint | undefined {
+  if (value == null) {
     return
   }
   const kind = recordColumnKind(column)
@@ -81,7 +81,10 @@ export function filterRecordRows (rows: RecordRow[], columns: RecordColumn[], se
       if (!column || recordFilterError(filter, columns)) {
         return false
       }
-      const raw = row[filter.key] ?? ''
+      const raw = row[filter.key]
+      if (raw == null) {
+        return false
+      }
       if (filter.operator === 'contains') {
         return raw.toLocaleLowerCase().includes(filter.value.toLocaleLowerCase())
       }
@@ -109,8 +112,8 @@ export function sortRecordRows (rows: RecordRow[], columns: RecordColumn[], sort
       if (!column) {
         continue
       }
-      const a = comparable(left[rule.key] ?? '', column)
-      const b = comparable(right[rule.key] ?? '', column)
+      const a = comparable(left[rule.key], column)
+      const b = comparable(right[rule.key], column)
       if (a === undefined || b === undefined) {
         if (a !== b) {
           return a === undefined ? 1 : -1
@@ -145,7 +148,7 @@ export function recordsCsv (rows: RecordRow[], columns: RecordColumn[], includeH
   for (const row of rows) {
     lines.push(columns.map(column => {
       const value = row[column.key] ?? ''
-      return csvCell(value === '(no value)' ? '' : value, recordColumnKind(column) === 'number' && comparable(value, column) !== undefined)
+      return csvCell(value, recordColumnKind(column) === 'number' && comparable(value, column) !== undefined)
     }).join(','))
   }
   return `\uFEFF${lines.join('\r\n')}\r\n`
