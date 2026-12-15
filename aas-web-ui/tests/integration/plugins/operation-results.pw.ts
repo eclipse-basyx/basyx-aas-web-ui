@@ -3,21 +3,19 @@
 // SPDX-License-Identifier: MIT
 
 import { expect, test } from '@playwright/test'
+import { isElement, isSubmodel, routeBackend, useTestInfrastructure } from '../backendRoutes'
 
 test.beforeEach(async ({ page }) => {
   const operation = { modelType: 'Operation', idShort: 'ReadRecords', inputVariables: [], outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }], inoutputVariables: [] }
-  await page.route('**/config/basyx-infra.yml', route => route.fulfill({
-    contentType: 'text/yaml',
-    body: 'infrastructures:\n  default: test\n  test:\n    name: Results test\n    template: mono-all\n    security:\n      type: none\n    components:\n      aasEnvironment:\n        baseUrl: "http://localhost:8081"\n',
-  }))
-  await page.route(url => url.pathname.startsWith('/submodels/') && url.pathname.split('/').length === 3, async route => {
+  await useTestInfrastructure(page)
+  await routeBackend(page, isSubmodel, async route => {
     const response = await route.fetch()
     const submodel = await response.json()
     submodel.submodelElements = [...(submodel.submodelElements ?? []).filter((element: { idShort: string }) => element.idShort !== 'ReadRecords'), operation]
     await route.fulfill({ json: submodel })
   })
-  await page.route('**/submodel-elements/ReadRecords', route => route.fulfill({ json: operation }))
-  await page.route('**/submodel-elements/ReadRecords/invoke-async', route => route.fulfill({ status: 405 }))
+  await routeBackend(page, isElement('ReadRecords'), route => route.fulfill({ json: operation }))
+  await routeBackend(page, isElement('ReadRecords', '/invoke-async'), route => route.fulfill({ status: 405 }))
 })
 
 test('ReadRecords results survive tree navigation and paginate without persistence', async ({ page }) => {
@@ -26,10 +24,10 @@ test('ReadRecords results survive tree navigation and paginate without persisten
     { modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double' },
     { modelType: 'Property', idShort: 'Humidity', valueType: 'xs:double' },
   ]
-  await page.route('**/submodel-elements/Metadata', route => route.fulfill({
+  await routeBackend(page, isElement('Metadata'), route => route.fulfill({
     json: { modelType: 'SubmodelElementCollection', idShort: 'Metadata', value: [{ modelType: 'SubmodelElementCollection', idShort: 'Record', value: schema }] },
   }))
-  await page.route('**/submodel-elements/ReadRecords/invoke', route => route.fulfill({
+  await routeBackend(page, isElement('ReadRecords', '/invoke'), route => route.fulfill({
     json: { executionState: 'Completed', success: true, outputArguments: [{ value: {
       modelType: 'SubmodelElementCollection', idShort: 'Records',
       value: Array.from({ length: 25 }, (_, index) => ({
@@ -82,7 +80,12 @@ test('ReadRecords results survive tree navigation and paginate without persisten
   await page.getByRole('combobox', { name: 'Column 1', exact: true }).press('ArrowDown')
   await page.getByRole('option', { name: 'Temperature', exact: true }).click()
   await page.getByRole('combobox', { name: 'Operator 1', exact: true }).press('ArrowDown')
-  await page.getByRole('option', { name: 'is greater than or equal to', exact: true }).click()
+  await page.getByRole('option', { name: '≥ is greater than or equal to', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Operator 1', exact: true })).toHaveValue('≥ is greater than or equal to')
+  // The selected operator must be readable without reopening the menu.
+  const selectedOperator = page.locator('.v-select__selection-text', { hasText: '≥ is greater than or equal to' })
+  await expect(selectedOperator).toBeVisible()
+  expect(await selectedOperator.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.getByRole('textbox', { name: 'Value 1', exact: true }).fill('40')
   await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
   await expect(rows).toHaveCount(5)
@@ -130,7 +133,7 @@ test('sparse metric records keep the column table and export empty cells for mis
     { modelType: 'Property', idShort: 'node_memory_MemTotal_bytes', valueType: 'xs:double' },
     { modelType: 'Property', idShort: 'node_network_transmit_bytes_rate5m', valueType: 'xs:double' },
   ]
-  await page.route('**/submodel-elements/Metadata', route => route.fulfill({
+  await routeBackend(page, isElement('Metadata'), route => route.fulfill({
     json: { modelType: 'SubmodelElementCollection', idShort: 'Metadata', value: [{ modelType: 'SubmodelElementCollection', idShort: 'Record', value: schema }] },
   }))
   const records = Array.from({ length: 25 }, (_, index) => ({
@@ -140,8 +143,8 @@ test('sparse metric records keep the column table and export empty cells for mis
       { modelType: 'Property', idShort: index % 2 === 0 ? 'node_load1' : 'node_network_transmit_bytes_rate5m', valueType: 'xs:double', value: index % 2 === 0 ? '0.17' : '141783.53703703705' },
     ],
   }))
-  await page.route('**/submodel-elements/ReadRecords/invoke-async', route => route.fulfill({ status: 405 }))
-  await page.route('**/submodel-elements/ReadRecords/invoke', route => route.fulfill({
+  await routeBackend(page, isElement('ReadRecords', '/invoke-async'), route => route.fulfill({ status: 405 }))
+  await routeBackend(page, isElement('ReadRecords', '/invoke'), route => route.fulfill({
     json: { executionState: 'Completed', success: true, outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: records } }] },
   }))
   await page.goto('/', { waitUntil: 'networkidle' })
@@ -174,4 +177,39 @@ test('sparse metric records keep the column table and export empty cells for mis
   const csv = Buffer.concat(chunks).toString('utf8')
   expect(csv).toContain('"Record002","2026-11-24T09:05:00.000Z","","","","141783.53703703705"')
   expect(csv).not.toContain('(no value)')
+})
+
+test('pagination keeps Previous and Next usable in narrow result panels', async ({ page }) => {
+  const field = { modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double' }
+  await routeBackend(page, isElement('Metadata'), route => route.fulfill({ status: 404, json: {} }))
+  await routeBackend(page, isElement('ReadRecords', '/invoke'), route => route.fulfill({
+    json: { executionState: 'Completed', success: true, outputArguments: [{ value: {
+      modelType: 'SubmodelElementCollection', idShort: 'Records',
+      value: Array.from({ length: 125 }, (_, index) => ({ modelType: 'SubmodelElementCollection', idShort: `Record${index + 1}`, value: [{ ...field, value: String(index) }] })),
+    } }] },
+  }))
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.getByText('SensorExampleAAS', { exact: true }).first().click()
+  await page.getByText('TimeSeries', { exact: true }).first().click()
+  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await expect(page.getByLabel('Records (125)', { exact: true })).toBeVisible()
+  const panel = page.locator('.operation-records')
+  for (const width of [320, 328, 700]) {
+    await panel.evaluate((element, value) => {
+      (element as HTMLElement).style.width = `${value}px`
+    }, width)
+    await expect(page.getByRole('button', { name: 'First page' })).toHaveCount(width < 480 ? 0 : 1)
+    const bounds = (await panel.boundingBox())!
+    for (const name of ['Previous page', 'Next page']) {
+      const button = page.getByRole('button', { name, exact: true })
+      await expect(button).toBeVisible()
+      await expect.poll(async () => {
+        const box = (await button.boundingBox())!
+        return box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width
+      }).toBe(true)
+    }
+  }
+  await page.getByRole('button', { name: 'Next page', exact: true }).click()
+  await expect(page.getByText('11–20 of 125 records', { exact: true })).toBeVisible()
 })

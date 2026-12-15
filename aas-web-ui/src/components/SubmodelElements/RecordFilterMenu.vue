@@ -34,11 +34,11 @@
           />
 
           <v-row dense>
-            <v-col cols="6">
+            <v-col cols="12">
               <v-select v-model="filter.operator" :items="operators(filter.key)" :label="`Operator ${index + 1}`" />
             </v-col>
 
-            <v-col cols="6">
+            <v-col cols="12">
               <v-text-field
                 v-model="filter.value"
                 :error-messages="filter.value ? recordFilterError(filter, columns) : []"
@@ -90,14 +90,23 @@
     if (value) draft.value = props.filters.map(filter => ({ ...filter }))
   })
 
+  watch(() => props.columns, (columns, previous) => {
+    draft.value = draft.value.filter(filter => {
+      const before = previous.find(column => column.key === filter.key)
+      const after = columns.find(column => column.key === filter.key)
+      return before && after && before.valueType === after.valueType
+    })
+  })
+
   function operators (key: string) {
     const column = props.columns.find(column => column.key === key)
-    const equality = [{ title: 'is equal to', value: 'eq' }, { title: 'is not equal to', value: 'ne' }]
+    // Lead with the symbol so a truncated selection still distinguishes > from ≥.
+    const equality = [{ title: '= is equal to', value: 'eq' }, { title: '≠ is not equal to', value: 'ne' }]
     if (!column || recordColumnKind(column) === 'text') return [{ title: 'contains', value: 'contains' }, ...equality]
     return [
       ...equality,
-      { title: 'is greater than', value: 'gt' }, { title: 'is greater than or equal to', value: 'gte' },
-      { title: 'is less than', value: 'lt' }, { title: 'is less than or equal to', value: 'lte' },
+      { title: '> is greater than', value: 'gt' }, { title: '≥ is greater than or equal to', value: 'gte' },
+      { title: '< is less than', value: 'lt' }, { title: '≤ is less than or equal to', value: 'lte' },
     ]
   }
 

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <div>
+  <div ref="root" class="operation-records">
     <div class="d-flex flex-wrap align-center ga-2 mb-4">
       <div :aria-label="`${title} (${rows.length})`" class="text-title-small">
         {{ title }} <v-chip class="ml-2" color="primary" size="x-small">{{ rows.length }}</v-chip>
@@ -103,7 +103,7 @@
       </template>
 
       <template v-for="column in visibleColumns" :key="column.key" #[`item.${column.key}`]="{ item }">
-        <span v-if="item[column.key] === '(no value)'" aria-label="No value" class="text-medium-emphasis">—</span>
+        <span v-if="item[column.key] == null" aria-label="No value" class="text-medium-emphasis">—</span>
         <span v-else>{{ item[column.key] }}</span>
       </template>
 
@@ -131,14 +131,15 @@
         variant="outlined"
       />
 
-      <v-pagination
-        v-model="page"
-        color="primary"
-        :length="pageCount"
-        show-first-last-page
-        size="small"
-        :total-visible="5"
-      />
+      <div class="records-pager">
+        <v-pagination
+          v-model="page"
+          color="primary"
+          :length="pageCount"
+          :show-first-last-page="!narrow"
+          size="small"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -148,6 +149,8 @@
   import { filterRecordRows, recordColumnKind, sortRecordRows } from '@/utils/AAS/RecordTableUtils'
 
   const props = defineProps<{ title: string, columns: RecordColumn[], rows: RecordRow[] }>()
+  const root = ref<HTMLElement>()
+  const panelWidth = ref(Number.POSITIVE_INFINITY)
   const search = ref<string | null>('')
   const filters = ref<RecordFilter[]>([])
   const selectedKeys = ref(props.columns.map(column => column.key))
@@ -166,7 +169,9 @@
   const pageRows = computed(() => sortedRows.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
   const startRow = computed(() => sortedRows.value.length > 0 ? (page.value - 1) * pageSize.value + 1 : 0)
   const endRow = computed(() => Math.min(page.value * pageSize.value, sortedRows.value.length))
-  const schema = computed(() => JSON.stringify(props.columns.map(column => [column.key, column.title, column.valueType])))
+  // First/last shortcuts need four extra pagination slots; keep Previous/Next usable in narrow panels.
+  const narrow = computed(() => panelWidth.value < 480)
+  const schema = computed(() => JSON.stringify(props.columns.map(column => [column.key, column.valueType])))
   const fieldTypes = computed(() => {
     const groups = new Map<string, string[]>()
     for (const column of visibleColumns.value) {
@@ -181,12 +186,25 @@
   watch([search, filters, pageSize, sortBy, () => props.rows], () => {
     page.value = 1
   }, { deep: true })
-  watch(schema, () => {
-    selectedKeys.value = props.columns.map(column => column.key)
-    filters.value = []
-    sortBy.value = defaultSort()
+  watch(schema, (_current, previousSchema) => {
+    // Late metadata may reorder or add columns; keep state for fields whose identity and type are unchanged.
+    const previous = new Map<string, string | undefined>(JSON.parse(previousSchema))
+    const unchanged = (key: string) => props.columns.some(column => column.key === key && previous.has(key) && previous.get(key) === column.valueType)
+    selectedKeys.value = props.columns.filter(column => !previous.has(column.key) || selectedKeys.value.includes(column.key)).map(column => column.key)
+    filters.value = filters.value.filter(filter => unchanged(filter.key))
+    sortBy.value = sortBy.value.some(rule => unchanged(rule.key)) ? sortBy.value.filter(rule => unchanged(rule.key)) : defaultSort()
     page.value = 1
   })
+
+  let resizeObserver: ResizeObserver | undefined
+  onMounted(() => {
+    if (!root.value || typeof ResizeObserver === 'undefined') return
+    resizeObserver = new ResizeObserver(([entry]) => {
+      panelWidth.value = entry.contentRect.width
+    })
+    resizeObserver.observe(root.value)
+  })
+  onBeforeUnmount(() => resizeObserver?.disconnect())
 
   function clearSearchAndFilters (): void {
     search.value = ''
@@ -200,6 +218,11 @@
 </script>
 
 <style scoped>
+  .records-pager {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
   .records-table :deep(th) {
     background: rgb(var(--v-theme-surface-light));
     white-space: nowrap;
