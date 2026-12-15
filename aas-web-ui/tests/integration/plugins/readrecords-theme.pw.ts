@@ -5,6 +5,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { isElement, isSubmodel, routeBackend, useTestInfrastructure } from '../backendRoutes'
+import { openTimeSeriesElement, selectTreeNode } from '../treeNavigation'
 
 const timespan = {
   idShort: 'Timespan', modelType: 'Range', valueType: 'xs:dateTime',
@@ -26,10 +27,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function openOperation (page: Page): Promise<void> {
-  await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByText('SensorExampleAAS', { exact: true }).first().click()
-  await page.getByText('TimeSeries', { exact: true }).first().click()
-  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await openTimeSeriesElement(page, 'ReadRecords')
   await expect(page).toHaveURL(/ReadRecords/)
 }
 
@@ -127,7 +125,7 @@ test('Timespan Range uses the shared picker and submits min/max without rewritin
   // Re-selecting fetches a fresh copy of the same Operation; the cleared draft must stay blank and blocked.
   await page.getByText('ReadRecords', { exact: true }).first().click()
   await expect(page).not.toHaveURL(/ReadRecords/)
-  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await selectTreeNode(page, 'ReadRecords')
   await expect(page.getByRole('button', { name: 'execute', exact: true })).toBeDisabled()
   await expect(page.locator('.calendar-marker')).toHaveCount(0)
   expect(inputs).toHaveLength(2)
