@@ -364,3 +364,24 @@ describe('inline time combobox', () => {
     expect(wrapper.emitted('update:model-value')!.at(-1)).toEqual(['01'])
   })
 })
+
+describe('ReadRecordsRangePicker review regressions', () => {
+  it('names the heading and region after the edited argument', async () => {
+    const wrapper = await picker()
+    await wrapper.setProps({ label: 'SecondTimespan' })
+    expect(element('.range-summary-label').text()).toBe('SecondTimespan')
+    expect(document.querySelector('[role="region"][aria-label="Select SecondTimespan"]')).toBeTruthy()
+  })
+
+  it('does not change a time component when the page is scrolled over it', async () => {
+    const wrapper = await picker()
+    const hour = element('[aria-label="Start hour"]')
+    const before = (hour.element as HTMLInputElement).value
+    const wheel = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })
+    hour.element.dispatchEvent(wheel)
+    await nextTick()
+    expect((hour.element as HTMLInputElement).value).toBe(before)
+    expect(wheel.defaultPrevented).toBe(false)
+    expect(wrapper.emitted('update-range')).toBeUndefined()
+  })
+})

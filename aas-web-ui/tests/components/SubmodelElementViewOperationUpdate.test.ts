@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchSme: vi.fn(),
   mutateOperation: vi.fn(),
   reloadTree: vi.fn(),
-  rangeFor: vi.fn<(key: string) => { min: string, max: string } | undefined>(() => undefined),
+  draftFor: vi.fn<(key: string) => { min: string | null, max: string | null, incomplete: boolean } | undefined>(() => undefined),
   selectedNode: null as any,
 }))
 
@@ -45,7 +45,7 @@ vi.mock('@/store/NavigationStore', () => ({
 }))
 
 vi.mock('@/store/OperationInputStore', () => ({
-  useOperationInputStore: () => ({ rangeFor: mocks.rangeFor, setRange: vi.fn(), clearRange: vi.fn() }),
+  useOperationInputStore: () => ({ draftFor: mocks.draftFor, setDraft: vi.fn(), clearDraft: vi.fn() }),
 }))
 
 vi.mock('@/composables/AAS/OperationTreeMutation', () => ({
@@ -116,7 +116,7 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
       '/operations/op',
       ['inputVariables', 0, 'value'],
     )
-    mocks.rangeFor.mockReturnValue({ min: '2026-05-05T00:00:00.000Z', max: '2026-05-09T00:00:00.000Z' })
+    mocks.draftFor.mockReturnValue({ min: '2026-05-05T00:00:00.000Z', max: '2026-05-09T00:00:00.000Z', incomplete: false })
     const slotStub = { template: '<div><slot /></div>' }
     const wrapper = mount(SubmodelElementView, {
       global: {
@@ -138,7 +138,7 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
     })
     await flushPromises()
 
-    expect(mocks.rangeFor).toHaveBeenCalledWith('/operations/op#/inputVariables/0/value')
+    expect(mocks.draftFor).toHaveBeenCalledWith('/operations/op#/inputVariables/0/value')
     expect(wrapper.get('[data-testid="range"]').text()).toBe('2026-05-05T00:00:00.000Z|2026-05-09T00:00:00.000Z')
     wrapper.unmount()
   })

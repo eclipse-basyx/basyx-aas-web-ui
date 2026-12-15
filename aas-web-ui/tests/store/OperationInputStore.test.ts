@@ -12,36 +12,42 @@ describe('OperationInputStore', () => {
   })
 
   const key = '/operations/op#/inputVariables/0/value'
-  const range = { min: '2026-05-05T00:00:00.000Z', max: '2026-05-09T00:00:00.000Z' }
+  const range = { min: '2026-05-05T00:00:00.000Z', max: '2026-05-09T00:00:00.000Z', incomplete: false }
 
   it('returns undefined for an unknown key', () => {
     const store = useOperationInputStore()
-    expect(store.rangeFor(key)).toBeUndefined()
+    expect(store.draftFor(key)).toBeUndefined()
   })
 
-  it('stores and returns a range by key', () => {
+  it('stores and returns a draft by key', () => {
     const store = useOperationInputStore()
-    store.setRange(key, range)
-    expect(store.rangeFor(key)).toEqual(range)
+    store.setDraft(key, range)
+    expect(store.draftFor(key)).toEqual(range)
+  })
+
+  it('keeps incomplete drafts together with their missing bounds', () => {
+    const store = useOperationInputStore()
+    store.setDraft(key, { min: null, max: null, incomplete: true })
+    expect(store.draftFor(key)).toEqual({ min: null, max: null, incomplete: true })
   })
 
   it('keeps entries isolated per key', () => {
     const store = useOperationInputStore()
-    store.setRange(key, range)
-    expect(store.rangeFor('/operations/other#/inputVariables/0/value')).toBeUndefined()
+    store.setDraft(key, range)
+    expect(store.draftFor('/operations/other#/inputVariables/0/value')).toBeUndefined()
   })
 
-  it('clears a stored range', () => {
+  it('clears a stored draft', () => {
     const store = useOperationInputStore()
-    store.setRange(key, range)
-    store.clearRange(key)
-    expect(store.rangeFor(key)).toBeUndefined()
+    store.setDraft(key, range)
+    store.clearDraft(key)
+    expect(store.draftFor(key)).toBeUndefined()
   })
 
-  it('clearRange is a no-op for an unknown key', () => {
+  it('clearDraft is a no-op for an unknown key', () => {
     const store = useOperationInputStore()
-    store.setRange(key, range)
-    store.clearRange('/operations/missing#/inputVariables/0/value')
-    expect(store.rangeFor(key)).toEqual(range)
+    store.setDraft(key, range)
+    store.clearDraft('/operations/missing#/inputVariables/0/value')
+    expect(store.draftFor(key)).toEqual(range)
   })
 })

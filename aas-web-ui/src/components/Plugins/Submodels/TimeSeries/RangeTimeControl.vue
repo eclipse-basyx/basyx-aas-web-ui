@@ -23,7 +23,6 @@
           @focus="selectText"
           @input="typeValue"
           @keydown.stop="onKeydown"
-          @wheel.prevent="onWheel"
         >
 
         <v-btn
@@ -122,12 +121,6 @@
     scroller.value?.scrollToIndex(highlighted.value)
   }
 
-  function onWheel (event: WheelEvent): void {
-    if (props.disabled || !event.deltaY) return
-    const index = Math.max(0, options.value.indexOf(canonical.value))
-    emit('update:model-value', options.value[Math.max(0, Math.min(options.value.length - 1, index + Math.sign(event.deltaY)))]!)
-  }
-
   function onKeydown (event: KeyboardEvent): void {
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -176,7 +169,7 @@
   outline: 0;
   box-shadow: none;
   background: transparent;
-  color: var(--range-accent, rgb(var(--v-theme-primary)));
+  color: rgb(var(--v-theme-on-surface));
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -185,5 +178,5 @@
 .range-time-chevron { min-width: 24px; padding: 0; color: rgba(var(--v-theme-on-surface), 0.6); }
 .range-time-options { background: rgb(var(--v-theme-surface)); min-width: 72px; padding: 4px 0; border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); border-radius: 4px; }
 .range-time-option { text-align: center; font-variant-numeric: tabular-nums; color: rgb(var(--v-theme-on-surface)); letter-spacing: normal; }
-.range-time-option:hover, .range-time-option.selected { background: rgba(var(--v-theme-primary), 0.12); color: rgb(var(--v-theme-primary)); }
+.range-time-option:hover, .range-time-option.selected { background: rgba(var(--v-theme-primary), 0.12); color: var(--range-strong, rgb(var(--v-theme-on-surface))); }
 </style>

@@ -295,7 +295,7 @@ SPDX-License-Identifier: MIT
   const rangeObjectForDisplay = computed(() => {
     const node = submodelElementData.value
     if (!node || node.modelType !== 'Range' || !isTimespanRange(node)) return node
-    const storedRange = typeof node.path === 'string' ? operationInputStore.rangeFor(node.path) : undefined
+    const storedRange = typeof node.path === 'string' ? operationInputStore.draftFor(node.path) : undefined
     return storedRange ? { ...node, min: storedRange.min, max: storedRange.max } : node
   })
   const pendingOperationValueUpdates = new Map<string, string>()

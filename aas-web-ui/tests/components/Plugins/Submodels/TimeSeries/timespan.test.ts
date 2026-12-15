@@ -3,34 +3,32 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { dateTimeTimespan } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+import { TIMESPAN_SEMANTIC_ID, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
 
-describe('Timespan date/time boundaries', () => {
-  it('uses the exact selected minutes in either order, including the same day', () => {
-    const first = { date: '2026-11-24', time: '09:15' }
-    const second = { date: '2026-11-24', time: '17:45' }
-    const expected = { min: new Date('2026-11-24T09:15').toISOString(), max: new Date('2026-11-24T17:45').toISOString() }
-    expect(dateTimeTimespan(first, second)).toEqual(expected)
-    expect(dateTimeTimespan(second, first)).toEqual(expected)
-    expect(dateTimeTimespan(first, first)).toEqual({ min: expected.min, max: expected.min })
+function range (min: unknown, max: unknown) {
+  return {
+    modelType: 'Range', valueType: 'xs:dateTime', min, max,
+    semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: TIMESPAN_SEMANTIC_ID }] },
+  }
+}
+
+describe('timespanHasBounds', () => {
+  it('accepts a real selected interval', () => {
+    expect(timespanHasBounds(range('2026-11-24T09:00:00Z', '2026-11-24T11:00:00.999Z'))).toBe(true)
   })
 
-  it.each(['24:00', '09:60', '09:15:30'])('rejects unsupported clock value %s', time => {
-    expect(() => dateTimeTimespan({ date: '2026-11-24', time }, { date: '2026-11-24', time: '12:00' })).toThrow('valid local time')
+  it.each([
+    ['0001-01-01T00:00:00Z', '9999-12-31T23:59:59Z'],
+    ['0001-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999Z'],
+    ['0001-01-01T00:00:00.000Z', '2026-11-24T11:00:00Z'],
+    ['2026-11-24T09:00:00Z', '9999-12-31T23:59:59.999999Z'],
+  ])('treats placeholder bound %s → %s as unselected', (min, max) => {
+    expect(timespanHasBounds(range(min, max))).toBe(false)
   })
 
-  it('converts valid times across DST and rejects a time skipped by the clocks', () => {
-    const originalTimezone = process.env.TZ
-    process.env.TZ = 'Europe/Berlin'
-    try {
-      expect(dateTimeTimespan({ date: '2026-03-29', time: '01:30' }, { date: '2026-03-29', time: '03:30' })).toEqual({ min: '2026-03-29T00:30:00.000Z', max: '2026-03-29T01:30:00.000Z' })
-      expect(() => dateTimeTimespan({ date: '2026-03-29', time: '02:30' }, { date: '2026-03-29', time: '03:30' })).toThrow('clocks change')
-    } finally {
-      if (originalTimezone === undefined) {
-        delete process.env.TZ
-      } else {
-        process.env.TZ = originalTimezone
-      }
-    }
+  it('rejects missing, reversed and non-Timespan ranges', () => {
+    expect(timespanHasBounds(range(null, '2026-11-24T11:00:00Z'))).toBe(false)
+    expect(timespanHasBounds(range('2026-11-25T00:00:00Z', '2026-11-24T00:00:00Z'))).toBe(false)
+    expect(timespanHasBounds({ ...range('2026-11-24T09:00:00Z', '2026-11-24T11:00:00Z'), semanticId: undefined })).toBe(false)
   })
 })

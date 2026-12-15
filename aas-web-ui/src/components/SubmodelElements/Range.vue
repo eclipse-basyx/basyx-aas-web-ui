@@ -10,8 +10,18 @@ SPDX-License-Identifier: MIT
       <v-list-item-title class="text-title-small mt-2">{{ 'Range: ' }}</v-list-item-title>
     </v-list-item>
 
-    <TimespanRangeInput v-if="isTimespanRange(rangeObject)" :is-editable="false" :range-object="rangeObject" />
-    <div v-if="isTimespanRange(rangeObject)" class="text-body-small mt-2">Select the ReadRecords operation to choose a timespan and execute it.</div>
+    <div v-if="isTimespanRange(rangeObject)" class="px-1" role="status">
+      <!-- Show the stored lexical bounds unchanged, including fractions and offsets. -->
+      <div v-if="timespanHasBounds(rangeObject)" class="text-body-medium">
+        <span>{{ rangeObject.min }}</span> → <span>{{ rangeObject.max }}</span>
+      </div>
+
+      <div v-else class="text-body-medium text-medium-emphasis">No timespan selected</div>
+
+      <div v-if="owningOperationName" class="text-body-small mt-2">
+        Select the {{ owningOperationName }} Operation to choose a timespan and execute it.
+      </div>
+    </div>
 
     <v-card v-else-if="rangeObject" class="pt-10 pb-5 px-3" color="elevatedCard">
       <v-range-slider
@@ -33,7 +43,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import { isTimespanRange } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+  import { isTimespanRange, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
 
   const props = defineProps({
@@ -45,6 +55,14 @@ SPDX-License-Identifier: MIT
 
   // Composables
   const { unitSuffix } = useConceptDescriptionHandling()
+
+  // Only Operation-owned ranges can be edited through their owning Operation.
+  const owningOperationName = computed(() => {
+    const persistence = props.rangeObject?.persistence
+    if (persistence?.kind !== 'operation' || typeof persistence.operationPath !== 'string') return ''
+    const idShortPath = decodeURIComponent(persistence.operationPath.split('/submodel-elements/').at(-1) ?? '')
+    return idShortPath.split('.').at(-1) ?? ''
+  })
 
   // Returns the range as an Array [min, max]
   const range = computed(() => {

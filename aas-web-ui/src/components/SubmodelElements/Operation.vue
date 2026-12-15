@@ -49,13 +49,14 @@ SPDX-License-Identifier: MIT
                 v-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value) && variablesEditable"
                 :disabled="!variablesEditable || loading"
                 :end-value="timespanPickerTimestamp(variable.value.max)"
+                :label="nameToDisplay(variable.value) || 'Timespan'"
                 :start-value="timespanPickerTimestamp(variable.value.min)"
-                @editing="rangeEditing = $event"
+                @editing="updateTimespanDraftState(Number(i), variable.value, $event)"
                 @update-range="updateOperationRange({ min: $event.start, max: $event.end }, variable.value, i)"
               />
 
               <div v-else-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value)" class="pa-3" role="status">
-                <div class="text-title-small mb-2">Time range</div>
+                <div class="text-title-small mb-2">{{ nameToDisplay(variable.value) || 'Timespan' }}</div>
 
                 <div v-if="timespanHasBounds(variable.value)">{{ variable.value.min }} → {{ variable.value.max }}</div>
                 <div v-else class="text-medium-emphasis">No timespan selected.</div>
@@ -156,9 +157,10 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { isTimespanRange, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+  import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useNavigationStore } from '@/store/NavigationStore'
-  import { useOperationInputStore } from '@/store/OperationInputStore'
+  import { type TimespanDraft, useOperationInputStore } from '@/store/OperationInputStore'
   import { serializeOperationLocator } from '@/utils/AAS/OperationTreeUtils'
 
   // Stores
@@ -167,6 +169,7 @@ SPDX-License-Identifier: MIT
 
   // Composables
   const { postRequest, getRequest, errorHandler } = useRequestHandling()
+  const { nameToDisplay } = useReferableUtils()
 
   const props = defineProps({
     operationObject: {
@@ -191,10 +194,12 @@ SPDX-License-Identifier: MIT
   ])
   const loading = ref(false)
   const invokeAsynchronously = ref(true)
-  const rangeEditing = ref(false)
-  const rangeIncomplete = computed(() => rangeEditing.value || timespanIncomplete.value)
+  // Drafts of Operations without a repository path stay local to this view.
+  const localTimespanDrafts = ref<Record<string, TimespanDraft>>({})
   const hasTimespanInput = computed(() => localOperationObject.value.inputVariables?.some((variable: any) => isTimespanRange(variable.value)))
-  const timespanIncomplete = computed(() => localOperationObject.value.inputVariables?.some((variable: any) => isTimespanRange(variable.value) && !timespanHasBounds(variable.value)))
+  // Every Timespan argument needs complete, real bounds; one incomplete picker blocks execution.
+  const rangeIncomplete = computed(() => (localOperationObject.value.inputVariables ?? []).some((variable: any, index: number) =>
+    isTimespanRange(variable.value) && (timespanDraft(index)?.incomplete === true || !timespanHasBounds(variable.value))))
   const variablesEditable = computed(() => props.isEditable && props.invocationAvailable)
   let invocationController: AbortController | undefined
   let invocationGeneration = 0
@@ -219,7 +224,6 @@ SPDX-License-Identifier: MIT
 
   // Function to initialize the Operation
   function initOperation (): void {
-    rangeEditing.value = false
     // Create an independent local copy without the circular tree parent links.
     localOperationObject.value = JSON.parse(
       JSON.stringify(props.operationObject, (key, value) => key === 'parent' ? undefined : value),
@@ -236,14 +240,14 @@ SPDX-License-Identifier: MIT
       localOperationObject.value.outputVariables = []
     }
 
-    // Restore any transient timespan selection made earlier this session (not persisted).
+    // Restore transient Timespan drafts made earlier this session (not persisted). The bounds and
+    // their validity are restored together, so a refresh cannot re-enable an old executable range.
     for (const [i, variable] of localOperationObject.value.inputVariables.entries()) {
       if (!isTimespanRange(variable.value)) continue
-      const key = timespanInputKey(i)
-      const storedRange = key ? operationInputStore.rangeFor(key) : undefined
-      if (storedRange) {
-        variable.value.min = storedRange.min
-        variable.value.max = storedRange.max
+      const draft = timespanDraft(i)
+      if (draft) {
+        variable.value.min = draft.min
+        variable.value.max = draft.max
       }
     }
   }
@@ -252,6 +256,32 @@ SPDX-License-Identifier: MIT
     const operationPath = props.operationObject?.path
     if (typeof operationPath !== 'string' || operationPath === '') return undefined
     return `${operationPath}#${serializeOperationLocator(['inputVariables', index, 'value'])}`
+  }
+
+  function timespanDraft (index: number): TimespanDraft | undefined {
+    const key = timespanInputKey(index)
+    return key ? operationInputStore.draftFor(key) : localTimespanDrafts.value[String(index)]
+  }
+
+  function saveTimespanDraft (index: number, draft: TimespanDraft): void {
+    const key = timespanInputKey(index)
+    if (key) operationInputStore.setDraft(key, draft)
+    else localTimespanDrafts.value = { ...localTimespanDrafts.value, [String(index)]: draft }
+  }
+
+  function clearTimespanDraft (index: number): void {
+    const key = timespanInputKey(index)
+    if (key) operationInputStore.clearDraft(key)
+    else {
+      const { [String(index)]: _removed, ...rest } = localTimespanDrafts.value
+      localTimespanDrafts.value = rest
+    }
+  }
+
+  function updateTimespanDraftState (index: number, variable: any, incomplete: boolean): void {
+    // An incomplete draft has no executable bounds; keep it with null bounds across refreshes.
+    if (incomplete) saveTimespanDraft(index, { min: null, max: null, incomplete: true })
+    else if (timespanDraft(index)?.incomplete) saveTimespanDraft(index, { min: variable.min ?? null, max: variable.max ?? null, incomplete: false })
   }
 
   function timespanPickerTimestamp (value: unknown): string {
@@ -265,10 +295,7 @@ SPDX-License-Identifier: MIT
         if (variable.value.modelType === 'Range') {
           variable.value.min = null
           variable.value.max = null
-          if (isTimespanRange(variable.value)) {
-            const key = timespanInputKey(i)
-            if (key) operationInputStore.clearRange(key)
-          }
+          if (isTimespanRange(variable.value)) clearTimespanDraft(i)
         } else {
           variable.value.value = null
         }
@@ -677,8 +704,7 @@ SPDX-License-Identifier: MIT
     variable.max = bounds.max
     // Keep the chosen range for this session so the read-only Timespan detail view reflects it.
     // Operation input parameters are transient controls and are intentionally not persisted.
-    const key = timespanInputKey(Number(index))
-    if (key) operationInputStore.setRange(key, bounds)
+    saveTimespanDraft(Number(index), { min: bounds.min, max: bounds.max, incomplete: false })
   }
 
   function updateOperationVariable (e: any, variable: any): void {

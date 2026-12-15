@@ -3,9 +3,14 @@
 // SPDX-License-Identifier: MIT
 
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_TIMESPAN_MAX, DEFAULT_TIMESPAN_MIN, TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+import { TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'
 import Operation from '@/components/SubmodelElements/Operation.vue'
+import { useOperationInputStore } from '@/store/OperationInputStore'
+
+const DEFAULT_TIMESPAN_MIN = '0001-01-01T00:00:00Z'
+const DEFAULT_TIMESPAN_MAX = '9999-12-31T23:59:59Z'
 
 const postRequestMock = vi.fn()
 const getRequestMock = vi.fn()
@@ -30,14 +35,8 @@ vi.mock('@/store/NavigationStore', () => ({
   }),
 }))
 
-const operationInputStoreMock = vi.hoisted(() => ({
-  rangeFor: vi.fn<(key: string) => { min: string, max: string } | undefined>(() => undefined),
-  setRange: vi.fn(),
-  clearRange: vi.fn(),
-}))
-
-vi.mock('@/store/OperationInputStore', () => ({
-  useOperationInputStore: () => operationInputStoreMock,
+vi.mock('@/composables/AAS/ReferableUtils', () => ({
+  useReferableUtils: () => ({ nameToDisplay: (element: { idShort?: string }) => element?.idShort ?? '' }),
 }))
 
 const defaultOperation = {
@@ -63,7 +62,6 @@ const shallowStubs = {
   'ReferenceElement': true,
   'SubmodelElementSummary': true,
   'DescriptionElement': true,
-  'TimespanRangeInput': true,
   'ReadRecordsRangePicker': true,
 }
 
@@ -97,19 +95,26 @@ describe('Operation.vue', () => {
     await wrapper.setProps({ isEditable: false })
     expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(false)
     expect(wrapper.text()).toContain('No timespan selected.')
+    expect(wrapper.text()).toContain('Timespan')
     await wrapper.setProps({ isEditable: true })
     expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(true)
     wrapper.unmount()
   })
-  function readRecordsOperation () {
+  function timespanVariable (idShort: string, min: string, max: string) {
+    return { value: { idShort, modelType: 'Range', valueType: 'xs:dateTime', min, max,
+      semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: TIMESPAN_SEMANTIC_ID }] } } }
+  }
+  function readRecordsOperation (min = DEFAULT_TIMESPAN_MIN, max = DEFAULT_TIMESPAN_MAX) {
     return {
       ...defaultOperation, idShort: 'ReadRecords',
       inputVariables: [
-        { value: { idShort: 'Timespan', modelType: 'Range', valueType: 'xs:dateTime', min: DEFAULT_TIMESPAN_MIN, max: DEFAULT_TIMESPAN_MAX,
-          semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: TIMESPAN_SEMANTIC_ID }] } } },
+        timespanVariable('Timespan', min, max),
         { value: { idShort: 'Fields', modelType: 'Property', valueType: 'xs:string', value: '["rpm"]' } },
       ],
     }
+  }
+  function twoTimespanOperation (min: string, max: string) {
+    return { ...defaultOperation, idShort: 'Compare', inputVariables: [timespanVariable('Timespan', min, max), timespanVariable('SecondTimespan', min, max)] }
   }
 
   it('edits a Timespan Range and prevents execution with an incomplete draft', async () => {
@@ -131,7 +136,7 @@ describe('Operation.vue', () => {
     const args = JSON.parse(postRequestMock.mock.calls[0][1]).inputArguments
     expect(args.map((arg: any) => arg.value.idShort)).toEqual(['Timespan', 'Fields'])
     expect(args[0].value).toMatchObject({ modelType: 'Range', min: bounds.start, max: bounds.end })
-    expect(operation.inputVariables[0]!.value.min).toBe(DEFAULT_TIMESPAN_MIN)
+    expect((operation.inputVariables[0]!.value as { min: string }).min).toBe(DEFAULT_TIMESPAN_MIN)
     vm.clearFields()
     expect(vm.localOperationObject.inputVariables[0].value.min).toBeNull()
     expect(vm.localOperationObject.inputVariables[0].value.max).toBeNull()
@@ -167,24 +172,74 @@ describe('Operation.vue', () => {
     const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
     const bounds = { start: '2026-11-19T11:00:43.815Z', end: '2026-11-25T11:00:43.815Z' }
     picker.vm.$emit('update-range', bounds)
-    expect(operationInputStoreMock.setRange).toHaveBeenCalledWith(
-      `${defaultOperation.path}#/inputVariables/0/value`,
-      { min: bounds.start, max: bounds.end },
-    )
+    expect(useOperationInputStore().draftFor(`${defaultOperation.path}#/inputVariables/0/value`))
+      .toEqual({ min: bounds.start, max: bounds.end, incomplete: false })
     wrapper.unmount()
   })
   it('hydrates the timespan input from the session store on mount', async () => {
-    const stored = { min: '2026-01-02T00:00:00.000Z', max: '2026-01-05T00:00:00.000Z' }
-    operationInputStoreMock.rangeFor.mockReturnValue(stored)
+    const stored = { min: '2026-01-02T00:00:00.000Z', max: '2026-01-05T00:00:00.000Z', incomplete: false }
+    useOperationInputStore().setDraft(`${defaultOperation.path}#/inputVariables/0/value`, stored)
     const wrapper = mountOperation(readRecordsOperation(), true)
     await wrapper.vm.$nextTick()
     const vm = wrapper.vm as any
-    expect(operationInputStoreMock.rangeFor).toHaveBeenCalledWith(`${defaultOperation.path}#/inputVariables/0/value`)
     expect(vm.localOperationObject.inputVariables[0].value.min).toBe(stored.min)
     expect(vm.localOperationObject.inputVariables[0].value.max).toBe(stored.max)
     const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
     expect(picker.props('startValue')).toBe(stored.min)
     expect(picker.props('endValue')).toBe(stored.max)
+    wrapper.unmount()
+  })
+  it('blocks execution while any of several Timespan inputs is incomplete', async () => {
+    const operation = twoTimespanOperation('2026-01-01T00:00:00Z', '2099-12-31T23:59:59Z')
+    const wrapper = mountOperation(operation, true)
+    await wrapper.vm.$nextTick()
+    const vm = wrapper.vm as any
+    const [first, second] = wrapper.findAllComponents({ name: 'ReadRecordsRangePicker' })
+    expect(first!.props('label')).toBe('Timespan')
+    expect(second!.props('label')).toBe('SecondTimespan')
+    first!.vm.$emit('editing', true)
+    second!.vm.$emit('editing', true)
+    second!.vm.$emit('update-range', { start: '2026-12-15T00:00:00.000Z', end: '2026-12-15T23:59:59.999Z' })
+    second!.vm.$emit('editing', false)
+    expect(vm.rangeIncomplete).toBe(true)
+    await vm.executeOperation()
+    expect(postRequestMock).not.toHaveBeenCalled()
+    first!.vm.$emit('update-range', { start: '2026-12-14T00:00:00.000Z', end: '2026-12-14T23:59:59.999Z' })
+    first!.vm.$emit('editing', false)
+    expect(vm.rangeIncomplete).toBe(false)
+    wrapper.unmount()
+  })
+  it('keeps a cleared range blank and blocked after the same Operation is refreshed', async () => {
+    const operation = readRecordsOperation('2026-01-01T00:00:00Z', '2099-12-31T23:59:59Z')
+    const wrapper = mountOperation(operation, true)
+    await wrapper.vm.$nextTick()
+    const vm = wrapper.vm as any
+    wrapper.getComponent({ name: 'ReadRecordsRangePicker' }).vm.$emit('editing', true)
+    await wrapper.setProps({ operationObject: structuredClone(operation) })
+    expect(vm.localOperationObject.inputVariables[0].value.min).toBeNull()
+    expect(wrapper.getComponent({ name: 'ReadRecordsRangePicker' }).props('startValue')).toBe('')
+    expect(vm.rangeIncomplete).toBe(true)
+    await vm.executeOperation()
+    expect(postRequestMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it.each([
+    ['0001-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999Z'],
+    ['0001-01-01T00:00:00Z', '9999-12-31T23:59:59Z'],
+  ])('treats placeholder bounds %s → %s as unselected, also after Escape restores them', async (min, max) => {
+    const wrapper = mountOperation(readRecordsOperation(min, max), true)
+    await wrapper.vm.$nextTick()
+    const vm = wrapper.vm as any
+    expect(vm.rangeIncomplete).toBe(true)
+    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    picker.vm.$emit('update-range', { start: '2026-12-15T00:00:00.000Z', end: '2026-12-15T23:59:59.999Z' })
+    expect(vm.rangeIncomplete).toBe(false)
+    // Escape restores the edit-session snapshot, i.e. the original placeholder bounds.
+    picker.vm.$emit('update-range', { start: min, end: max })
+    picker.vm.$emit('editing', false)
+    expect(vm.rangeIncomplete).toBe(true)
+    await vm.executeOperation()
+    expect(postRequestMock).not.toHaveBeenCalled()
     wrapper.unmount()
   })
   beforeEach(() => {
@@ -194,10 +249,7 @@ describe('Operation.vue', () => {
     dispatchSnackbarMock.mockReset()
     dispatchTriggerAASListReloadMock.mockReset()
     dispatchTriggerTreeviewReloadMock.mockReset()
-    operationInputStoreMock.rangeFor.mockReset()
-    operationInputStoreMock.rangeFor.mockReturnValue(undefined)
-    operationInputStoreMock.setRange.mockReset()
-    operationInputStoreMock.clearRange.mockReset()
+    setActivePinia(createPinia())
 
     postRequestMock.mockResolvedValue(acceptedResponse())
     getRequestMock.mockResolvedValue({
