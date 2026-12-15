@@ -215,7 +215,6 @@ SPDX-License-Identifier: MIT
     validateAutoRefreshSelection,
   } from '@/components/Plugins/Submodels/TimeSeries/autoRefresh'
   import { findExternalSegmentData } from '@/components/Plugins/Submodels/TimeSeries/externalSegment'
-  import { readRecordsOperationPath } from '@/components/Plugins/Submodels/TimeSeries/readRecords'
   import {
     cloneTimeRangeSelection,
     DEFAULT_TIME_RANGE,
@@ -230,7 +229,6 @@ SPDX-License-Identifier: MIT
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useSMEFile } from '@/composables/AAS/SubmodelElements/File'
-  import { useReadRecordsClient } from '@/composables/Client/ReadRecordsClient'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useEnvStore } from '@/store/EnvironmentStore'
   import { useNavigationStore } from '@/store/NavigationStore'
@@ -268,7 +266,6 @@ SPDX-License-Identifier: MIT
   const { valueUrl } = useSMEFile()
   const { checkIdShort, descriptionToDisplay, nameToDisplay } = useReferableUtils()
   const { getRequest, postRequest } = useRequestHandling()
-  const { fetchRecords } = useReadRecordsClient()
 
   const timeSeriesData = ref({} as any) // Object to store the data of the time series smt
   const segments = ref([] as Array<any>) // Array to store the segments of the time series smt
@@ -366,8 +363,6 @@ SPDX-License-Identifier: MIT
   watch([selectedSegment, timeVariable, yVariables], () => {
     invalidatePendingRequest()
   }, { flush: 'sync' })
-
-  watch(timeRangeSelection, invalidatePendingRequest, { deep: true, flush: 'sync' })
 
   onMounted(() => {
     initComponent()
@@ -732,12 +727,6 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    const operationPath = readRecordsOperationPath(props.submodelElementData, selectedSegment.value)
-    if (operationPath) {
-      void fetchOperationRecords(operationPath, range, selection)
-      return
-    }
-
     // get the Endpoint from the selected Segment
     const endpoint = selectedSegment.value.value.find((smc: any) => checkIdShort(smc, 'Endpoint'))?.value
     // get the query from the selected Segment
@@ -777,29 +766,6 @@ SPDX-License-Identifier: MIT
         }
       })
       .finally(() => finishAsyncRequest(requestId))
-  }
-
-  async function fetchOperationRecords (path: string, range: ResolvedTimeRange, selection: TimeRangeSelection): Promise<void> {
-    const fields = yVariables.value.map((variable: any) => variable.idShort)
-    if (fields.length === 0) {
-      return
-    }
-    const requestId = beginAsyncRequest()
-    try {
-      const datasets = await fetchRecords(path, range, fields)
-      if (isCurrentRequest(requestId) && datasets) {
-        applyTimeRange(datasets, selection, { ...range, stopExclusive: true })
-      }
-    } catch (error) {
-      if (isCurrentRequest(requestId)) {
-        navigationStore.dispatchSnackbar({
-          status: true, timeout: 6000, color: 'error', btnColor: 'buttonText',
-          text: error instanceof Error ? error.message : 'Reading time-series records failed.',
-        })
-      }
-    } finally {
-      finishAsyncRequest(requestId)
-    }
   }
 
   function convertInfluxCSVtoArray (

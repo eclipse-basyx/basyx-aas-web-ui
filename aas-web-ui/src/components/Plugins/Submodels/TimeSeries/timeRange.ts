@@ -22,7 +22,6 @@ export type TimeRangeSelection
     mode: 'absolute'
     start: string
     stop: string
-    calendar?: boolean
   }
 
 export type ResolvedTimeRange = {
@@ -32,7 +31,6 @@ export type ResolvedTimeRange = {
   startMs: number
   stopMs: number
   durationMs: number
-  stopExclusive?: boolean
 }
 
 export type TimeSeriesDataPoint = {
@@ -113,15 +111,15 @@ export function validateTimeRangeSelection (selection: unknown): string | null {
     return 'Enter both a start and an end date.'
   }
 
-  const startDate = candidate.calendar ? parseCalendarDate(candidate.start) : parseAbsoluteDate(candidate.start)
-  const stopDate = candidate.calendar ? parseCalendarDate(candidate.stop) : parseAbsoluteDate(candidate.stop)
+  const startDate = parseAbsoluteDate(candidate.start)
+  const stopDate = parseAbsoluteDate(candidate.stop)
   if (!startDate || !stopDate) {
     return 'Enter valid start and end dates.'
   }
 
   const startMs = startDate.getTime()
   const stopMs = stopDate.getTime()
-  if (!candidate.calendar && startMs >= stopMs) {
+  if (startMs >= stopMs) {
     return 'The start date must be before the end date.'
   }
 
@@ -141,16 +139,8 @@ export function resolveTimeRange (
   let stopDate: Date
 
   if (selection.mode === 'absolute') {
-    if (selection.calendar) {
-      const dates = [parseCalendarDate(selection.start)!, parseCalendarDate(selection.stop)!]
-        .toSorted((a, b) => a.getTime() - b.getTime())
-      startDate = dates[0]!
-      stopDate = dates[1]!
-      stopDate.setDate(stopDate.getDate() + 1)
-    } else {
-      startDate = parseAbsoluteDate(selection.start) as Date
-      stopDate = parseAbsoluteDate(selection.stop) as Date
-    }
+    startDate = parseAbsoluteDate(selection.start) as Date
+    stopDate = parseAbsoluteDate(selection.stop) as Date
   } else {
     stopDate = new Date(relativeStop)
     startDate = subtractRelativeTime(stopDate, selection.value, selection.unit)
@@ -171,7 +161,6 @@ export function resolveTimeRange (
     startMs,
     stopMs,
     durationMs,
-    ...(selection.mode === 'absolute' && selection.calendar ? { stopExclusive: true } : {}),
   }
 }
 
@@ -196,8 +185,7 @@ export function filterTimeSeriesData<T extends TimeSeriesDataPoint> (
 ): T[][] {
   return datasets.map(dataset => dataset.filter(point => {
     const timestamp = new Date(point.time).getTime()
-    return Number.isFinite(timestamp) && timestamp >= range.startMs
-      && (range.stopExclusive ? timestamp < range.stopMs : timestamp <= range.stopMs)
+    return Number.isFinite(timestamp) && timestamp >= range.startMs && timestamp <= range.stopMs
   }))
 }
 
