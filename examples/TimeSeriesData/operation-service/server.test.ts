@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { createOperationServer, execute, executeReadRecords } from './server.ts'
 
@@ -32,42 +33,44 @@ test('exposes a reproducible operation failure', () => {
   const args = [...input(), { value: { idShort: 'SimulateError', value: 'true' } }]
   assert.equal(execute(args).success, false)
 })
-test('ReadRecords accepts the two property inputs and returns a named Records collection', () => {
-  const args = [
-    { value: { idShort: 'StartTime', modelType: 'Property', valueType: 'xs:dateTime', value: '2026-11-24T10:00:00+01:00' } },
-    { value: { idShort: 'EndTime', modelType: 'Property', valueType: 'xs:dateTime', value: '2026-11-24T09:05:00Z' } },
-  ]
-  const result = executeReadRecords(args)
-  expectRecords(result, 2)
-  assert.equal(result.outputArguments[0].value.value[0].value[0].idShort, 'time')
-  assert.equal(result.outputArguments[0].value.value[0].value[1].valueType, 'xs:integer')
-  assert.equal(result.outputArguments[0].value.value[0].value[1].value, '20')
-  assert.deepEqual(result.outputArguments[0].value.value[0].value.map(field => field.idShort), [
+const timespan = (min: string, max: string) => [{ value: { idShort: 'Timespan', modelType: 'Range', valueType: 'xs:dateTime', min, max } }]
+
+test('ReadRecords accepts a Timespan Range and returns a named Records collection', () => {
+  const records = recordsOf(executeReadRecords(timespan('2026-11-24T10:00:00+01:00', '2026-11-24T09:05:00Z')), 2)
+  assert.equal(records[0].value[0].idShort, 'time')
+  assert.equal(records[0].value[1].valueType, 'xs:integer')
+  assert.equal(records[0].value[1].value, '20')
+  assert.deepEqual(records[0].value.map(field => field.idShort), [
     'time', 'Temperature', 'Humidity', 'AirQuality', 'rpm', 'pressure', 'vibration',
   ])
-  assert.deepEqual(result.outputArguments[0].value.value[1].value.map(field => field.value), [
+  assert.deepEqual(records[1].value.map(field => field.value), [
     '2026-11-24T09:05:00Z', '21', '46', '435', '1250', '1014', '3',
   ])
-  assert.throws(() => executeReadRecords(args.slice(0, 1)))
-  args[0].value.value = '2026-11-25T00:00:00Z'
-  assert.throws(() => executeReadRecords(args))
-  args[1].value.value = '2026-11-26T00:00:00Z'
-  expectRecords(executeReadRecords(args), 0)
+  assert.throws(() => executeReadRecords([]))
+  assert.throws(() => executeReadRecords(timespan('2026-11-25T00:00:00Z', '2026-11-24T00:00:00Z')))
+  recordsOf(executeReadRecords(timespan('2026-11-25T00:00:00Z', '2026-11-26T00:00:00Z')), 0)
 })
 
-function expectRecords (result: ReturnType<typeof executeReadRecords>, count: number) {
-  assert.equal(result.outputArguments[0].value.idShort, 'Records')
-  assert.equal(result.outputArguments[0].value.modelType, 'SubmodelElementCollection')
-  assert.equal(result.outputArguments[0].value.value.length, count)
+test('the ReadRecords fixture declares the standard Timespan input it accepts', async () => {
+  const operation = JSON.parse(await readFile(new URL('readrecords.json', import.meta.url), 'utf8'))
+  assert.equal(operation.inputVariables.length, 1)
+  assert.equal(operation.inputVariables[0].value.semanticId.keys[0].value, 'https://admin-shell.io/idta/TimeSeries/Timespan/1/1')
+  recordsOf(executeReadRecords(operation.inputVariables), 25)
+})
+
+function recordsOf (result: ReturnType<typeof executeReadRecords>, count: number) {
+  assert.ok(result.success && result.outputArguments)
+  const records = result.outputArguments[0].value
+  assert.equal(records.idShort, 'Records')
+  assert.equal(records.modelType, 'SubmodelElementCollection')
+  assert.equal(records.value.length, count)
+  return records.value
 }
+
 test('returns 25 records at five-minute intervals for pagination', () => {
-  const result = executeReadRecords([
-    { value: { idShort: 'StartTime', modelType: 'Property', valueType: 'xs:dateTime', value: '2026-11-24T09:00:00Z' } },
-    { value: { idShort: 'EndTime', modelType: 'Property', valueType: 'xs:dateTime', value: '2026-11-24T11:00:00Z' } },
-  ])
-  expectRecords(result, 25)
-  assert.equal(result.outputArguments[0].value.value[24].value[0].value, '2026-11-24T11:00:00Z')
-  assert.equal(result.outputArguments[0].value.value[24].value[1].value, '44')
+  const records = recordsOf(executeReadRecords(timespan('2026-11-24T09:00:00Z', '2026-11-24T11:00:00Z')), 25)
+  assert.equal(records[24].value[0].value, '2026-11-24T11:00:00Z')
+  assert.equal(records[24].value[1].value, '44')
 })
 test('HTTP service handles health, successful calls, malformed JSON and unknown routes', async () => {
   const server = createOperationServer()

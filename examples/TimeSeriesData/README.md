@@ -196,12 +196,13 @@ Results belong to the invocation and are not written back into the submodel.
 The unmodified UI may only show a summary for the Range and the result list;
 the example provides a reproducible backend for improving those renderers.
 
-`ReadRecords` uses two editable `Property<xs:dateTime>` arguments (`StartTime`
-and `EndTime`) instead of a Range, so it can be tested independently of changes
-to the Range input. Both are prefilled with the full 09:00–11:00 UTC fixture
-interval, returning 25 rows. With 10 items per page, the pages contain 10, 10,
-and 5 records. Initialization upgrades the previous untouched 09:00–09:10
-ReadRecords fixture to this interval; customized definitions are left unchanged.
+`ReadRecords` accepts the standard `Timespan` Range (`xs:dateTime`, semantic ID
+`https://admin-shell.io/idta/TimeSeries/Timespan/1/1`), the same input
+contract used by the Timespan picker, and returns typed records. Its bounds are
+prefilled with the full 09:00–11:00 UTC fixture interval, returning 25 rows.
+With 10 items per page, the pages contain 10, 10, and 5 records. Existing
+definitions are never overwritten; recreate the example volume to pick up a
+changed fixture.
 Its semantic
 ID is `https://admin-shell.io/idta/TimeSeries/ReadRecords/1/1`; the delegation
 target is local, never the production service. The output is a `Records`

@@ -75,17 +75,10 @@ export function execute (input: unknown) {
 }
 
 export function executeReadRecords (input: unknown) {
-  if (!Array.isArray(input)) {
-    throw new TypeError('Expected an array of AAS OperationVariables.')
+  const result = execute(input)
+  if (!result.success) {
+    return result
   }
-  const bound = (idShort: string) => {
-    const matches = input.filter(item => item?.value?.idShort === idShort)
-    if (matches.length !== 1 || matches[0].value.modelType !== 'Property' || matches[0].value.valueType !== 'xs:dateTime') {
-      throw new Error(`Exactly one ${idShort} Property<xs:dateTime> is required.`)
-    }
-    return matches[0].value.value
-  }
-  const result = execute([{ value: { idShort: 'Timespan', modelType: 'Range', valueType: 'xs:dateTime', min: bound('StartTime'), max: bound('EndTime') } }])
   return {
     executionState: 'Completed', success: true, inoutputArguments: [],
     outputArguments: [{ value: {

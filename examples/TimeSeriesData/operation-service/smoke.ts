@@ -73,4 +73,4 @@ assert.equal(recordsResult.outputArguments[0].value.value.length, 25)
 // Invocation results must not mutate the saved operation definition.
 const persisted = await (await fetch(recordsUrl)).json()
 assert.deepEqual(persisted.outputVariables[0].value.value, [])
-console.log('PASS: ReadRecords property inputs → Records collection, without persistence')
+console.log('PASS: ReadRecords Timespan input → Records collection, without persistence')

@@ -9,8 +9,10 @@ Render scalar record collections as one row per record instead of flattening
 each metric into a separate element row. Add search, multiple AND-combined
 filters, sorting, column selection, local pagination/counts, and CSV export.
 
-- Metadata.Record defines column order/types, including absent measurements.
-- Missing values display as an em dash and export as empty cells.
+- Columns are keyed by field `idShort`; Metadata.Record defines order and declared
+  types, but returned types always govern parsing.
+- Absent values stay absent in rows; they display as an em dash and export as
+  empty cells. Literal text such as `(no value)` is preserved.
 - Undeclared fields remain visible and are explicitly marked.
 - Sparse records remain independent; no interpolation, aggregation, or filling.
 - Unsafe/nested structures retain the generic element/value/type fallback.
@@ -34,26 +36,23 @@ See [feature documentation](OPERATION_RESULT_TABLE.md).
 - CSV text includes necessary quoting and spreadsheet-formula protection.
 - Real-system generic-fallback and disabled-Execute reports remain unresolved;
   mocked/local tests do not establish universal backend compatibility.
-- Branch includes a delegated-operation demo and CI checks; their inclusion
-  should be reviewed with maintainers.
+- The delegated-operation demo uses the standard Timespan Range input and typed
+  Records output; its inclusion and CI checks should be reviewed with maintainers.
 
 ## Validation
 
-- Frozen-lockfile installation, lint, 3,178 whole-branch tests (17 skipped), typecheck, and
-  production build passed on the upstream-synchronized candidate.
-- Tests cover sparse/schema-only fields, 8,094 records, integer precision,
-  CSV safety, metadata failures, and transient result boundaries.
-- Standalone branch Vite browser acceptance passed (two tests): sorting,
-  pagination/counts, search, filtering, column selection, CSV downloads,
-  transient tree navigation/reload behavior, and sparse/schema-only values.
-  Operation/schema responses are mocked; navigation uses the local example
-  backend. This does not resolve reported deployed-system behavior.
-- [ ] Narrow-panel browser acceptance.
+- Review update: lint, 3,187 whole-branch tests (17 skipped), typecheck,
+  production build, REUSE, and nine demo-service tests passed.
+- Each review case has a regression test that fails on the previous
+  implementation: reordered children, late metadata, type mismatches, literal
+  missing-value text, stale owning Operations, and sparse distinct metrics.
+- Three standalone browser tests cover sorting, pagination/counts, search,
+  filters with readable operators, columns, CSV, transient navigation, sparse
+  values, and pagination in 320/328 px panels. Responses are mocked; this does
+  not resolve reported deployed-system behavior.
 - [ ] Investigate/reproduce the reported real-system cases.
-- `reuse lint` and eight delegated-operation demo tests passed; standalone browser
-  checks were rerun after merging upstream `242c6b90`.
 - [x] Screenshots supplied: table, filters, columns, and export options.
-- [ ] Automated Eclipse ECA check passes.
+- [x] Automated Eclipse ECA check passes.
 
 Date Picker, Favorites, Spatial Layout, and deployment configuration are excluded.
 
