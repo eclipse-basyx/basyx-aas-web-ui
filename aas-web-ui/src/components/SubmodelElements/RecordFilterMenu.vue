@@ -33,7 +33,7 @@
             @update:model-value="filter.operator = 'eq'"
           />
 
-          <v-row dense>
+          <v-row density="compact">
             <v-col cols="12">
               <v-select v-model="filter.operator" :items="operators(filter.key)" :label="`Operator ${index + 1}`" />
             </v-col>
