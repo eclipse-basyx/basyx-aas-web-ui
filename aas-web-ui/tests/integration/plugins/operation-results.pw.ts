@@ -4,6 +4,7 @@
 
 import { expect, test } from '@playwright/test'
 import { isElement, isSubmodel, routeBackend, useTestInfrastructure } from '../backendRoutes'
+import { openTimeSeriesElement, selectTreeNode } from '../treeNavigation'
 
 test.beforeEach(async ({ page }) => {
   const operation = { modelType: 'Operation', idShort: 'ReadRecords', inputVariables: [], outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }], inoutputVariables: [] }
@@ -40,11 +41,7 @@ test('ReadRecords results survive tree navigation and paginate without persisten
       })),
     } }] },
   }))
-  await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByText('SensorExampleAAS', { exact: true }).first().click()
-  await page.getByText('TimeSeries', { exact: true }).first().click()
-  await expect(page).toHaveURL(/path=/)
-  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await openTimeSeriesElement(page, 'ReadRecords')
   await expect(page).toHaveURL(/ReadRecords/)
   await page.getByRole('button', { name: 'execute', exact: true }).click()
 
@@ -115,7 +112,7 @@ test('ReadRecords results survive tree navigation and paginate without persisten
   await page.getByText('[0] Records', { exact: true }).click()
   await expect(page.getByText(/Temporary, read-only result/)).toBeVisible()
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
-  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await selectTreeNode(page, 'ReadRecords')
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
 
   await page.getByText('[0] Records', { exact: true }).click()
@@ -147,11 +144,7 @@ test('sparse metric records keep the column table and export empty cells for mis
   await routeBackend(page, isElement('ReadRecords', '/invoke'), route => route.fulfill({
     json: { executionState: 'Completed', success: true, outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: records } }] },
   }))
-  await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByText('SensorExampleAAS', { exact: true }).first().click()
-  await page.getByText('TimeSeries', { exact: true }).first().click()
-  await expect(page).toHaveURL(/path=/)
-  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await openTimeSeriesElement(page, 'ReadRecords')
   await expect(page).toHaveURL(/ReadRecords/)
   await page.getByRole('button', { name: 'execute', exact: true }).click()
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
@@ -188,10 +181,7 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
       value: Array.from({ length: 125 }, (_, index) => ({ modelType: 'SubmodelElementCollection', idShort: `Record${index + 1}`, value: [{ ...field, value: String(index) }] })),
     } }] },
   }))
-  await page.goto('/', { waitUntil: 'networkidle' })
-  await page.getByText('SensorExampleAAS', { exact: true }).first().click()
-  await page.getByText('TimeSeries', { exact: true }).first().click()
-  await page.getByText('ReadRecords', { exact: true }).first().click()
+  await openTimeSeriesElement(page, 'ReadRecords')
   await page.getByRole('button', { name: 'execute', exact: true }).click()
   await expect(page.getByLabel('Records (125)', { exact: true })).toBeVisible()
   const panel = page.locator('.operation-records')
