@@ -242,8 +242,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       basyx-typescript-sdk:
-        specifier: ^2.4.3
-        version: 2.4.3(@aas-core-works/aas-core3.1-typescript@1.1.0)
+        specifier: ^2.4.4
+        version: 2.4.4(@aas-core-works/aas-core3.1-typescript@1.1.0)
       echarts:
         specifier: ^6.1.0
         version: 6.1.0
@@ -1645,8 +1645,8 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
-  basyx-typescript-sdk@2.4.3:
-    resolution: {integrity: sha512-bjziR/JAzbLGvuVsOHWuECdMVMTzBfnQVYWg85XbPw++dT+b4VBfA81t5Ps5og+BCPj09LK+p4l0RGxV0gBXtA==}
+  basyx-typescript-sdk@2.4.4:
+    resolution: {integrity: sha512-EWMVgKWjN8zGLfKNiO8QObOo46MyHH541HpqX64rlCprYZrQ/7hCDV6x5uSYyvqELSXZku+3Jd5oyLWdksMbmg==}
     peerDependencies:
       '@aas-core-works/aas-core3.1-typescript': ^1.0.0
 
@@ -4789,10 +4789,10 @@ snapshots:
 
   baseline-browser-mapping@2.11.36: {}
 
-  basyx-typescript-sdk@2.4.3(@aas-core-works/aas-core3.1-typescript@1.1.0):
+  basyx-typescript-sdk@2.4.4(@aas-core-works/aas-core3.1-typescript@1.1.0):
     dependencies:
       '@aas-core-works/aas-core3.1-typescript': 1.1.0
-      xmlsax-typescript: 1.0.0
+      xmlsax-typescript: 1.0.1
 
   bcp-47-match@3.0.0: {}
 
