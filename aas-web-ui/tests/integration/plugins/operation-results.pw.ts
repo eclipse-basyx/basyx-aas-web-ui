@@ -195,8 +195,8 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
       const button = page.getByRole('button', { name, exact: true })
       await expect(button).toBeVisible()
       await expect.poll(async () => {
-        const box = (await button.boundingBox())!
-        return box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width
+        const box = await button.boundingBox()
+        return box !== null && box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width
       }).toBe(true)
     }
   }
