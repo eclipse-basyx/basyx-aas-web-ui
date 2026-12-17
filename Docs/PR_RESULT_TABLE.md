@@ -41,15 +41,21 @@ See [feature documentation](OPERATION_RESULT_TABLE.md).
 
 ## Validation
 
-- Review update: lint, 3,187 whole-branch tests (17 skipped), typecheck,
-  production build, REUSE, and nine demo-service tests passed.
-- Each review case has a regression test that fails on the previous
-  implementation: reordered children, late metadata, type mismatches, literal
-  missing-value text, stale owning Operations, and sparse distinct metrics.
-- Three standalone browser tests cover sorting, pagination/counts, search,
-  filters with readable operators, columns, CSV, transient navigation, sparse
-  values, and pagination in 320/328 px panels. Responses are mocked; this does
-  not resolve reported deployed-system behavior.
+- Review round 2: lint, whole-branch tests, typecheck, production build, REUSE,
+  and nine demo-service tests passed.
+- Regression tests (verified failing before each fix) cover semantic conflicts in
+  table and CSV headers, structural reference equality, definition vs. omitted
+  vs. empty returned results, Clear cancelling delayed invocations, in-place
+  session/account invalidation, `Record` filter/sort surviving late metadata,
+  disambiguated display names, calendar date validation, exact `xs:decimal`
+  comparison, and single owner-JSON computation.
+- Five Playwright browser tests pass against a production Docker build of this
+  branch, covering sorting, pagination in 320/328 px panels, search, filters
+  with two conditions and a validation error at 1366 × 768, grouped toolbar
+  actions at 566/328 px, dark-mode menu styling, filtered-records export
+  defaults, transient output-node navigation, sparse records, and Clear during a
+  slow invocation. Responses are mocked; this does not resolve reported
+  deployed-system behavior.
 - [ ] Investigate/reproduce the reported real-system cases.
 - [x] Screenshots supplied: table, filters, columns, and export options.
 - [x] Automated Eclipse ECA check passes.

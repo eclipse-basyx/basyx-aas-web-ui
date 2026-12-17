@@ -11,15 +11,16 @@ const samples = Array.from({ length: 25 }, (_, index) => ({
 }))
 
 // Synthetic demo values for all fields of the example's Metadata.Record.
-// The final three fields deliberately retain the example's existing (incorrect)
-// temperature ConceptDescription reference; their units require model correction.
+// Temperature, Humidity and AirQuality use the ConceptDescriptions present in
+// TimeSeriesDemo.aasx; rpm, pressure and vibration use distinct metric-specific
+// references so they do not inherit Temperature's °C unit.
 const recordMetrics = [
   { name: 'Temperature', values: ['20', '21', '22'], conceptId: '0173-1#02-AAZ842#002' },
   { name: 'Humidity', values: ['45', '46', '47'], conceptId: '0173-1#02-ABC147#002' },
   { name: 'AirQuality', values: ['420', '435', '450'], conceptId: 'https://example.com/ids/ConceptDescription/7253_9282_7269_8356' },
-  { name: 'rpm', values: ['1200', '1250', '1300'], conceptId: '0173-1#02-AAZ842#002' },
-  { name: 'pressure', values: ['1013', '1014', '1015'], conceptId: '0173-1#02-AAZ842#002' },
-  { name: 'vibration', values: ['2', '3', '4'], conceptId: '0173-1#02-AAZ842#002' },
+  { name: 'rpm', values: ['1200', '1250', '1300'], conceptId: 'https://example.com/ids/ConceptDescription/TimeSeriesDemo/rpm' },
+  { name: 'pressure', values: ['1013', '1014', '1015'], conceptId: 'https://example.com/ids/ConceptDescription/TimeSeriesDemo/pressure' },
+  { name: 'vibration', values: ['2', '3', '4'], conceptId: 'https://example.com/ids/ConceptDescription/TimeSeriesDemo/vibration' },
 ]
 
 type Variable = { value: { idShort?: string, modelType?: string, valueType?: string, min?: string, max?: string, value?: unknown } }

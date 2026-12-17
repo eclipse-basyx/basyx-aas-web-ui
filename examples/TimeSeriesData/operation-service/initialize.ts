@@ -7,8 +7,40 @@ import { readFile } from 'node:fs/promises'
 const endpoint = process.env.AAS_ENDPOINT ?? 'http://localhost:8081'
 const id = Buffer.from('https://admin-shell.io/idta/TimeSeries/1/1').toString('base64url')
 const elementsUrl = `${endpoint}/submodels/${id}/submodel-elements`
+const temperatureConceptId = '0173-1#02-AAZ842#002'
+const metricConceptIds: Record<string, string> = {
+  rpm: 'https://example.com/ids/ConceptDescription/TimeSeriesDemo/rpm',
+  pressure: 'https://example.com/ids/ConceptDescription/TimeSeriesDemo/pressure',
+  vibration: 'https://example.com/ids/ConceptDescription/TimeSeriesDemo/vibration',
+}
+
 for (const file of ['operation.json', 'readrecords.json']) {
   await initialize(file)
+}
+await alignDemoRecordMetadata()
+
+async function alignDemoRecordMetadata () {
+  for (const [metric, conceptId] of Object.entries(metricConceptIds)) {
+    const fieldUrl = `${elementsUrl}/Metadata.Record.${metric}`
+    const response = await fetch(fieldUrl)
+    if (!response.ok) continue
+    const field = await response.json()
+    const currentId = field.semanticId?.keys?.[0]?.value
+    if (currentId !== temperatureConceptId) continue
+    const updated = {
+      ...field,
+      semanticId: { type: 'ModelReference', keys: [{ type: 'ConceptDescription', value: conceptId }] },
+    }
+    const update = await fetch(fieldUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated),
+    })
+    if (!update.ok) {
+      throw new Error(`Updating Metadata.Record.${metric} failed: ${update.status} ${await update.text()}`)
+    }
+    console.log(`Updated Metadata.Record.${metric} to use its own metric-specific reference.`)
+  }
 }
 
 async function initialize (file: string) {

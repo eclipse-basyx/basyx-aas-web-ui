@@ -46,6 +46,11 @@ test('ReadRecords accepts a Timespan Range and returns a named Records collectio
   assert.deepEqual(records[1].value.map(field => field.value), [
     '2026-11-24T09:05:00Z', '21', '46', '435', '1250', '1014', '3',
   ])
+  const temperatureConceptId = records[0].value.find(field => field.idShort === 'Temperature')?.semanticId?.keys?.[0]?.value
+  for (const name of ['rpm', 'pressure', 'vibration']) {
+    const conceptId = records[0].value.find(field => field.idShort === name)?.semanticId?.keys?.[0]?.value
+    assert.ok(conceptId && conceptId !== temperatureConceptId, `${name} must not share Temperature's ConceptDescription`)
+  }
   assert.throws(() => executeReadRecords([]))
   assert.throws(() => executeReadRecords(timespan('2026-11-25T00:00:00Z', '2026-11-24T00:00:00Z')))
   recordsOf(executeReadRecords(timespan('2026-11-25T00:00:00Z', '2026-11-26T00:00:00Z')), 0)
