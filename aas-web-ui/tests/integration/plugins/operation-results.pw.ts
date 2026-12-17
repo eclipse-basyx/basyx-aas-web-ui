@@ -97,7 +97,9 @@ test('ReadRecords results survive tree navigation and paginate without persisten
   await expect(page.getByRole('columnheader', { name: /Humidity/ })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
-  await page.getByRole('radio', { name: 'Filtered records (5)', exact: true }).check()
+  // With an active filter, Export defaults to Filtered records while keeping All records selectable.
+  await expect(page.getByRole('radio', { name: 'Filtered records (5)', exact: true })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'All records (25)', exact: true })).toBeVisible()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export 5 records', exact: true }).click()
   const download = await downloadPromise
@@ -262,4 +264,68 @@ test('Clear cancels a slow invocation so its late response does not reappear in 
   await page.getByText('[0] Records', { exact: true }).click()
   await expect(page.getByText(/Temporary, read-only result/)).toHaveCount(0)
   await expect(page.getByLabel('Records (1)', { exact: true })).toHaveCount(0)
+})
+
+test('toolbar actions stay grouped and filter actions stay visible with two conditions and a validation error at 1366x768', async ({ page }) => {
+  const schema = [
+    { modelType: 'Property', idShort: 'time', valueType: 'xs:dateTime' },
+    { modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double' },
+  ]
+  await routeBackend(page, isElement('Metadata'), route => route.fulfill({
+    json: { modelType: 'SubmodelElementCollection', idShort: 'Metadata', value: [{ modelType: 'SubmodelElementCollection', idShort: 'Record', value: schema }] },
+  }))
+  await routeBackend(page, isElement('ReadRecords', '/invoke'), route => route.fulfill({
+    json: { executionState: 'Completed', success: true, outputArguments: [{ value: {
+      modelType: 'SubmodelElementCollection', idShort: 'Records',
+      value: [{ modelType: 'SubmodelElementCollection', idShort: 'Record1', value: [
+        { ...schema[0], value: '2026-03-01T00:00:00Z' },
+        { ...schema[1], value: '25' },
+      ] }],
+    } }] },
+  }))
+
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await openTimeSeriesElement(page, 'ReadRecords')
+  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await expect(page.getByLabel('Records (1)', { exact: true })).toBeVisible()
+
+  // Supporting typography uses text-body-small (12px) and header-props applies bg-surface-light + aria-label.
+  const fieldTypesFont = await page.getByText('Field types:', { exact: true }).evaluate(el => getComputedStyle(el).fontSize)
+  expect(fieldTypesFont).toBe('12px')
+  const tempHeader = page.getByRole('columnheader', { name: 'Temperature', exact: true })
+  await expect(tempHeader).toHaveClass(/bg-surface-light/)
+  await expect(tempHeader).toHaveClass(/text-no-wrap/)
+
+  // At both split-view (566px) and narrow (328px) panel widths, Filter, Columns and Export stay on the same row.
+  const panel = page.locator('.operation-records')
+  for (const width of [566, 328]) {
+    await panel.evaluate((el, value) => {
+      (el as HTMLElement).style.width = `${value}px`
+    }, width)
+    const filterBox = (await page.getByRole('button', { name: 'Filter', exact: true }).boundingBox())!
+    const columnsBox = (await page.getByRole('button', { name: 'Columns', exact: true }).boundingBox())!
+    const exportBox = (await page.getByRole('button', { name: 'Export CSV', exact: true }).boundingBox())!
+    expect(Math.abs(filterBox.y - columnsBox.y)).toBeLessThan(2)
+    expect(Math.abs(columnsBox.y - exportBox.y)).toBeLessThan(2)
+  }
+
+  // With two conditions and an impossible calendar date validation error, Clear & Apply remain inside the 768px viewport.
+  await panel.evaluate(el => {
+    (el as HTMLElement).style.width = '566px'
+  })
+  await page.getByRole('button', { name: 'Filter', exact: true }).click()
+  await page.getByRole('button', { name: 'Add condition', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Column 1', exact: true }).press('ArrowDown')
+  await page.getByRole('option', { name: 'time', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Value 1', exact: true }).fill('2026-02-29T00:00:00Z')
+  await expect(page.getByText('Enter a valid date-time with timezone.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Add condition', exact: true }).click()
+
+  for (const label of ['Clear filters', 'Apply filters']) {
+    const btn = page.getByRole('button', { name: label, exact: true })
+    await expect(btn).toBeVisible()
+    const box = (await btn.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(768)
+  }
+  await expect(page.getByRole('button', { name: 'Apply filters', exact: true })).toBeDisabled()
 })

@@ -6,6 +6,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createVuetify } from 'vuetify'
 import OperationRecordsTable from '@/components/SubmodelElements/OperationRecordsTable.vue'
+import RecordExportMenu from '@/components/SubmodelElements/RecordExportMenu.vue'
 import RecordFilterMenu from '@/components/SubmodelElements/RecordFilterMenu.vue'
 
 const temperature = { key: 'field:Temperature', title: 'Temperature', valueType: 'xs:double' }
@@ -46,5 +47,25 @@ describe('late Record metadata', () => {
     expect(vm.filters).toEqual([{ key: 'record', operator: 'eq', value: 'Record1' }])
     expect(vm.sortBy).toEqual([{ key: 'record', order: 'desc' }])
     expect(vm.sortedRows.map((row: { record: string }) => row.record)).toEqual(['Record1'])
+  })
+
+  it('defaults export scope to Filtered records when search or filter is active while preserving explicit user choice', async () => {
+    const allRows = [{ 'record': 'R1', 'field:Temperature': '45' }, { 'record': 'R2', 'field:Temperature': '20' }]
+    const filteredRows = [allRows[0]]
+    const cols = [{ key: 'record', title: 'Record' }, temperature]
+    const wrapper = mount(RecordExportMenu, {
+      props: { allRows, filteredRows, pageRows: filteredRows, columns: cols, visibleColumns: cols, hasActiveFilter: false },
+      global,
+    })
+    const vm = wrapper.vm as any
+    expect(vm.scope).toBe('all')
+    await wrapper.setProps({ hasActiveFilter: true })
+    expect(vm.scope).toBe('filtered')
+    vm.scope = 'all'
+    vm.userChoseScope = true
+    await wrapper.setProps({ hasActiveFilter: false })
+    await wrapper.setProps({ hasActiveFilter: true })
+    expect(vm.scope).toBe('all')
+    wrapper.unmount()
   })
 })

@@ -5,9 +5,9 @@
   <div class="pa-3">
     <div v-if="!recordTable" class="text-title-small mb-2">{{ resultTitle }}</div>
 
-    <div v-if="metadataNotice" class="text-caption mb-2" role="status">{{ metadataNotice }}</div>
+    <div v-if="metadataNotice" class="text-body-small mb-2" role="status">{{ metadataNotice }}</div>
 
-    <div v-if="recordTable && recordTable.undeclaredFields.length > 0" class="text-caption mb-2" role="status">
+    <div v-if="recordTable && recordTable.undeclaredFields.length > 0" class="text-body-small mb-2" role="status">
       Additional returned fields not declared in Record metadata: {{ recordTable.undeclaredFields.join(', ') }}
     </div>
 
