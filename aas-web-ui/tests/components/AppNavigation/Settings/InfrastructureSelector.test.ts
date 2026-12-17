@@ -5,6 +5,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import InfrastructureSelector from '@/components/AppNavigation/Settings/InfrastructureSelector.vue'
+import { i18n } from '@/i18n'
 
 const mocks = vi.hoisted(() => ({
   events: [] as string[],
@@ -76,6 +77,7 @@ describe('InfrastructureSelector', () => {
   it('clears a selected AAS and submodel route before loading the next infrastructure', async () => {
     const wrapper = mount(InfrastructureSelector, {
       global: {
+        plugins: [i18n],
         stubs: {
           'v-container': { template: '<div><slot /></div>' },
           'v-list-subheader': true,
