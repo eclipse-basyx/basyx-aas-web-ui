@@ -11,6 +11,14 @@ export const en = {
       title: 'Infrastructures',
     },
   },
+  settings: {
+    language: {
+      english: 'English',
+      korean: 'Korean',
+      label: 'Select Language',
+      title: 'Language',
+    },
+  },
 }
 
 export type GlobalMessageSchema = typeof en

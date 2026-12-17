@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_LOCALE,
   i18n,
+  LOCALE_STORAGE_KEY,
+  resolveInitialLocale,
   resolveSupportedLocale,
   setLocale,
 } from '@/i18n'
@@ -13,6 +15,7 @@ import {
 describe('global i18n', () => {
   afterEach(() => {
     setLocale(DEFAULT_LOCALE)
+    window.localStorage.clear()
   })
 
   it('resolves supported language tags and falls back to English', () => {
@@ -22,10 +25,17 @@ describe('global i18n', () => {
     expect(resolveSupportedLocale(null)).toBe('en')
   })
 
+  it('prefers a stored locale over the browser language', () => {
+    expect(resolveInitialLocale('en', 'ko-KR')).toBe('en')
+    expect(resolveInitialLocale(null, 'ko-KR')).toBe('ko')
+    expect(resolveInitialLocale('unsupported', 'de-DE')).toBe('en')
+  })
+
   it('updates translations and the document language together', () => {
     setLocale('ko')
 
     expect(i18n.global.t('navigation.infrastructure.manage')).toBe('인프라 관리')
     expect(document.documentElement.lang).toBe('ko')
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('ko')
   })
 })

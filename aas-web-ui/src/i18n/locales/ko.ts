@@ -13,4 +13,12 @@ export const ko: GlobalMessageSchema = {
       title: '인프라',
     },
   },
+  settings: {
+    language: {
+      english: '영어',
+      korean: '한국어',
+      label: '언어 선택',
+      title: '언어',
+    },
+  },
 }
