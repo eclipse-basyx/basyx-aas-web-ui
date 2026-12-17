@@ -8,7 +8,11 @@ import OperationResultValue from '@/components/SubmodelElements/OperationResultV
 
 const mocks = vi.hoisted(() => ({ fetchSme: vi.fn(), fetchCds: vi.fn() }))
 vi.mock('@/composables/Client/SMRepositoryClient', () => ({ useSMRepositoryClient: () => ({ fetchSme: mocks.fetchSme }) }))
-vi.mock('@/composables/AAS/ReferableUtils', () => ({ useReferableUtils: () => ({ nameToDisplay: (element: any) => element.idShort }) }))
+vi.mock('@/composables/AAS/ReferableUtils', () => ({
+  useReferableUtils: () => ({
+    nameToDisplay: (element: any) => element.displayName?.[0]?.text || element.idShort,
+  }),
+}))
 vi.mock('@/composables/AAS/ConceptDescriptionHandling', () => ({
   useConceptDescriptionHandling: () => ({ fetchCds: mocks.fetchCds, unitSuffix: (element: any) => element.conceptDescriptions[0]?.unit ?? '' }),
 }))
@@ -110,6 +114,48 @@ describe('OperationResultValue metadata', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('metadata unavailable')
     expect(mocks.fetchCds).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('uses the returned label instead of a conflicting declared semantic label and disambiguates colliding display names', async () => {
+    const declaredReading = {
+      modelType: 'Property', idShort: 'reading', valueType: 'xs:double', value: '',
+      displayName: [{ language: 'en', text: 'Temperature' }],
+      semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: 'urn:temperature' }] },
+    }
+    const returnedReading = {
+      modelType: 'Property', idShort: 'reading', valueType: 'xs:double', value: '20',
+      displayName: [{ language: 'en', text: 'Pressure' }],
+      semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: 'urn:pressure' }] },
+    }
+    const inlet = {
+      modelType: 'Property', idShort: 'inletTemperature', valueType: 'xs:double', value: '21',
+      displayName: [{ language: 'en', text: 'Temperature' }],
+    }
+    const outlet = {
+      modelType: 'Property', idShort: 'outletTemperature', valueType: 'xs:double', value: '29',
+      displayName: [{ language: 'en', text: 'Temperature' }],
+    }
+    mocks.fetchSme.mockResolvedValue({ value: [{ idShort: 'Record', value: [declaredReading, outlet, inlet] }] })
+    const wrapper = mount(OperationResultValue, {
+      props: {
+        element: {
+          modelType: 'SubmodelElementCollection', idShort: 'Records',
+          value: [{ modelType: 'SubmodelElementCollection', idShort: 'Record1', value: [returnedReading, inlet, outlet] }],
+        },
+        operationPath: 'http://localhost:8081/submodels/id/submodel-elements/ReadRecords',
+      },
+      global: { stubs: { OperationRecordsTable: { name: 'OperationRecordsTable', props: ['title', 'rows', 'columns'], template: '<div />' } } },
+    })
+    await flushPromises()
+    const cols = wrapper.getComponent({ name: 'OperationRecordsTable' }).props('columns')
+    expect(cols.map((c: { title: string }) => c.title)).toEqual([
+      'Record',
+      'Pressure',
+      'Temperature (outletTemperature)',
+      'Temperature (inletTemperature)',
+    ])
+    expect(cols[1].unit).toBeFalsy()
     wrapper.unmount()
   })
 })

@@ -16,6 +16,46 @@ function isScalarProperty (field: OperationResultElement): field is OperationRes
     && (field.value == null || ['string', 'number', 'boolean'].includes(typeof field.value))
 }
 
+function areJsonValuesEqual (left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true
+  }
+  if (typeof left !== typeof right || left === null || right === null) {
+    return false
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left)
+      && Array.isArray(right)
+      && left.length === right.length
+      && left.every((item, index) => areJsonValuesEqual(item, right[index]))
+  }
+  if (typeof left === 'object' && typeof right === 'object') {
+    const leftRecord = left as Record<string, unknown>
+    const rightRecord = right as Record<string, unknown>
+    const leftKeys = Object.keys(leftRecord).filter(key => leftRecord[key] !== undefined)
+    const rightKeys = Object.keys(rightRecord).filter(key => rightRecord[key] !== undefined)
+    if (leftKeys.length !== rightKeys.length) {
+      return false
+    }
+    return leftKeys.every(key => Object.hasOwn(rightRecord, key) && areJsonValuesEqual(leftRecord[key], rightRecord[key]))
+  }
+  return false
+}
+
+export function areReferencesEqual (left: unknown, right: unknown): boolean {
+  return areJsonValuesEqual(left, right)
+}
+
+export function hasSemanticIdConflict (declared: OperationResultElement['semanticId'], returned: OperationResultElement['semanticId']): boolean {
+  if (!returned?.keys?.length) {
+    return false
+  }
+  if (!declared?.keys?.length) {
+    return true
+  }
+  return !areReferencesEqual(declared, returned)
+}
+
 // Pivot scalar record collections, including sparse records with different
 // metrics. Preserve each record independently; never fill or aggregate values.
 export function recordFieldKey (idShort: string): string {
@@ -44,7 +84,7 @@ export function operationRecordTable (element: OperationResultElement, schema?: 
       }
       const definition = fieldDefinitions.get(field.idShort)
       if (definition && (definition.valueType !== field.valueType
-        || (definition.semanticId && field.semanticId && JSON.stringify(definition.semanticId) !== JSON.stringify(field.semanticId)))) {
+        || (definition.semanticId && field.semanticId && !areReferencesEqual(definition.semanticId, field.semanticId)))) {
         return
       }
       if (!definition || (!definition.semanticId && field.semanticId)) {
@@ -64,7 +104,8 @@ export function operationRecordTable (element: OperationResultElement, schema?: 
   const undeclaredFields = schema ? [...fieldDefinitions.keys()].filter(name => !declared.has(name)) : []
   const ordered = new Map(declared)
   for (const [name, field] of fieldDefinitions) {
-    if (!ordered.has(name) || ordered.get(name)?.valueType !== field.valueType) {
+    const declaredField = ordered.get(name)
+    if (!declaredField || declaredField.valueType !== field.valueType || hasSemanticIdConflict(declaredField.semanticId, field.semanticId)) {
       ordered.set(name, field)
     }
   }

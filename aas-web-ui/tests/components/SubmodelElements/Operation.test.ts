@@ -7,6 +7,8 @@ import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Operation from '@/components/SubmodelElements/Operation.vue'
 import OperationResultValue from '@/components/SubmodelElements/OperationResultValue.vue'
+import SubmodelElementSummary from '@/components/SubmodelElements/SubmodelElementSummary.vue'
+import { useOperationResultStore } from '@/store/OperationResultStore'
 
 const postRequestMock = vi.fn()
 const getRequestMock = vi.fn()
@@ -25,6 +27,7 @@ vi.mock('@/composables/RequestHandling', () => ({
 
 vi.mock('@/store/NavigationStore', () => ({
   useNavigationStore: () => ({
+    dispatchDismissInfrastructureSnackbar: vi.fn(),
     dispatchSnackbar: dispatchSnackbarMock,
     dispatchTriggerAASListReload: dispatchTriggerAASListReloadMock,
     dispatchTriggerTreeviewReload: dispatchTriggerTreeviewReloadMock,
@@ -553,5 +556,178 @@ describe('Operation.vue', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.get('[data-test="property-editable"]').text()).toBe('false')
+  })
+
+  it('shows a definition summary before invocation and when outputArguments are omitted, and OperationResultValue for explicitly returned empty or populated results', async () => {
+    const populatedDefinition = {
+      ...defaultOperation,
+      outputVariables: [{
+        value: {
+          modelType: 'SubmodelElementCollection',
+          idShort: 'Records',
+          value: [{
+            modelType: 'SubmodelElementCollection',
+            idShort: 'TemplateRecord',
+            value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '99' }],
+          }],
+        },
+      }],
+    }
+    const wrapper = mount(Operation, {
+      props: { isEditable: true, operationObject: populatedDefinition },
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          ...shallowStubs,
+          'v-container': { template: '<div><slot /></div>' },
+          'v-card': { template: '<div><slot /></div>' },
+          'v-list': { template: '<div><slot /></div>' },
+        },
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    // 1. Before first invocation: compact summary, not result table.
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(wrapper.findComponent(SubmodelElementSummary).exists()).toBe(true)
+
+    // 2. Successful invocation omitting outputArguments: still summary, definition value 99 is NOT rendered as a result.
+    getRequestMock.mockResolvedValueOnce({ success: true, data: { executionState: 'Completed', success: true } })
+    await (wrapper.vm as any).executeOperation()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(wrapper.findComponent(SubmodelElementSummary).exists()).toBe(true)
+
+    // 3. Successful invocation returning an explicitly empty Records collection: shows OperationResultValue.
+    getRequestMock.mockResolvedValueOnce({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+      },
+    })
+    await (wrapper.vm as any).executeOperation()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(true)
+    expect(wrapper.findComponent(OperationResultValue).props('element').value).toEqual([])
+  })
+
+  it('cancels a pending invocation on Clear so its late response does not repopulate the operation or output store', async () => {
+    const pinia = createPinia()
+    const opWithOutput = {
+      ...defaultOperation,
+      outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+    }
+    let resolveStatus!: (value: unknown) => void
+    getRequestMock.mockReturnValueOnce(new Promise(resolve => {
+      resolveStatus = resolve
+    }))
+    const wrapper = mount(Operation, {
+      props: { isEditable: true, operationObject: opWithOutput },
+      global: { stubs: shallowStubs, plugins: [pinia] },
+    })
+
+    const invocation = (wrapper.vm as any).executeOperation()
+    await vi.waitFor(() => expect(getRequestMock).toHaveBeenCalledOnce())
+    const signal = getRequestMock.mock.calls[0][4].signal as AbortSignal
+
+    ;(wrapper.vm as any).clearFields()
+    expect(signal.aborted).toBe(true)
+
+    resolveStatus({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '20' }] } }],
+      },
+    })
+    await invocation
+    await wrapper.vm.$nextTick()
+
+    expect(useOperationResultStore(pinia).forOperation(opWithOutput.path, opWithOutput)).toBeUndefined()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(dispatchSnackbarMock).not.toHaveBeenCalled()
+  })
+
+  it('clears displayed results and blocks a pending invocation when the active session changes in place', async () => {
+    const pinia = createPinia()
+    const { useInfrastructureStore } = await import('@/store/InfrastructureStore')
+    const infraStore = useInfrastructureStore(pinia)
+    await infraStore.waitForInitialization()
+    const infra: any = {
+      id: 'infra-1',
+      name: 'Infra',
+      isDefault: true,
+      isAuthenticated: true,
+      auth: { securityType: 'Basic Authentication', basicAuth: { username: 'alice', password: 'secret' } },
+      components: { AASDiscovery: { url: '' }, AASRegistry: { url: '' }, SubmodelRegistry: { url: '' }, AASRepo: { url: '' }, SubmodelRepo: { url: '' }, ConceptDescriptionRepo: { url: '' } },
+    }
+    infraStore.dispatchAddInfrastructure(infra)
+    await infraStore.dispatchSelectInfrastructure('infra-1', false)
+
+    const opWithOutput = {
+      ...defaultOperation,
+      outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+    }
+    const wrapper = mount(Operation, {
+      props: { isEditable: true, operationObject: opWithOutput },
+      global: {
+        stubs: {
+          ...shallowStubs,
+          'v-container': { template: '<div><slot /></div>' },
+          'v-card': { template: '<div><slot /></div>' },
+          'v-list': { template: '<div><slot /></div>' },
+        },
+        plugins: [pinia],
+      },
+    })
+
+    // First invocation succeeds and displays results.
+    getRequestMock.mockResolvedValueOnce({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '20' }] } }],
+      },
+    })
+    await (wrapper.vm as any).executeOperation()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(true)
+
+    // Start a second pending invocation, then switch account on the SAME infrastructure ID.
+    let resolvePending!: (value: unknown) => void
+    getRequestMock.mockReturnValueOnce(new Promise(resolve => {
+      resolvePending = resolve
+    }))
+    const pending = (wrapper.vm as any).executeOperation()
+    await vi.waitFor(() => expect(getRequestMock).toHaveBeenCalledTimes(2))
+    const signal = getRequestMock.mock.calls[1][4].signal as AbortSignal
+
+    infraStore.dispatchUpdateInfrastructureAuth('infra-1', {
+      securityType: 'Basic Authentication',
+      basicAuth: { username: 'bob', password: 'secret' },
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(signal.aborted).toBe(true)
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(useOperationResultStore(pinia).forOperation(opWithOutput.path, opWithOutput)).toBeUndefined()
+
+    resolvePending({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '99' }] } }],
+      },
+    })
+    await pending
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(useOperationResultStore(pinia).forOperation(opWithOutput.path, opWithOutput)).toBeUndefined()
   })
 })

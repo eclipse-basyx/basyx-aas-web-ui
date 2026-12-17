@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import type { InfrastructureConfig } from '@/types/Infrastructure'
 import type { OperationInvocationResult, OperationResultDefinition, OperationResultElement } from '@/types/OperationResult'
 import type { OperationPersistenceBoundary } from '@/types/OperationTree'
 import { defineStore } from 'pinia'
@@ -14,17 +15,100 @@ type Snapshot = {
   completedAt: string
 }
 
+function decodeJwtAccountKey (token?: string): string | undefined {
+  if (!token) {
+    return undefined
+  }
+  const parts = token.split('.')
+  if (parts.length !== 3 || !parts[1]) {
+    return undefined
+  }
+  try {
+    const normalized = parts[1].replaceAll('-', '+').replaceAll('_', '/')
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
+    const payload = JSON.parse(atob(padded)) as Record<string, unknown>
+    const claims = [payload.iss, payload.sub, payload.preferred_username, payload.email, payload.azp]
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    return claims.length > 0 ? claims.join('|') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function buildCredentialKey (infrastructure: InfrastructureConfig): string {
+  const auth = infrastructure.auth
+  switch (auth?.securityType) {
+    case 'Basic Authentication': {
+      return JSON.stringify([auth.basicAuth?.username ?? '', Boolean(auth.basicAuth?.password)])
+    }
+    case 'Bearer Token': {
+      return auth.bearerToken?.token ?? ''
+    }
+    case 'Custom Header': {
+      return JSON.stringify([auth.customHeader?.name ?? '', auth.customHeader?.value ?? ''])
+    }
+    case 'OAuth2': {
+      const token = infrastructure.token
+      const account = decodeJwtAccountKey(token?.idToken)
+        ?? decodeJwtAccountKey(token?.accessToken)
+        ?? token?.accessToken
+        ?? ''
+      return JSON.stringify([
+        auth.oauth2?.host ?? '',
+        auth.oauth2?.clientId ?? '',
+        auth.oauth2?.authFlow ?? '',
+        Boolean(token?.accessToken),
+        account,
+      ])
+    }
+    default: {
+      return ''
+    }
+  }
+}
+
+function buildSessionKey (
+  infrastructureId: string | null | undefined,
+  infrastructure: InfrastructureConfig | null | undefined,
+): string {
+  const id = infrastructureId ?? infrastructure?.id ?? ''
+  const securityType = infrastructure?.auth?.securityType ?? 'No Authentication'
+  if (!infrastructure || securityType === 'No Authentication') {
+    return id
+  }
+  return JSON.stringify([
+    id,
+    securityType,
+    infrastructure.isAuthenticated ?? null,
+    buildCredentialKey(infrastructure),
+  ])
+}
+
 // Deliberately in-memory only: operation results are not repository updates.
 export const useOperationResultStore = defineStore('operationResults', () => {
   const infrastructureStore = useInfrastructureStore()
   const snapshots = ref<Record<string, Snapshot>>({})
+  const sessionGeneration = ref(0)
+  const sessionKey = computed(() => buildSessionKey(
+    infrastructureStore.getSelectedInfrastructureId,
+    infrastructureStore.getSelectedInfrastructure,
+  ))
 
-  watch(() => infrastructureStore.getSelectedInfrastructureId, () => {
+  watch(sessionKey, (_next, previous) => {
+    if (!previous) {
+      return
+    }
+    sessionGeneration.value += 1
     snapshots.value = {}
   }, { flush: 'sync' })
 
-  function remember (path: string, definition: OperationResultDefinition, result: OperationInvocationResult): void {
-    if (!path) {
+  function remember (
+    path: string,
+    definition: OperationResultDefinition,
+    result: OperationInvocationResult,
+    expectedSessionGeneration?: number,
+  ): void {
+    if (!path || (expectedSessionGeneration !== undefined && expectedSessionGeneration !== sessionGeneration.value)) {
       return
     }
     snapshots.value[path] = {
@@ -102,5 +186,5 @@ export const useOperationResultStore = defineStore('operationResults', () => {
     return { element, completedAt: snapshot.completedAt }
   }
 
-  return { remember, forget, forOperation, forNode }
+  return { sessionGeneration: computed(() => sessionGeneration.value), remember, forget, forOperation, forNode }
 })

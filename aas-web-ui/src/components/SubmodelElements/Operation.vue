@@ -78,6 +78,7 @@ SPDX-License-Identifier: MIT
               <OperationResultValue
                 v-else-if="
                   variableType.type !== 'inputVariables'
+                    && hasReturnedArgument(variableType.type, i)
                     && ['SubmodelElementCollection', 'SubmodelElementList'].includes(variable.value.modelType)
                 "
                 :element="variable.value"
@@ -193,6 +194,7 @@ SPDX-License-Identifier: MIT
   const lastInvocation = computed(() => operationResultStore.forOperation(props.operationObject.path, props.operationObject))
   let invocationController: AbortController | undefined
   let invocationGeneration = 0
+  let invocationSessionGeneration = 0
 
   // Watchers
   watch(
@@ -202,6 +204,15 @@ SPDX-License-Identifier: MIT
       initOperation()
     },
     { deep: true },
+  )
+
+  watch(
+    () => operationResultStore.sessionGeneration,
+    () => {
+      cancelInvocation()
+      initOperation()
+    },
+    { flush: 'sync' },
   )
 
   onMounted(() => {
@@ -235,7 +246,18 @@ SPDX-License-Identifier: MIT
     }
   }
 
+  function hasReturnedArgument (variableType: string, index: number | string): boolean {
+    if (!lastInvocation.value) {
+      return false
+    }
+    const position = Number(index)
+    const argumentKey = variableType === 'outputVariables' ? 'outputArguments' : 'inoutputArguments'
+    const returned = lastInvocation.value.result[argumentKey]
+    return Array.isArray(returned) && position >= 0 && position < returned.length && returned[position]?.value != null
+  }
+
   function clearFields (): void {
+    cancelInvocation()
     operationResultStore.forget(props.operationObject.path)
     if (localOperationObject.value.inputVariables) {
       for (const variable of localOperationObject.value.inputVariables) {
@@ -263,6 +285,7 @@ SPDX-License-Identifier: MIT
     localOperationObject.value.outputVariables = JSON.parse(canonicalTreeElementJson(props.operationObject.outputVariables ?? []))
 
     const generation = ++invocationGeneration
+    invocationSessionGeneration = operationResultStore.sessionGeneration
     const controller = new AbortController()
     invocationController = controller
     const operation = {
@@ -556,7 +579,10 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    operationResultStore.remember(props.operationObject.path, props.operationObject, result)
+    if (invocationSessionGeneration !== operationResultStore.sessionGeneration) {
+      return
+    }
+    operationResultStore.remember(props.operationObject.path, props.operationObject, result, invocationSessionGeneration)
     applyResultArguments(result)
 
     navigationStore.dispatchSnackbar({

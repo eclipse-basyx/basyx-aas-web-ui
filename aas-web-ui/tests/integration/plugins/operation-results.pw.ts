@@ -43,6 +43,9 @@ test('ReadRecords results survive tree navigation and paginate without persisten
   }))
   await openTimeSeriesElement(page, 'ReadRecords')
   await expect(page).toHaveURL(/ReadRecords/)
+  // Before the first invocation, show the compact definition summary instead of an empty result table.
+  await expect(page.getByText('No records returned.', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'execute', exact: true }).click()
 
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
@@ -202,4 +205,61 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
   }
   await page.getByRole('button', { name: 'Next page', exact: true }).click()
   await expect(page.getByText('11–20 of 125 records', { exact: true })).toBeVisible()
+})
+
+test('Clear cancels a slow invocation so its late response does not reappear in the operation or output node', async ({ page }) => {
+  let releaseInvoke!: () => void
+  const invokeGate = new Promise<void>(resolve => {
+    releaseInvoke = resolve
+  })
+  let invokeStarted!: () => void
+  const invokeStartedPromise = new Promise<void>(resolve => {
+    invokeStarted = resolve
+  })
+  let invokeFulfilled!: () => void
+  const invokeFulfilledPromise = new Promise<void>(resolve => {
+    invokeFulfilled = resolve
+  })
+  await routeBackend(page, isElement('Metadata'), route => route.fulfill({ status: 404, json: {} }))
+  await routeBackend(page, isElement('ReadRecords', '/invoke'), async route => {
+    invokeStarted()
+    await invokeGate
+    await route.fulfill({
+      json: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{
+          value: {
+            modelType: 'SubmodelElementCollection',
+            idShort: 'Records',
+            value: [{
+              modelType: 'SubmodelElementCollection',
+              idShort: 'Record1',
+              value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '25' }],
+            }],
+          },
+        }],
+      },
+    })
+    invokeFulfilled()
+  })
+
+  await openTimeSeriesElement(page, 'ReadRecords')
+  const url = new URL(page.url())
+  url.pathname = url.pathname.replace('aasviewer', 'aaseditor')
+  await page.goto(url.toString(), { waitUntil: 'networkidle' })
+  await expect(page.getByRole('button', { name: 'clear', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await invokeStartedPromise
+  await page.getByRole('button', { name: 'clear', exact: true }).click()
+
+  releaseInvoke()
+  await invokeFulfilledPromise
+  await expect(page.getByText(/Result of the last invocation/)).toHaveCount(0)
+  await expect(page.getByLabel('Records (1)', { exact: true })).toHaveCount(0)
+
+  await page.getByText('[0] Records', { exact: true }).click()
+  await expect(page.getByText(/Temporary, read-only result/)).toHaveCount(0)
+  await expect(page.getByLabel('Records (1)', { exact: true })).toHaveCount(0)
 })

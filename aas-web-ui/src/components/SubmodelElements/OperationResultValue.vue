@@ -58,12 +58,27 @@
       : undefined,
   )
   const recordTable = computed(() => operationRecordTable(props.element, schema.value))
-  const recordColumns = computed<RecordColumn[]>(() => [
-    { key: 'record', title: 'Record' },
-    ...(recordTable.value?.fields ?? []).map(field => ({
-      key: recordFieldKey(field.idShort!),
-      title: `${nameToDisplay(field)}${recordTable.value?.undeclaredFields.includes(field.idShort ?? '') ? ' (undeclared)' : ''}`,
-      valueType: field.valueType, unit: units.value[field.idShort ?? ''],
-    })),
-  ])
+  const recordColumns = computed<RecordColumn[]>(() => {
+    const fields = recordTable.value?.fields ?? []
+    const undeclared = new Set(recordTable.value?.undeclaredFields)
+    const baseNames = fields.map(field => nameToDisplay(field))
+    const counts = new Map<string, number>([['Record', 1]])
+    for (const name of baseNames) {
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
+    return [
+      { key: 'record', title: 'Record' },
+      ...fields.map((field, index) => {
+        const base = baseNames[index]!
+        const idShort = field.idShort!
+        const disambiguated = (counts.get(base) ?? 0) > 1 && base !== idShort ? `${base} (${idShort})` : base
+        return {
+          key: recordFieldKey(idShort),
+          title: `${disambiguated}${undeclared.has(idShort) ? ' (undeclared)' : ''}`,
+          valueType: field.valueType,
+          unit: units.value[idShort],
+        }
+      }),
+    ]
+  })
 </script>

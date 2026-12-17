@@ -32,4 +32,19 @@ describe('late Record metadata', () => {
     expect(vm.filters).toEqual([{ key: temperature.key, operator: 'gte', value: '40' }])
     expect(vm.sortedRows.map((row: { record: string }) => row.record)).toEqual(['R1'])
   })
+
+  it('keeps filters and sorting on Record when late metadata reorders metric columns', async () => {
+    const rows = [
+      { 'record': 'Record1', 'field:Temperature': '45', 'field:Humidity': '40' },
+      { 'record': 'Record2', 'field:Temperature': '20', 'field:Humidity': '50' },
+    ]
+    const wrapper = mount(OperationRecordsTable, { props: { title: 'Records', columns: [{ key: 'record', title: 'Record' }, temperature, humidity], rows }, global })
+    const vm = wrapper.vm as any
+    vm.filters = [{ key: 'record', operator: 'eq', value: 'Record1' }]
+    vm.sortBy = [{ key: 'record', order: 'desc' }]
+    await wrapper.setProps({ columns: [{ key: 'record', title: 'Record' }, humidity, { ...temperature, unit: '°C' }] })
+    expect(vm.filters).toEqual([{ key: 'record', operator: 'eq', value: 'Record1' }])
+    expect(vm.sortBy).toEqual([{ key: 'record', order: 'desc' }])
+    expect(vm.sortedRows.map((row: { record: string }) => row.record)).toEqual(['Record1'])
+  })
 })

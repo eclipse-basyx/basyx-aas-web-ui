@@ -6,6 +6,7 @@ import type { OperationResultElement } from '@/types/OperationResult'
 import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
 import { useSMRepositoryClient } from '@/composables/Client/SMRepositoryClient'
 import { isResultElement, resultChildren } from '@/types/OperationResult'
+import { hasSemanticIdConflict } from '@/utils/AAS/OperationResultUtils'
 
 const recordSemanticId = 'https://admin-shell.io/idta/TimeSeries/Record/1/1'
 
@@ -65,9 +66,7 @@ export function useOperationRecordMetadata (
       const cdCache = new Map()
       const entries = await Promise.all(definitions.map(async definition => {
         const field = requestedFields.find(field => field.idShort === definition.idShort)
-        const returnedIds = field?.semanticId?.keys?.map(key => key.value) ?? []
-        const definedIds = definition.semanticId?.keys?.map(key => key.value) ?? []
-        if (field && (definition.valueType !== field.valueType || (returnedIds.length > 0 && !returnedIds.some(id => definedIds.includes(id))))) {
+        if (field && (definition.valueType !== field.valueType || hasSemanticIdConflict(definition.semanticId, field.semanticId))) {
           mismatch = true
           return [definition.idShort ?? '', '']
         }

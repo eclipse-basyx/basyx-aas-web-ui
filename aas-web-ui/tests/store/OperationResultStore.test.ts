@@ -9,10 +9,14 @@ import { useOperationResultStore } from '@/store/OperationResultStore'
 import { decorateResolvedOperationNode } from '@/utils/AAS/OperationTreeUtils'
 
 const infrastructureId = ref('one')
+const selectedInfrastructure = ref<any>({ id: 'one', isAuthenticated: true, auth: { securityType: 'Basic Authentication', basicAuth: { username: 'alice', password: 'secret' } } })
 vi.mock('@/store/InfrastructureStore', () => ({
   useInfrastructureStore: () => ({
     get getSelectedInfrastructureId () {
       return infrastructureId.value
+    },
+    get getSelectedInfrastructure () {
+      return selectedInfrastructure.value
     },
   }),
 }))
@@ -33,6 +37,7 @@ describe('OperationResultStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     infrastructureId.value = 'one'
+    selectedInfrastructure.value = { id: 'one', isAuthenticated: true, auth: { securityType: 'Basic Authentication', basicAuth: { username: 'alice', password: 'secret' } } }
   })
 
   it('resolves returned output/inoutput values without replacing the saved nodes', () => {
@@ -103,5 +108,40 @@ describe('OperationResultStore', () => {
     store.remember('/op', definition, result)
     setActivePinia(createPinia())
     expect(useOperationResultStore().forNode(node.persistence, node)).toBeUndefined()
+  })
+
+  it('invalidates snapshots on logout and in-place account change while keeping the same infrastructure ID', () => {
+    const store = useOperationResultStore()
+    const node = decorateResolvedOperationNode(records, '/op', ['outputVariables', 0, 'value'], definition)
+    store.remember('/op', definition, result)
+    expect(store.forOperation('/op', definition)).toBeDefined()
+    expect(store.forNode(node.persistence, node)).toBeDefined()
+
+    // In-place account change with the same infrastructure ID.
+    selectedInfrastructure.value = {
+      id: 'one',
+      isAuthenticated: true,
+      auth: { securityType: 'Basic Authentication', basicAuth: { username: 'bob', password: 'secret' } },
+    }
+    expect(store.forOperation('/op', definition)).toBeUndefined()
+    expect(store.forNode(node.persistence, node)).toBeUndefined()
+
+    // Logout on OAuth2 with the same infrastructure ID.
+    selectedInfrastructure.value = {
+      id: 'one',
+      isAuthenticated: true,
+      auth: { securityType: 'OAuth2', oauth2: { host: 'https://auth.example', clientId: 'ui' } },
+      token: { accessToken: 'opaque-token-1' },
+    }
+    store.remember('/op', definition, result)
+    expect(store.forOperation('/op', definition)).toBeDefined()
+    selectedInfrastructure.value = {
+      id: 'one',
+      isAuthenticated: false,
+      auth: { securityType: 'OAuth2', oauth2: { host: 'https://auth.example', clientId: 'ui' } },
+      token: undefined,
+    }
+    expect(store.forOperation('/op', definition)).toBeUndefined()
+    expect(store.forNode(node.persistence, node)).toBeUndefined()
   })
 })

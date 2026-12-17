@@ -171,7 +171,8 @@
   const endRow = computed(() => Math.min(page.value * pageSize.value, sortedRows.value.length))
   // First/last shortcuts need four extra pagination slots; keep Previous/Next usable in narrow panels.
   const narrow = computed(() => panelWidth.value < 480)
-  const schema = computed(() => JSON.stringify(props.columns.map(column => [column.key, column.valueType])))
+  const columnSignature = computed(() => props.columns.map(column => `${column.key}\u0000${column.valueType ?? ''}`).join('\u0001'))
+  let previousColumnTypes = new Map(props.columns.map(column => [column.key, column.valueType ?? '']))
   const fieldTypes = computed(() => {
     const groups = new Map<string, string[]>()
     for (const column of visibleColumns.value) {
@@ -186,13 +187,14 @@
   watch([search, filters, pageSize, sortBy, () => props.rows], () => {
     page.value = 1
   }, { deep: true })
-  watch(schema, (_current, previousSchema) => {
+  watch(columnSignature, () => {
     // Late metadata may reorder or add columns; keep state for fields whose identity and type are unchanged.
-    const previous = new Map<string, string | undefined>(JSON.parse(previousSchema))
-    const unchanged = (key: string) => props.columns.some(column => column.key === key && previous.has(key) && previous.get(key) === column.valueType)
-    selectedKeys.value = props.columns.filter(column => !previous.has(column.key) || selectedKeys.value.includes(column.key)).map(column => column.key)
+    const currentTypes = new Map(props.columns.map(column => [column.key, column.valueType ?? '']))
+    const unchanged = (key: string) => previousColumnTypes.has(key) && currentTypes.has(key) && previousColumnTypes.get(key) === currentTypes.get(key)
+    selectedKeys.value = props.columns.filter(column => !previousColumnTypes.has(column.key) || selectedKeys.value.includes(column.key)).map(column => column.key)
     filters.value = filters.value.filter(filter => unchanged(filter.key))
     sortBy.value = sortBy.value.some(rule => unchanged(rule.key)) ? sortBy.value.filter(rule => unchanged(rule.key)) : defaultSort()
+    previousColumnTypes = currentTypes
     page.value = 1
   })
 
