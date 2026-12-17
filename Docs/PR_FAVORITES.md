@@ -32,16 +32,20 @@ See [feature documentation](QUERY_FAVORITES.md).
 
 ## Validation
 
-- Frozen-lockfile installation, lint, 3,195 whole-branch tests (17 skipped), typecheck, and
-  production build passed on the upstream-synchronized candidate.
-- Store/component tests cover errors, availability, persistence, and transitions.
-- Standalone branch Vite browser acceptance passed (two tests): editing a saved
-  favorite, persistence, cancel/confirm deletion, and malformed-storage feedback.
-  Favorites are seeded in browser storage; backend query execution is not
-  covered by these browser checks.
-- `reuse lint` passed; standalone browser checks were rerun after merging upstream `242c6b90`.
+- Review round 2: lint, 3,208 whole-branch tests (17 skipped), typecheck,
+  production build, and REUSE passed.
+- Store/component tests cover persistence, distinct names per target,
+  validation, errors, availability, committed vs. draft state separation,
+  delayed cross-target runs, and reload invalidation.
+- Browser acceptance (`tests/integration/query-favorites.pw.ts`, 8 tests)
+  passed against both root (`/`) and prefixed (`/ui/`) branch builds, covering
+  edit/delete with target confirmation, malformed storage, wrapped unavailable
+  reasons, update+cancel+reopen detachment, delayed cross-target queries,
+  reload guard invalidation, 8-favorite filter collapse, icon/text alignment,
+  button styling, and duplicate-name feedback; live query execution against a
+  local BaSyx mono-all environment was also verified.
 - [x] Screenshots supplied: favorites menu, edit action, and save/update dialog.
-- [ ] Automated Eclipse ECA check passes.
+- [x] Automated Eclipse ECA check passes.
 
 This is a standalone feature PR; Date Picker, Result Table, Spatial Layout,
 and deployment-specific configuration are not included.

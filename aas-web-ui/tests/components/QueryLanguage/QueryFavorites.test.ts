@@ -100,7 +100,7 @@ describe('query favorites controls', () => {
     const save = vi.spyOn(store, 'save').mockReturnValue(pending)
     const wrapper = mount(QueryFavoriteActions, {
       ...mountOptions(),
-      props: { target: 'aas-repository', query, favoriteId: id, name: 'Motors' },
+      props: { target: 'aas-repository', query, favoriteId: id, name: action === 'Update favorite' ? 'Motors' : 'Motors copy' },
     })
     const buttons = wrapper.findAllComponents({ name: 'VBtn' })
     const clicked = buttons.find(item => item.props('text') === action)!
@@ -485,16 +485,118 @@ describe('query favorites controls', () => {
     })
     expect(wrapper.text()).toContain('Saved query')
     expect(wrapper.text()).not.toContain('Update favorite')
-    expect(wrapper.get('input').attributes('placeholder')).toBe('Enter a favorite name…')
+    expect(wrapper.get('input').attributes('placeholder')).toBe('Favorite name (optional)')
     expect(wrapper.find('[role="combobox"]').exists()).toBe(false)
     await wrapper.get('input').setValue('New motors')
     expect(wrapper.emitted('update:name')?.at(-1)).toEqual(['New motors'])
     await wrapper.setProps({ favoriteId: id, name: 'Motors' })
+    expect(wrapper.get('input').attributes('placeholder')).toBe('Enter a favorite name…')
     expect(wrapper.text()).toContain('Update favorite')
     expect(wrapper.text()).toContain('Save as new favorite')
     expect(wrapper.get('input').element.value).toBe('Motors')
     expect(wrapper.find('[role="combobox"]').exists()).toBe(false)
     expect(wrapper.find('.mdi-star-outline').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows name conflicts beside the name field on create, rename and copy without changing the name', async () => {
+    const store = useQueryFavoritesStore()
+    const sensorsId = await store.save('Sensors', 'aas-repository', query)
+    await store.save('Motors', 'aas-repository', query)
+    const wrapper = mount(QueryFavoriteActions, {
+      ...mountOptions(),
+      props: { target: 'aas-repository', query, name: 'Sensors' },
+    })
+    expect(wrapper.text()).toContain('already exists for AAS Repository')
+    expect(wrapper.text()).toContain('Sensors (copy)')
+    expect(button('Save as favorite').attributes('disabled')).toBeDefined()
+
+    // Editing Sensors: copying without changing name reports conflict beside the field and creates no duplicate.
+    await wrapper.setProps({ favoriteId: sensorsId, name: 'Sensors' })
+    expect(wrapper.text()).not.toContain('already exists')
+    await button('Save as new favorite').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('already exists for AAS Repository')
+    expect(wrapper.text()).toContain('Sensors (copy)')
+    expect(store.favorites).toHaveLength(2)
+
+    // Renaming Sensors to Motors reports conflict and blocks Update favorite.
+    await wrapper.setProps({ name: 'Motors' })
+    expect(wrapper.text()).toContain('already exists for AAS Repository')
+    expect(button('Update favorite').attributes('disabled')).toBeDefined()
+
+    // Same name on another target is allowed.
+    await wrapper.setProps({ favoriteId: undefined, target: 'aas-registry', name: 'Sensors' })
+    expect(wrapper.text()).not.toContain('already exists')
+    expect(button('Save as favorite').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('uses Vuetify 4 typography and secondary footer button styling for save actions', async () => {
+    const store = useQueryFavoritesStore()
+    const id = await store.save('Motors', 'aas-repository', query)
+    const wrapper = mount(QueryFavoriteActions, {
+      ...mountOptions(),
+      props: { target: 'aas-repository', query, favoriteId: id, name: 'Motors' },
+    })
+    expect(wrapper.find('.text-body-medium.font-weight-medium').text()).toBe('Saved query')
+    expect(wrapper.find('.text-body-2').exists()).toBe(false)
+    expect(wrapper.find('.text-body-1').exists()).toBe(false)
+    for (const btn of wrapper.findAllComponents({ name: 'VBtn' })) {
+      expect(btn.props('color')).toBe('surface-light')
+      expect(btn.props('rounded')).toBe('lg')
+      expect(btn.props('height')).toBeUndefined()
+      expect(btn.props('width')).toBeUndefined()
+    }
+    wrapper.unmount()
+  })
+
+  it('shows the target in the BaSyx confirmation dialog, aligns star icons and relies on default tooltip delay', async () => {
+    const store = useQueryFavoritesStore()
+    await store.save('Sensors', 'aas-repository', query)
+    const wrapper = mount(QueryFavoritesMenu, {
+      ...mountOptions(),
+      props: { availableTargets: ['aas-repository'], infrastructureTemplate: 'full' },
+    })
+    const item = wrapper.findComponent({ name: 'VListItem' })
+    expect(item.props('prependGap')).toBe('4')
+    expect(item.props('prependIcon')).toBeUndefined()
+    const starIcon = wrapper.findAllComponents({ name: 'VIcon' }).find(icon => icon.props('icon') === 'mdi-star-outline')
+    expect(starIcon?.props('size')).toBe('small')
+    for (const tooltip of wrapper.findAllComponents({ name: 'VTooltip' })) {
+      expect(tooltip.props('openDelay')).toBeUndefined()
+    }
+
+    await wrapper.get('[aria-label="Delete Sensors"]').trigger('click')
+    await flushPromises()
+    const dialogSheet = document.body.querySelector('.v-overlay--active .v-sheet')
+    expect(dialogSheet).not.toBeNull()
+    expect(dialogSheet?.querySelector('.bg-cardHeader')?.textContent).toContain('Delete query favorite')
+    expect(dialogSheet?.textContent).toContain('Delete "Sensors" (AAS Repository)?')
+    expect(dialogSheet?.querySelectorAll('.v-divider').length).toBeGreaterThanOrEqual(2)
+    wrapper.unmount()
+  })
+
+  it('limits empty-search favorites with Show all and collapses favorites while building a filter', async () => {
+    const store = useQueryFavoritesStore()
+    for (let index = 1; index <= 8; index++) {
+      await store.save(`Favorite ${index}`, 'aas-repository', query)
+    }
+    const wrapper = mount(QueryFavoritesMenu, {
+      ...mountOptions(),
+      props: { availableTargets: ['aas-repository'], infrastructureTemplate: 'full', collapsed: false, open: true },
+    })
+    expect(wrapper.findAll('[aria-label^="Run Favorite "]')).toHaveLength(3)
+    expect(wrapper.text()).toContain('Show all (8)')
+
+    const showAll = [...wrapper.findAll('.v-list-item')].find(item => item.text().includes('Show all (8)'))!
+    await showAll.trigger('click')
+    expect(wrapper.findAll('[aria-label^="Run Favorite "]')).toHaveLength(8)
+    expect(wrapper.text()).toContain('Show fewer')
+
+    await wrapper.setProps({ collapsed: true })
+    expect(wrapper.findAll('[aria-label^="Run Favorite "]')).toHaveLength(0)
+    expect(wrapper.text()).toContain('Favorites (8)')
     wrapper.unmount()
   })
 

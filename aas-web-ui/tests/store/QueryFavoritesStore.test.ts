@@ -150,4 +150,22 @@ describe('query favorites persistence', () => {
     await expect(store.save('Updated', 'aas-repository', query, id)).rejects.toThrow('has been deleted')
     expect(JSON.parse(localStorage.getItem(storageKey)!).favorites).toEqual([])
   })
+
+  it('requires distinct names per target on create and rename while allowing the same name on another target', async () => {
+    const store = useQueryFavoritesStore()
+    const repoId = await store.save('Sensors', 'aas-repository', query)
+    const secondRepoId = await store.save('Motors', 'aas-repository', query)
+
+    await expect(store.save('Sensors', 'aas-repository', query)).rejects.toThrow('already exists')
+    await expect(store.save('  sensors  ', 'aas-repository', query)).rejects.toThrow('already exists')
+    await expect(store.save('Sensors', 'aas-repository', query, secondRepoId)).rejects.toThrow('already exists')
+
+    const registryId = await store.save('Sensors', 'aas-registry', query)
+    expect(registryId).not.toBe(repoId)
+    expect(await store.save('sensors', 'aas-repository', query, repoId)).toBe(repoId)
+    expect(store.suggestCopyName('Sensors', 'aas-repository')).toBe('Sensors (copy)')
+    await store.save('Sensors (copy)', 'aas-repository', query)
+    expect(store.suggestCopyName('Sensors', 'aas-repository')).toBe('Sensors (copy 2)')
+    expect(store.suggestCopyName('Sensors (copy)', 'aas-repository')).toBe('Sensors (copy 2)')
+  })
 })

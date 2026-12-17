@@ -39,7 +39,7 @@ SPDX-License-Identifier: MIT
         <QueryFavoriteActions
           v-if="favoritesEnabled && target !== 'submodel-repository'"
           :active="dialogOpen"
-          class="mb-8"
+          class="mb-4"
           :favorite-id="favoriteId"
           :name="favoriteName"
           :query="schemaValidation.isValid && contextValidation.isValid ? contextValidation.query : undefined"

@@ -51,11 +51,14 @@ SPDX-License-Identifier: MIT
               @update:model-value="handleSearchInput"
               @update:search-scope="changeAasSearchScope"
             >
-              <template v-if="!isMobile" #favorites="{ close }">
+              <template v-if="!isMobile" #favorites="{ close, collapsed, open }">
                 <QueryFavoritesMenu
                   :available-targets="availableFavoriteTargets"
+                  :collapsed="collapsed"
                   :infrastructure-template="selectedInfrastructureTemplate"
+                  :open="open"
                   :running="advancedQueryBusy"
+                  :show-divider="queryAvailable"
                   @edit="loadQueryFavorite($event, 'edit'); close()"
                   @select="loadQueryFavorite($event); close()"
                 />

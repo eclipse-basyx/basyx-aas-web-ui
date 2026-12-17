@@ -7,16 +7,23 @@ Favorites save advanced AAS search definitions, not individual assets or results
 
 ## Usage
 
-Open the advanced AAS query editor, enter a valid query and a name, and select
-**Save as favorite**. Run saved queries from the search menu. Edit a favorite to
-update it or save a separate copy. Deletion requires confirmation.
+Open the advanced AAS query editor, enter a valid query and an optional name,
+and select **Save as favorite**. Run saved queries from the search menu. Edit a
+favorite to update it or save a separate copy under a distinct name per target.
+Deletion requires confirmation and shows the favorite's target alongside its
+name. When building a search filter, favorites collapse so filter suggestions
+and operators stay visible without scrolling; on an empty search, the first
+three favorites are shown with a **Show all** toggle.
 
 ## Architecture
 
-`AASList.vue` integrates the menu and editor. `QueryFavoritesMenu.vue` handles
-listing/availability/deletion; `QueryFavoriteActions.vue` handles naming and
-saving. `QueryFavoritesStore.ts` persists a version-1 envelope under
-`basyxQueryFavorites` in localStorage. Queries use the existing validation and
+`AASList.vue` separates the committed active advanced query (reconciled against
+saved favorites) from the open editor draft and binds pending executions to a
+request token invalidated on reload or navigation. `QueryFavoritesMenu.vue`
+handles listing/collapsing/availability/deletion; `QueryFavoriteActions.vue`
+handles naming, duplicate-name validation and saving. `QueryFavoritesStore.ts`
+persists a version-1 envelope under `basyxQueryFavorites` in localStorage and
+enforces distinct names per target. Queries use the existing validation and
 query client. No new backend API is required.
 
 ## Limitations
@@ -31,7 +38,11 @@ query client. No new backend API is required.
 
 ## Validation
 
-The upstream-synchronized candidate passed lint, 2,503 whole-branch tests,
-typecheck, and production build. Store and component tests cover persistence,
-validation, errors, run/edit/copy/delete, and stale transitions. Standalone
-browser acceptance is still pending; these counts are not feature coverage.
+The branch passes lint, 3,208 whole-branch tests (17 skipped), typecheck,
+production build, and REUSE. Store and component tests cover persistence,
+unique names per target, validation, errors, run/edit/copy/delete, committed vs.
+draft state separation, and reload/pending-request transitions. Playwright
+browser tests (`tests/integration/query-favorites.pw.ts`, 8 tests) verify
+editing, deletion with target, malformed storage, wrapping unavailable reasons,
+save/cancel/reopen detachment, delayed cross-target runs, reload invalidation,
+eight-favorite filter visibility, alignment, and duplicate-name feedback.

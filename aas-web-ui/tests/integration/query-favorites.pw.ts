@@ -286,3 +286,88 @@ test('reloading invalidates a delayed favorite request and lets another favorite
   await expect(page.getByText('StaleExample', { exact: true })).toHaveCount(0)
   await expect(page).toHaveURL(/aasSearchScope=repository/)
 })
+
+test('eight favorites keep filter controls visible without scrolling and align titles with filter rows', async ({ page }) => {
+  const favorites = Array.from({ length: 8 }, (_, index) => ({
+    id: `fav-${index + 1}`,
+    name: `Favorite ${index + 1}`,
+    target: index % 2 === 0 ? 'aas-registry' : 'aas-repository',
+    query: { $condition: { $boolean: true } },
+  }))
+  await mockQueryBackend(page)
+  await page.addInitScript(items => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
+    version: 1,
+    favorites: items,
+  })), favorites)
+
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto(basePath, { waitUntil: 'networkidle' })
+  const searchInput = page.getByRole('textbox', { name: 'Search AAS', exact: true })
+  await searchInput.click()
+
+  const menuList = page.locator('.v-overlay--active .v-list').first()
+  await expect(menuList).toBeVisible()
+  await expect(page.getByLabel(/^Run Favorite /)).toHaveCount(3)
+  await expect(page.getByText('Show all (8)', { exact: true })).toBeVisible()
+
+  // Favorite titles align horizontally with filter row titles in the same menu.
+  const favoriteTitleX = await page.getByText('Favorite 1', { exact: true }).evaluate(el => el.getBoundingClientRect().x)
+  const filterTitleX = await page.getByText('AAS ID', { exact: true }).evaluate(el => el.getBoundingClientRect().x)
+  expect(Math.abs(favoriteTitleX - filterTitleX)).toBeLessThan(1)
+
+  // Typing a filter collapses favorites so target switch, operators and advanced editor stay above the fold.
+  await searchInput.fill('idShort')
+  await expect(page.getByText('Favorites (8)', { exact: true })).toBeVisible()
+  await expect(page.getByLabel(/^Run Favorite /)).toHaveCount(0)
+
+  await expect.poll(() => menuList.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+  for (const text of ['Search in', 'How should ID Short match?', 'contains', 'equals', 'does not equal', 'Advanced Query Language']) {
+    const item = menuList.getByText(text, { exact: true })
+    await expect(item).toBeVisible()
+    await expect.poll(async () => {
+      const listBox = await menuList.boundingBox()
+      const box = await item.boundingBox()
+      return listBox !== null && box !== null && box.y >= listBox.y - 1 && box.y + box.height <= listBox.y + listBox.height + 1
+    }).toBe(true)
+  }
+})
+
+test('copying without changing name shows a conflict beside the field, save buttons match footer styling and delete shows the target', async ({ page }) => {
+  await mockQueryBackend(page)
+  await page.addInitScript(() => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
+    version: 1,
+    favorites: [{ id: 'fav-sensors', name: 'Sensors', target: 'aas-repository', query: { $condition: { $boolean: true } } }],
+  })))
+
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto(basePath, { waitUntil: 'networkidle' })
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+
+  // Delete confirmation follows BaSyx sheet layout and shows target alongside name.
+  await page.getByRole('button', { name: 'Delete Sensors', exact: true }).click()
+  const deleteSheet = page.getByRole('dialog').locator('.v-sheet')
+  await expect(deleteSheet.locator('.bg-cardHeader')).toContainText('Delete query favorite')
+  await expect(deleteSheet).toContainText('Delete "Sensors" (AAS Repository)?')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  // New query dialog shows optional placeholder and secondary button height matching footer.
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await page.getByText('Advanced Query Language', { exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveAttribute('placeholder', 'Favorite name (optional)')
+  const saveNewBox = (await page.getByRole('button', { name: 'Save as favorite', exact: true }).boundingBox())!
+  const runBox = (await page.getByRole('button', { name: 'Run query', exact: true }).boundingBox())!
+  expect(Math.abs(saveNewBox.height - runBox.height)).toBeLessThanOrEqual(2)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  // Copying Sensors without changing the name shows an inline conflict beside the field and creates no duplicate.
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Sensors', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveValue('Sensors')
+  const updateBox = (await page.getByRole('button', { name: 'Update favorite', exact: true }).boundingBox())!
+  const footerRunBox = (await page.getByRole('button', { name: 'Run query', exact: true }).boundingBox())!
+  expect(Math.abs(updateBox.height - footerRunBox.height)).toBeLessThanOrEqual(2)
+  await page.getByRole('button', { name: 'Save as new favorite', exact: true }).click()
+  await expect(page.locator('.v-messages')).toContainText('already exists for AAS Repository')
+  await expect(page.locator('.v-messages')).toContainText('Sensors (copy)')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('basyxQueryFavorites')!).favorites.length)).toBe(1)
+})

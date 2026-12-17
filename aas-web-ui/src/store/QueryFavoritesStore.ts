@@ -12,6 +12,15 @@ import { getLocalStorageItem, setLocalStorageItem } from '@/utils/storage'
 const STORAGE_KEY = 'basyxQueryFavorites'
 
 class DeletedQueryFavoriteError extends Error {}
+export class DuplicateQueryFavoriteNameError extends Error {}
+
+export function normalizeFavoriteName (name: string): string {
+  return name.trim().replaceAll(/\s+/g, ' ').toLowerCase()
+}
+
+export function formatFavoriteTargetLabel (target: QueryFavorite['target']): string {
+  return target === 'aas-registry' ? 'AAS Registry' : 'AAS Repository'
+}
 
 export const useQueryFavoritesStore = defineStore('queryFavoritesStore', () => {
   const favorites = ref<QueryFavorite[]>([])
@@ -26,6 +35,40 @@ export const useQueryFavoritesStore = defineStore('queryFavoritesStore', () => {
     }
   }
 
+  function hasDuplicateName (
+    name: string,
+    target: QueryFavorite['target'],
+    excludeId?: string,
+    list: QueryFavorite[] = favorites.value,
+  ): boolean {
+    const normalized = normalizeFavoriteName(name)
+    if (!normalized) {
+      return false
+    }
+    return list.some(item =>
+      item.target === target
+      && item.id !== excludeId
+      && normalizeFavoriteName(item.name) === normalized,
+    )
+  }
+
+  function suggestCopyName (
+    baseName: string,
+    target: QueryFavorite['target'],
+    list: QueryFavorite[] = favorites.value,
+  ): string {
+    const trimmed = baseName.trim().replace(/\s+\(copy(?:\s+\d+)?\)$/i, '') || 'Favorite'
+    const firstCandidate = `${trimmed} (copy)`
+    if (!hasDuplicateName(firstCandidate, target, undefined, list)) {
+      return firstCandidate
+    }
+    let suffix = 2
+    while (hasDuplicateName(`${trimmed} (copy ${suffix})`, target, undefined, list)) {
+      suffix += 1
+    }
+    return `${trimmed} (copy ${suffix})`
+  }
+
   async function save (
     name: string,
     target: QueryFavorite['target'],
@@ -35,17 +78,24 @@ export const useQueryFavoritesStore = defineStore('queryFavoritesStore', () => {
     const queryText = JSON.stringify(query)
     const validation = await validateQueryLanguageSchema(queryText)
     const context = validateQueryForTarget(queryText, target, 'mono-all')
-    if (!name.trim() || !validation.isValid || !context.isValid || !context.query) {
+    const trimmedName = name.trim()
+    if (!trimmedName || !validation.isValid || !context.isValid || !context.query) {
       throw new Error(validation.message || context.message || 'Enter a name for the favorite.')
     }
 
-    const favorite: QueryFavorite = { id: id ?? uuidv4(), name: name.trim(), target, query: context.query }
+    const favorite: QueryFavorite = { id: id ?? uuidv4(), name: trimmedName, target, query: context.query }
     persist(current => {
+      if (id && !current.some(item => item.id === id)) {
+        throw new DeletedQueryFavoriteError('This query favorite has been deleted. Save it as a new favorite.')
+      }
+      if (hasDuplicateName(trimmedName, target, id, current)) {
+        const suggestion = suggestCopyName(trimmedName, target, current)
+        throw new DuplicateQueryFavoriteNameError(
+          `A favorite named "${trimmedName}" already exists for ${formatFavoriteTargetLabel(target)}. Choose a different name, such as "${suggestion}".`,
+        )
+      }
       if (!id) {
         return [...current, favorite]
-      }
-      if (!current.some(item => item.id === id)) {
-        throw new DeletedQueryFavoriteError('This query favorite has been deleted. Save it as a new favorite.')
       }
       return current.map(item => item.id === id ? favorite : item)
     })
@@ -64,7 +114,7 @@ export const useQueryFavoritesStore = defineStore('queryFavoritesStore', () => {
       favorites.value = next
       loadError.value = ''
     } catch (error_) {
-      if (error_ instanceof DeletedQueryFavoriteError) {
+      if (error_ instanceof DeletedQueryFavoriteError || error_ instanceof DuplicateQueryFavoriteNameError) {
         throw error_
       }
       throw new Error('Query favorites could not be saved. Check browser storage access, available space and the saved data format.', { cause: error_ })
@@ -81,7 +131,7 @@ export const useQueryFavoritesStore = defineStore('queryFavoritesStore', () => {
   window.addEventListener('storage', handleStorageChange)
   onScopeDispose(() => window.removeEventListener('storage', handleStorageChange))
 
-  return { favorites, loadError, save, remove }
+  return { favorites, loadError, hasDuplicateName, suggestCopyName, save, remove }
 })
 
 function readFavorites (): QueryFavorite[] {

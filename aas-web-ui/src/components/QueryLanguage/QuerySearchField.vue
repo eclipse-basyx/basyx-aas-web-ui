@@ -84,8 +84,8 @@ SPDX-License-Identifier: MIT
         nav
         slim
       >
-        <slot :close="closeSuggestions" name="favorites" />
-        <v-divider v-if="serverSearch && $slots.favorites" />
+        <slot :close="closeSuggestions" :collapsed="buildingFilter" name="favorites" :open="suggestionsOpen" />
+        <v-divider v-if="serverSearch && $slots.favorites && !buildingFilter" />
 
         <template v-if="serverSearch">
           <template v-if="!advancedActive && searchScopeOptions.length > 1">
@@ -293,6 +293,9 @@ SPDX-License-Identifier: MIT
   let lastEmittedExpression: string | undefined
 
   const fields = computed(() => getQueryFilterFields(props.target, props.infrastructureTemplate))
+  const buildingFilter = computed(() =>
+    props.serverSearch && !props.advancedActive && (draft.value.trim() !== '' || committedFilters.value.length > 0),
+  )
   const draftState = computed<FilterDraftState>(() => parseFilterDraft(draft.value, fields.value))
   const activeField = computed<QueryFilterFieldDefinition | undefined>(() =>
     fields.value.find(field => field.key === draftState.value.field),
