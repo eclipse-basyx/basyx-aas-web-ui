@@ -20,16 +20,17 @@
   <v-list-item
     v-for="entry in entries"
     :key="entry.favorite.id"
+    :aria-disabled="running || !!entry.reason ? 'true' : undefined"
     :aria-label="entry.reason ? `${entry.favorite.name}, unavailable: ${entry.reason}` : `Run ${entry.favorite.name}`"
     :lines="entry.reason ? false : 'one'"
-    :link="!entry.reason"
+    :link="!running && !entry.reason"
     prepend-gap="4"
     prepend-icon="mdi-star-outline"
     :subtitle="entry.reason || entry.targetLabel"
     @click="select(entry.favorite, entry.reason)"
   >
     <template #title>
-      <span :class="entry.reason ? 'text-disabled' : undefined">{{ entry.favorite.name }}</span>
+      <span :class="running || entry.reason ? 'text-disabled' : undefined">{{ entry.favorite.name }}</span>
     </template>
 
     <template #subtitle>
@@ -87,6 +88,7 @@
   const props = defineProps<{
     availableTargets: QueryTarget[]
     infrastructureTemplate: InfrastructureTemplate
+    running?: boolean
   }>()
   const emit = defineEmits<{
     select: [favorite: QueryFavorite]
@@ -110,7 +112,7 @@
   }))
 
   function select (favorite: QueryFavorite, reason: string): void {
-    if (!reason) emit('select', favorite)
+    if (!props.running && !reason) emit('select', favorite)
   }
 
   function openDelete (favorite: QueryFavorite): void {

@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: MIT
 
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, disposePinia, getActivePinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, watch } from 'vue'
 import AASList from '@/components/AppNavigation/AASList.vue'
+import { useQueryFavoritesStore } from '@/store/QueryFavoritesStore'
 
 const state = vi.hoisted(() => ({
   routeName: null as any,
@@ -147,6 +149,8 @@ function createAas (id: string): any {
 describe('AAS list query transitions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    setActivePinia(createPinia())
     state.routeName = ref('AASViewer')
     state.routeQuery = ref({})
     state.selectedAAS = ref({})
@@ -168,6 +172,10 @@ describe('AAS list query transitions', () => {
     mocks.routerPush.mockImplementation(async ({ query }: { query: Record<string, unknown> }) => {
       state.routeQuery.value = query
     })
+  })
+
+  afterEach(() => {
+    disposePinia(getActivePinia()!)
   })
 
   it('uses the registry by default when both mono-all query endpoints advertise support', async () => {
@@ -229,13 +237,15 @@ describe('AAS list query transitions', () => {
     state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }
     state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
     const query = { $condition: { $boolean: true } }
+    const store = useQueryFavoritesStore()
+    const savedId = await store.save('Repository', 'aas-repository', query)
     const wrapper = mount(AASList, { shallow: true })
     await flushPromises()
 
-    await (wrapper.vm as any).loadQueryFavorite({ id: 'saved', name: 'Repository', target: 'aas-repository', query })
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[0])
 
     expect((wrapper.vm as any).advancedQueryDialog).toBe(false)
-    expect((wrapper.vm as any).advancedFavoriteId).toBe('saved')
+    expect((wrapper.vm as any).advancedFavoriteId).toBe(savedId)
     expect(mocks.queryPage).toHaveBeenCalledExactlyOnceWith(
       'https://infra.example/shells', 'aas-repository', query, { limit: 100 },
     )
@@ -271,16 +281,20 @@ describe('AAS list query transitions', () => {
     state.infrastructureTemplate.value = 'mono-all'
     state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }
     state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const query = { $condition: { $boolean: true } }
+    const store = useQueryFavoritesStore()
+    const idA = await store.save('Registry A', 'aas-registry', query)
+    await store.save('Repository B', 'aas-repository', { $condition: { $boolean: false } })
     const wrapper = mount(AASList, { shallow: true })
     await flushPromises()
-    const query = { $condition: { $boolean: true } }
-    await (wrapper.vm as any).loadQueryFavorite({ id: 'a', name: 'Registry A', target: 'aas-registry', query })
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[0])
     const route = { ...state.routeQuery.value }
-    await (wrapper.vm as any).loadQueryFavorite({ id: 'b', name: 'Repository B', target: 'aas-repository', query: { $condition: { $boolean: false } } }, 'edit')
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[1], 'edit')
+    ;(wrapper.vm as any).advancedQueryDialog = false
     wrapper.findComponent({ name: 'AdvancedQueryDialog' }).vm.$emit('update:modelValue', false)
     await flushPromises()
     ;(wrapper.vm as any).openSearchDialog()
-    expect((wrapper.vm as any).advancedFavoriteId).toBe('a')
+    expect((wrapper.vm as any).advancedFavoriteId).toBe(idA)
     expect((wrapper.vm as any).advancedFavoriteName).toBe('Registry A')
     expect((wrapper.vm as any).advancedQueryTarget).toBe('aas-registry')
     expect(JSON.parse((wrapper.vm as any).advancedQueryDraft)).toEqual(query)
@@ -788,5 +802,140 @@ describe('AAS list query transitions', () => {
     expect((wrapper.vm as any).searchValue).toBe('')
     expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['registry-aas'])
     expect(state.routeQuery.value).not.toHaveProperty('search')
+  })
+
+  it('detaches the active query from a favorite whose saved query changed before cancel', async () => {
+    state.infrastructureTemplate.value = 'mono-all'
+    state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const store = useQueryFavoritesStore()
+    const exampleQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+    const motorQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Motor' }] } }
+    const id = await store.save('Example assets', 'aas-registry', exampleQuery)
+    mocks.queryPage.mockResolvedValue({ items: [createAas('ExampleA')], hasMore: false, success: true })
+
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[0])
+    ;(wrapper.vm as any).openSearchDialog()
+    await store.save('Motor assets', 'aas-registry', motorQuery, id)
+    ;(wrapper.vm as any).advancedFavoriteName = 'Motor assets'
+    ;(wrapper.vm as any).advancedQueryDraft = JSON.stringify(motorQuery, null, 2)
+    ;(wrapper.vm as any).advancedQueryDialog = false
+    wrapper.findComponent({ name: 'AdvancedQueryDialog' }).vm.$emit('update:modelValue', false)
+    await flushPromises()
+
+    ;(wrapper.vm as any).openSearchDialog()
+    expect(JSON.parse((wrapper.vm as any).advancedQueryDraft)).toEqual(exampleQuery)
+    expect((wrapper.vm as any).advancedFavoriteId).toBeUndefined()
+    expect((wrapper.vm as any).advancedFavoriteName).toBe('')
+    expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['ExampleA'])
+    expect(store.favorites).toEqual([{ id, name: 'Motor assets', target: 'aas-registry', query: motorQuery }])
+  })
+
+  it('uses the updated favorite name after a rename-only update, cancel and reopen', async () => {
+    state.infrastructureTemplate.value = 'mono-all'
+    state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const store = useQueryFavoritesStore()
+    const exampleQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+    const id = await store.save('Example assets', 'aas-registry', exampleQuery)
+    mocks.queryPage.mockResolvedValue({ items: [createAas('ExampleA')], hasMore: false, success: true })
+
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[0])
+    ;(wrapper.vm as any).openSearchDialog()
+    await store.save('Renamed assets', 'aas-registry', exampleQuery, id)
+    ;(wrapper.vm as any).advancedFavoriteName = 'Renamed assets'
+    ;(wrapper.vm as any).advancedQueryDialog = false
+    wrapper.findComponent({ name: 'AdvancedQueryDialog' }).vm.$emit('update:modelValue', false)
+    await flushPromises()
+
+    ;(wrapper.vm as any).openSearchDialog()
+    expect((wrapper.vm as any).advancedFavoriteId).toBe(id)
+    expect((wrapper.vm as any).advancedFavoriteName).toBe('Renamed assets')
+    expect(JSON.parse((wrapper.vm as any).advancedQueryDraft)).toEqual(exampleQuery)
+  })
+
+  it('reopens the completed delayed query across targets after cancelling the editor', async () => {
+    state.infrastructureTemplate.value = 'mono-all'
+    state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }
+    state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const store = useQueryFavoritesStore()
+    const exampleQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+    const sensorsQuery = { $condition: { $contains: [{ $field: '$aas#idShort' }, { $strVal: 'Sensor' }] } }
+    await store.save('Example assets', 'aas-registry', exampleQuery)
+    const sensorsId = await store.save('Sensors', 'aas-repository', sensorsQuery)
+    mocks.queryPage.mockResolvedValueOnce({ items: [createAas('ExampleA')], hasMore: false, success: true })
+
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[0])
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[1], 'edit')
+
+    let resolveRepo!: (page: any) => void
+    mocks.queryPage.mockReturnValueOnce(new Promise(resolve => {
+      resolveRepo = resolve
+    }))
+    const pending = (wrapper.vm as any).executeAdvancedQuery(sensorsQuery)
+    await flushPromises()
+
+    ;(wrapper.vm as any).advancedQueryDialog = false
+    wrapper.findComponent({ name: 'AdvancedQueryDialog' }).vm.$emit('update:modelValue', false)
+    await flushPromises()
+
+    resolveRepo({ items: [createAas('SensorA'), createAas('SensorB')], hasMore: false, success: true })
+    await pending
+    await flushPromises()
+
+    ;(wrapper.vm as any).openSearchDialog()
+    expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['SensorA', 'SensorB'])
+    expect(state.routeQuery.value).toEqual({ aasQuery: JSON.stringify(sensorsQuery), aasSearchScope: 'repository' })
+    expect((wrapper.vm as any).advancedQueryTarget).toBe('aas-repository')
+    expect((wrapper.vm as any).advancedFavoriteId).toBe(sensorsId)
+    expect((wrapper.vm as any).advancedFavoriteName).toBe('Sensors')
+    expect(JSON.parse((wrapper.vm as any).advancedQueryDraft)).toEqual(sensorsQuery)
+  })
+
+  it('invalidates a pending favorite guard on reload and ignores the stale response', async () => {
+    state.infrastructureTemplate.value = 'mono-all'
+    state.repositoryDescription.value = { profiles: [aasRepositoryQueryProfile] }
+    state.registryDescription.value = { profiles: [aasRegistryQueryProfile] }
+    const store = useQueryFavoritesStore()
+    const registryQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+    const repoQuery = { $condition: { $contains: [{ $field: '$aas#idShort' }, { $strVal: 'Sensor' }] } }
+    await store.save('Example assets', 'aas-registry', registryQuery)
+    const repoId = await store.save('Sensors', 'aas-repository', repoQuery)
+
+    let resolveRegistry!: (page: any) => void
+    mocks.queryPage
+      .mockReturnValueOnce(new Promise(resolve => {
+        resolveRegistry = resolve
+      }))
+      .mockResolvedValueOnce({ items: [createAas('SensorA')], hasMore: false, success: true })
+
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+
+    const delayedRegistry = (wrapper.vm as any).loadQueryFavorite(store.favorites[0])
+    await flushPromises()
+
+    await (wrapper.vm as any).clearQuerySearch()
+    await (wrapper.vm as any).loadQueryFavorite(store.favorites[1])
+
+    expect(mocks.queryPage).toHaveBeenCalledTimes(2)
+    expect(mocks.queryPage).toHaveBeenLastCalledWith('https://infra.example/shells', 'aas-repository', repoQuery, { limit: 100 })
+    expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['SensorA'])
+    expect(state.routeQuery.value).toEqual({ aasQuery: JSON.stringify(repoQuery), aasSearchScope: 'repository' })
+
+    resolveRegistry({ items: [createAas('StaleRegistryA')], hasMore: false, success: true })
+    await delayedRegistry
+    await flushPromises()
+
+    expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['SensorA'])
+    expect(state.routeQuery.value).toEqual({ aasQuery: JSON.stringify(repoQuery), aasSearchScope: 'repository' })
+    expect((wrapper.vm as any).advancedFavoriteId).toBe(repoId)
   })
 })

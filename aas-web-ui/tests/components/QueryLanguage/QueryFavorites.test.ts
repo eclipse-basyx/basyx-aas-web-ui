@@ -497,4 +497,24 @@ describe('query favorites controls', () => {
     expect(wrapper.find('.mdi-star-outline').exists()).toBe(true)
     wrapper.unmount()
   })
+
+  it('disables running favorites while another query is running while keeping edit accessible', async () => {
+    const store = useQueryFavoritesStore()
+    await store.save('Motors', 'aas-repository', query)
+    const wrapper = mount(QueryFavoritesMenu, {
+      ...mountOptions(),
+      props: { availableTargets: ['aas-repository'], infrastructureTemplate: 'full', running: true },
+    })
+    const row = wrapper.get('[aria-label="Run Motors"]')
+    expect(row.attributes('aria-disabled')).toBe('true')
+    await row.trigger('click')
+    expect(wrapper.emitted('select')).toBeUndefined()
+    await wrapper.get('[aria-label="Edit Motors"]').trigger('click')
+    expect(wrapper.emitted('edit')).toEqual([[store.favorites[0]]])
+    await wrapper.setProps({ running: false })
+    expect(wrapper.get('[aria-label="Run Motors"]').attributes('aria-disabled')).toBeUndefined()
+    await wrapper.get('[aria-label="Run Motors"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([[store.favorites[0]]])
+    wrapper.unmount()
+  })
 })

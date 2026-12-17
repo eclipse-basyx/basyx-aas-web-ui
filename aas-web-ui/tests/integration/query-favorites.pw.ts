@@ -2,10 +2,52 @@
 //
 // SPDX-License-Identifier: MIT
 
+import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { normalizeBasePath } from './basePath'
 
 const basePath = normalizeBasePath(process.env.IT_BASE_PATH ?? '/ui/')
+const backendOrigin = 'http://localhost:8081'
+const queryProfiles = [
+  'https://basyx.org/aas/API/3/2/AssetAdministrationShellRegistryServiceSpecification/SSP-001',
+  'https://basyx.org/aas/API/3/2/AssetAdministrationShellRepositoryServiceSpecification/SSP-001',
+]
+
+function mockQueryBackend (page: Page, handlers: {
+  onRegistryQuery?: (route: Route) => Promise<void> | void
+  onRepositoryQuery?: (route: Route) => Promise<void> | void
+} = {}) {
+  return page.route(`${backendOrigin}/**`, async route => {
+    const resourceType = route.request().resourceType()
+    if (resourceType !== 'fetch' && resourceType !== 'xhr') {
+      await route.continue()
+      return
+    }
+    const url = new URL(route.request().url())
+    if (url.pathname === '/description') {
+      await route.fulfill({ json: { profiles: queryProfiles } })
+      return
+    }
+    if (url.pathname === '/query/shell-descriptors' && handlers.onRegistryQuery) {
+      await handlers.onRegistryQuery(route)
+      return
+    }
+    if (url.pathname === '/query/shells' && handlers.onRepositoryQuery) {
+      await handlers.onRepositoryQuery(route)
+      return
+    }
+    if (url.pathname === '/shell-descriptors' || url.pathname === '/shells') {
+      await route.fulfill({
+        json: {
+          paging_metadata: {},
+          result: [{ id: 'urn:aas:default', idShort: 'DefaultAsset', assetInformation: { assetKind: 'Instance', globalAssetId: 'urn:asset:default' } }],
+        },
+      })
+      return
+    }
+    await route.fulfill({ status: 404, json: {} })
+  })
+}
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/config/basyx-infra.yml', route => route.fulfill({
@@ -59,4 +101,188 @@ test('unavailable reasons wrap without hiding edit and delete actions', async ({
   await expect.poll(() => subtitle.evaluate(element => element.clientHeight >= element.scrollHeight)).toBe(true)
   await expect(entry.getByRole('button', { name: 'Edit Unavailable query', exact: true })).toBeVisible()
   await expect(entry.getByRole('button', { name: 'Delete Unavailable query', exact: true })).toBeVisible()
+})
+
+test('updating a running favorite query and cancelling detaches the active chip without overwriting storage', async ({ page }) => {
+  const exampleQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+  const motorQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Motor' }] } }
+  await mockQueryBackend(page, {
+    onRegistryQuery: route => route.fulfill({
+      json: { paging_metadata: {}, result: [{ id: 'urn:aas:example', idShort: 'ExampleA' }] },
+    }),
+  })
+  await page.addInitScript(query => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
+    version: 1,
+    favorites: [{ id: 'fav-example', name: 'Example assets', target: 'aas-registry', query }],
+  })), exampleQuery)
+
+  await page.goto(basePath, { waitUntil: 'networkidle' })
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await page.getByLabel('Run Example assets', { exact: true }).click()
+  await expect(page.getByText('ExampleA', { exact: true })).toBeVisible()
+
+  await page.getByText('Advanced query', { exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveValue('Example assets')
+  await page.getByRole('textbox', { name: 'Favorite name', exact: true }).fill('Motor assets')
+  const editorLines = page.locator('.monaco-editor .view-lines')
+  await expect(editorLines).toContainText('Example')
+  await editorLines.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.insertText(JSON.stringify(motorQuery))
+  await expect(page.getByRole('button', { name: 'Update favorite', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Update favorite', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('basyxQueryFavorites')!).favorites[0])).toEqual({
+    id: 'fav-example',
+    name: 'Motor assets',
+    target: 'aas-registry',
+    query: motorQuery,
+  })
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  await page.getByText('Advanced query', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Update favorite', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save as favorite', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveValue('')
+  await expect(page.locator('.monaco-editor .view-lines')).toContainText('Example')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('basyxQueryFavorites')!).favorites[0])).toEqual({
+    id: 'fav-example',
+    name: 'Motor assets',
+    target: 'aas-registry',
+    query: motorQuery,
+  })
+})
+
+test('cancelling while a repository query is pending reopens the completed repository query', async ({ page }) => {
+  const exampleQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+  const sensorsQuery = { $condition: { $contains: [{ $field: '$aas#idShort' }, { $strVal: 'Sensor' }] } }
+  let releaseRepository!: () => void
+  const repositoryGate = new Promise<void>(resolve => {
+    releaseRepository = resolve
+  })
+  let repositoryRequested!: () => void
+  const repositoryRequestedPromise = new Promise<void>(resolve => {
+    repositoryRequested = resolve
+  })
+
+  await mockQueryBackend(page, {
+    onRegistryQuery: route => route.fulfill({
+      json: { paging_metadata: {}, result: [{ id: 'urn:aas:example', idShort: 'ExampleA' }] },
+    }),
+    onRepositoryQuery: async route => {
+      repositoryRequested()
+      await repositoryGate
+      await route.fulfill({
+        json: {
+          paging_metadata: {},
+          result: [
+            { id: 'urn:aas:sensor-a', idShort: 'SensorA', assetInformation: { assetKind: 'Instance' } },
+            { id: 'urn:aas:sensor-b', idShort: 'SensorB', assetInformation: { assetKind: 'Instance' } },
+          ],
+        },
+      })
+    },
+  })
+  await page.addInitScript(({ example, sensors }) => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
+    version: 1,
+    favorites: [
+      { id: 'fav-example', name: 'Example assets', target: 'aas-registry', query: example },
+      { id: 'fav-sensors', name: 'Sensors', target: 'aas-repository', query: sensors },
+    ],
+  })), { example: exampleQuery, sensors: sensorsQuery })
+
+  await page.goto(basePath, { waitUntil: 'networkidle' })
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await page.getByLabel('Run Example assets', { exact: true }).click()
+  await expect(page.getByText('ExampleA', { exact: true })).toBeVisible()
+
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Sensors', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveValue('Sensors')
+  await page.getByRole('button', { name: 'Run query', exact: true }).click()
+  await repositoryRequestedPromise
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  releaseRepository()
+  await expect(page.getByText('SensorA', { exact: true })).toBeVisible()
+  await expect(page.getByText('SensorB', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/aasSearchScope=repository/)
+
+  await page.getByText('Advanced query', { exact: true }).click()
+  const dialog = page.locator('.v-overlay--active')
+  await expect(dialog).toContainText('AAS Repository')
+  await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveValue('Sensors')
+  await expect(page.locator('.monaco-editor .view-lines')).toContainText('Sensor')
+})
+
+test('reloading invalidates a delayed favorite request and lets another favorite run immediately', async ({ page }) => {
+  const exampleQuery = { $condition: { $contains: [{ $field: '$aasdesc#idShort' }, { $strVal: 'Example' }] } }
+  const sensorsQuery = { $condition: { $contains: [{ $field: '$aas#idShort' }, { $strVal: 'Sensor' }] } }
+  let releaseRegistry!: () => void
+  const registryGate = new Promise<void>(resolve => {
+    releaseRegistry = resolve
+  })
+  let registryRequested!: () => void
+  const registryRequestedPromise = new Promise<void>(resolve => {
+    registryRequested = resolve
+  })
+  let registryFulfilled!: () => void
+  const registryFulfilledPromise = new Promise<void>(resolve => {
+    registryFulfilled = resolve
+  })
+  let repositoryCalls = 0
+
+  await mockQueryBackend(page, {
+    onRegistryQuery: async route => {
+      registryRequested()
+      await registryGate
+      await route.fulfill({
+        json: { paging_metadata: {}, result: [{ id: 'urn:aas:stale', idShort: 'StaleExample' }] },
+      })
+      registryFulfilled()
+    },
+    onRepositoryQuery: async route => {
+      repositoryCalls += 1
+      await route.fulfill({
+        json: { paging_metadata: {}, result: [{ id: 'urn:aas:sensor-a', idShort: 'SensorA', assetInformation: { assetKind: 'Instance' } }] },
+      })
+    },
+  })
+  await page.addInitScript(({ example, sensors }) => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
+    version: 1,
+    favorites: [
+      { id: 'fav-example', name: 'Example assets', target: 'aas-registry', query: example },
+      { id: 'fav-sensors', name: 'Sensors', target: 'aas-repository', query: sensors },
+    ],
+  })), { example: exampleQuery, sensors: sensorsQuery })
+
+  await page.goto(basePath, { waitUntil: 'networkidle' })
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await page.getByLabel('Run Example assets', { exact: true }).click()
+  await registryRequestedPromise
+
+  // While the registry query is actually in flight, running another favorite is visibly disabled.
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  const sensorsRow = page.getByLabel('Run Sensors', { exact: true })
+  await expect(sensorsRow).toHaveAttribute('aria-disabled', 'true')
+  await sensorsRow.click()
+  expect(repositoryCalls).toBe(0)
+
+  // Reload clears the pending request guard so the repository favorite runs immediately.
+  await page.locator('button:has(.mdi-reload)').first().click()
+  await expect(page.getByText('DefaultAsset', { exact: true })).toBeVisible()
+
+  await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
+  await expect(page.getByLabel('Run Sensors', { exact: true })).not.toHaveAttribute('aria-disabled', 'true')
+  await page.getByLabel('Run Sensors', { exact: true }).click()
+  await expect.poll(() => repositoryCalls).toBe(1)
+  await expect(page.getByText('SensorA', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/aasSearchScope=repository/)
+
+  // Late arrival of the invalidated registry query must not overwrite the repository results.
+  releaseRegistry()
+  await registryFulfilledPromise
+  await expect(page.getByText('SensorA', { exact: true })).toBeVisible()
+  await expect(page.getByText('StaleExample', { exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/aasSearchScope=repository/)
 })
