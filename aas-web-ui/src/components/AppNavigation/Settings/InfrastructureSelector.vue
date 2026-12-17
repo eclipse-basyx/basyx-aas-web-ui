@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-container class="px-2 pt-2 pb-0" fluid>
+  <v-container class="px-2 pt-2 pb-0" fluid :lang="locale">
     <v-list-subheader class="mb-3">{{ t('navigation.infrastructure.title') }}</v-list-subheader>
 
     <v-select
@@ -57,7 +57,7 @@ SPDX-License-Identifier: MIT
   const envStore = useEnvStore()
   const navigationStore = useNavigationStore()
 
-  const { t } = useI18n({ useScope: 'global' })
+  const { locale, t } = useI18n({ useScope: 'global' })
   const router = useRouter()
 
   // Emit

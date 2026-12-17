@@ -19,7 +19,7 @@ describe('LanguageSwitch', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          'v-container': { template: '<div><slot /></div>' },
+          'v-container': { template: '<div data-testid="language-section"><slot /></div>' },
           'v-list-subheader': { template: '<div><slot /></div>' },
           'v-select': {
             emits: ['update:modelValue'],
@@ -31,11 +31,13 @@ describe('LanguageSwitch', () => {
     })
 
     expect(wrapper.get('[data-testid="language-select"]').text()).toBe('Select Language')
+    expect(wrapper.get('[data-testid="language-section"]').attributes('lang')).toBe('en')
 
     await wrapper.get('[data-testid="language-select"]').trigger('click')
 
     expect(i18n.global.locale.value).toBe('ko')
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('ko')
     expect(wrapper.get('[data-testid="language-select"]').text()).toBe('언어 선택')
+    expect(wrapper.get('[data-testid="language-section"]').attributes('lang')).toBe('ko')
   })
 })

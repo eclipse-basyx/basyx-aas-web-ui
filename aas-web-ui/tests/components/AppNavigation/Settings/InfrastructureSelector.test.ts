@@ -92,6 +92,8 @@ describe('InfrastructureSelector', () => {
       },
     })
 
+    expect(wrapper.attributes('lang')).toBe('en')
+
     await wrapper.get('[data-testid="select-infrastructure"]').trigger('click')
     await flushPromises()
 

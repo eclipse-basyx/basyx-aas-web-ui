@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-container class="px-2 pt-2 pb-0">
+  <v-container class="px-2 pt-2 pb-0" :lang="locale">
     <v-list-subheader>{{ t('settings.language.title') }}</v-list-subheader>
 
     <v-select

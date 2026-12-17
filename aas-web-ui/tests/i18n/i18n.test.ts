@@ -31,11 +31,12 @@ describe('global i18n', () => {
     expect(resolveInitialLocale('unsupported', 'de-DE')).toBe('en')
   })
 
-  it('updates translations and the document language together', () => {
+  it('updates translations and persists the locale without changing the document language', () => {
+    document.documentElement.lang = 'en'
     setLocale('ko')
 
     expect(i18n.global.t('navigation.infrastructure.manage')).toBe('인프라 관리')
-    expect(document.documentElement.lang).toBe('ko')
+    expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('ko')
   })
 })

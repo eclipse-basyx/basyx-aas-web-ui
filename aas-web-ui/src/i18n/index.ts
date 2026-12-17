@@ -30,7 +30,6 @@ export const i18n = createI18n({
 
 export function registerI18n (app: App): void {
   app.use(i18n)
-  updateDocumentLanguage(i18n.global.locale.value)
 }
 
 export function resolveSupportedLocale (locale?: string | null): SupportedLocale {
@@ -56,7 +55,6 @@ export function resolveInitialLocale (
 export function setLocale (locale: SupportedLocale): void {
   i18n.global.locale.value = locale
   storeLocale(locale)
-  updateDocumentLanguage(locale)
 }
 
 function readStoredLocale (): string | null {
@@ -78,11 +76,5 @@ function storeLocale (locale: SupportedLocale): void {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
   } catch {
     // Keep the active locale when browser storage is unavailable.
-  }
-}
-
-function updateDocumentLanguage (locale: string): void {
-  if (typeof document !== 'undefined') {
-    document.documentElement.lang = locale
   }
 }
