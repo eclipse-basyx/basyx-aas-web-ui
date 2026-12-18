@@ -207,11 +207,19 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
   const heading = page.getByLabel(`${title} (125)`, { exact: true })
   await expect(heading).toBeVisible()
   const panel = page.locator('.operation-records')
-  for (const width of [320, 328, 700]) {
+  for (const width of [320, 328, 480, 520, 566, 700]) {
     await panel.evaluate((element, value) => {
       (element as HTMLElement).style.width = `${value}px`
     }, width)
-    await expect(page.getByRole('button', { name: 'First page' })).toHaveCount(width < 480 ? 0 : 1)
+    await expect(page.getByRole('button', { name: 'First page' })).toHaveCount(width < 560 ? 0 : 1)
+    await expect(panel.getByText('Rows per page', { exact: true })).toBeVisible({ visible: width >= 480 })
+    const size = panel.getByRole('combobox', { name: 'Rows per page', exact: true })
+    await expect(size).toBeVisible()
+    await expect.poll(async () => {
+      const selector = (await size.boundingBox())!
+      const next = (await panel.getByRole('button', { name: 'Next page' }).boundingBox())!
+      return Math.abs(selector.y + selector.height / 2 - next.y - next.height / 2)
+    }).toBeLessThan(4)
     const bounds = (await panel.boundingBox())!
     await heading.scrollIntoViewIfNeeded()
     await expect(heading.getByText('125', { exact: true })).toBeInViewport({ ratio: 1 })
@@ -308,9 +316,11 @@ test('toolbar actions stay grouped and filter actions stay visible with two cond
   await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect(page.getByLabel('Records (1)', { exact: true })).toBeVisible()
 
-  // Supporting typography uses text-body-small (12px) and header-props applies bg-surface-light + aria-label.
-  const fieldTypesFont = await page.getByText('Field types:', { exact: true }).evaluate(el => getComputedStyle(el).fontSize)
-  expect(fieldTypesFont).toBe('12px')
+  await expect(page.getByText('Field types:', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Columns', exact: true }).click()
+  await expect(page.getByText('xs:double', { exact: true })).toHaveCSS('font-size', '12px')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+
   const tempHeader = page.getByRole('columnheader', { name: 'Temperature', exact: true })
   await expect(tempHeader).toHaveClass(/bg-surface-light/)
   await expect(tempHeader).toHaveClass(/text-no-wrap/)

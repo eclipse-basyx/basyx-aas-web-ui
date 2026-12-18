@@ -5,10 +5,9 @@
   <div class="d-flex align-center ga-2 text-body-small text-medium-emphasis" role="status">
     <v-icon icon="mdi-history" size="small" />
 
-    <div>
-      Last run ·
-      <time :datetime="completedAt" :title="completedAt">{{ formatDate(new Date(completedAt)) }}</time>
-      <div>{{ readOnly ? 'Temporary, read-only result.' : 'Temporary result.' }} Reloading clears it.</div>
+    <div class="d-flex flex-wrap">
+      <span class="me-2">Last run · <time :datetime="completedAt" :title="completedAt">{{ formatDate(new Date(completedAt)) }}</time></span>
+      <span>{{ readOnly ? 'Temporary, read-only result.' : 'Temporary result.' }} Reloading clears it.</span>
     </div>
   </div>
 </template>

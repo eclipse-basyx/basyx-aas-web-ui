@@ -626,6 +626,7 @@ describe('Operation.vue', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
     expect(wrapper.findComponent(SubmodelElementSummary).exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Temporary result.')
 
     // 3. Successful invocation returning an explicitly empty Records collection: shows OperationResultValue.
     getRequestMock.mockResolvedValueOnce({
@@ -640,6 +641,7 @@ describe('Operation.vue', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.findComponent(OperationResultValue).exists()).toBe(true)
     expect(wrapper.findComponent(OperationResultValue).props('element').value).toEqual([])
+    expect(wrapper.text()).toContain('Temporary result.')
   })
 
   it('cancels a pending invocation on Clear so its late response does not repopulate the operation or output store', async () => {

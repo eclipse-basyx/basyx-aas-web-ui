@@ -17,6 +17,7 @@
       v-else
       density="compact"
       :headers="headers"
+      :hide-default-footer="rows.length <= 10"
       item-value="path"
       :items="rows"
       :items-per-page="10"

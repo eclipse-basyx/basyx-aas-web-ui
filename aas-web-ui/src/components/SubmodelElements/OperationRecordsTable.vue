@@ -78,7 +78,11 @@
                     hide-details
                     :label="column.title"
                     :value="column.key"
-                  />
+                  >
+                    <template v-if="column.valueType" #append>
+                      <span class="text-body-small text-medium-emphasis">{{ column.valueType }}</span>
+                    </template>
+                  </v-checkbox>
                 </v-card-text>
 
                 <v-divider />
@@ -133,6 +137,7 @@
         v-model:sort-by="sortBy"
         :cell-props="{ class: 'text-no-wrap' }"
         class="records-table"
+        :class="{ 'compact-pager': narrow }"
         density="compact"
         :header-props="{ class: 'bg-surface-light text-no-wrap' }"
         :headers="headers"
@@ -141,8 +146,8 @@
         :items-length="sortedRows.length"
         :items-per-page-options="[10, 25, 50, 100]"
         items-per-page-text="Rows per page"
-        page-text="{0}–{1} of {2} records"
-        :show-first-last-page="!narrow"
+        :page-text="narrow ? '{0}–{1} of {2}' : '{0}–{1} of {2} records'"
+        :show-first-last-page="panelWidth >= 560"
       >
         <template v-for="column in visibleColumns" :key="column.key" #[`item.${column.key}`]="{ item }">
           <span v-if="item[column.key] == null" aria-label="No value" class="text-medium-emphasis">—</span>
@@ -153,14 +158,6 @@
           {{ rows.length > 0 ? 'No records match the search and filters.' : 'No records returned.' }}
         </template>
       </v-data-table-server>
-
-      <div v-if="fieldTypes.length > 0" class="border-t px-3 py-2 text-body-small text-medium-emphasis text-break">
-        <span class="font-weight-medium">Field types:</span>
-
-        <div v-for="group in fieldTypes" :key="group.type">
-          {{ group.type }} · {{ group.names.join(', ') }}
-        </div>
-      </div>
     </v-sheet>
   </div>
 </template>
@@ -196,16 +193,6 @@
   const narrow = computed(() => panelWidth.value < 480)
   const columnSignature = computed(() => props.columns.map(column => `${column.key}\u0000${column.valueType ?? ''}`).join('\u0001'))
   let previousColumnTypes = new Map(props.columns.map(column => [column.key, column.valueType ?? '']))
-  const fieldTypes = computed(() => {
-    const groups = new Map<string, string[]>()
-    for (const column of visibleColumns.value) {
-      if (!column.valueType) continue
-      const names = groups.get(column.valueType) ?? []
-      names.push(column.title)
-      groups.set(column.valueType, names)
-    }
-    return [...groups].map(([type, names]) => ({ type, names }))
-  })
 
   watch([search, filters, pageSize, sortBy, () => props.rows], () => {
     page.value = 1
@@ -241,3 +228,10 @@
     return time ? [{ key: time.key, order: 'asc' }] : []
   }
 </script>
+
+<style scoped>
+  /* Vuetify also uses items-per-page-text as the select's accessible name. */
+  .compact-pager :deep(.v-data-table-footer__items-per-page > span) {
+    display: none;
+  }
+</style>

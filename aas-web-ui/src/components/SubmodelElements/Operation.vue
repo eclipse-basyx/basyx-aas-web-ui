@@ -7,7 +7,11 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-card v-if="localOperationObject" class="mt-4" color="elevatedCard">
-      <OperationResultNotice v-if="lastInvocation" class="px-3 pt-3" :completed-at="lastInvocation.completedAt" />
+      <OperationResultNotice
+        v-if="lastInvocation && (lastInvocation.result.outputArguments?.length || lastInvocation.result.inoutputArguments?.length)"
+        class="px-3 pt-3"
+        :completed-at="lastInvocation.completedAt"
+      />
 
       <!-- Operation with Variable(s) -->
       <v-list

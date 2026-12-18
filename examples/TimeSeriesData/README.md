@@ -256,8 +256,8 @@ the Record semantic ID or `Record` as the metadata collection name.
 - **Columns** selects the visible columns; at least one stays visible. These
   settings are temporary and reset when the table is recreated or its schema changes.
 - Column headers support sorting (including keyboard Enter). Numeric values are
-  right-aligned. Units appear beside column names and field types appear below
-  the table. The first date-time column starts in ascending order. Timestamps
+  right-aligned. Headers show units. **Columns** shows the type beside each field.
+  The first date-time column starts in ascending order. Timestamps
   retain their original timezone offsets.
 - **Export CSV** offers all loaded rows, filtered rows or the current page, with
   visible or all columns and optional headers. Exports follow the current sort,
