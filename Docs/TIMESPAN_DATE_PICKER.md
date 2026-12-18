@@ -5,40 +5,56 @@
 
 In the editable Operation view, a Timespan Range with xs:dateTime and the
 `https://admin-shell.io/idta/TimeSeries/Timespan/1/1` semantic ID receives an
-inline calendar, quick ranges, 24-hour controls through milliseconds, and a
-fixed UTC-offset selector. Complete valid selections update local min/max;
-**Execute** remains an explicit action. Clear resets the draft, not the last
-applied parent bounds. Escape rolls back the edit-session snapshot. Opening
-does not rewrite initial argument values.
+inline Vuetify calendar, quick ranges, 24-hour controls through milliseconds,
+and a fixed UTC-offset selector. Complete valid selections update local min/max;
+**Execute** remains an explicit action. Both the picker's **Clear range** button
+and the Operation footer **clear** button persist an explicit empty draft so
+refreshing or Auto Sync keeps the argument blank and Execute disabled. Pressing
+**Escape** rolls back to the exact original argument strings (preserving offsets
+and sub-millisecond precision). Opening does not rewrite initial argument values.
 
 ## Validity
 
-Each Timespan argument has its own draft state. Execute is blocked while any
-argument is incomplete or holds placeholder bounds (`0001-01-01T00:00:00Z` /
-`9999-12-31T23:59:59Z`, with or without fractions). Draft bounds and validity
-are stored together for the session, so refreshing the same Operation keeps a
-cleared range blank and blocked instead of restoring older executable bounds.
+Each Timespan argument has its own draft state keyed by argument identity and
+definition fingerprint (so reordering, renaming, or changing definitions cannot
+attach an older draft to the wrong argument). Shared strict calendar parsing
+and UTC-normalized placeholder detection cover `Z`, fractional `Z`, and `+00:00`
+placeholders (`0001-01-01T00:00:00Z` / `9999-12-31T23:59:59Z`) as well as
+impossible calendar dates such as `2026-02-29`. Execute is blocked whenever any
+argument is cleared, incomplete, invalid, reversed, or holds placeholder bounds.
+Active partial edits and rollback snapshots survive Auto Sync refreshes of the
+same Operation definition intact.
 
 ## UI and architecture
 
-`ReadRecordsRangePicker.vue` owns selection state; `ReadRecordsRangeForm.vue`,
-`DateRangeCalendar.vue`, `RangeTimeRow.vue`, and `RangeTimeControl.vue` render
-the inputs. Each picker's heading and region name use the argument's display
-name. Time values change only through typing, the option list, or the
-keyboard; scrolling never changes them. `OperationInputStore.ts` keeps
-session-only drafts per argument and shares them with detail views. No Submodel
-PUT is performed by choosing a range.
+`ReadRecordsRangePicker.vue` owns the unified edit model (original strings,
+visible draft texts, validation, applied bounds, and rollback);
+`ReadRecordsRangeForm.vue`, `DateRangeCalendar.vue` (adapting Vuetify
+`<v-date-picker multiple="range">`), `RangeTimeRow.vue`, and
+`RangeTimeControl.vue` (using Vuetify `<v-autocomplete>`) render the inputs.
+Compact outlined `<v-text-field>` date inputs stay top-aligned when inline
+errors appear, and clicking the first calendar day shows a neutral prompt until
+the second day is chosen. Reversed calendar clicks order both dates before
+applying start-of-day / end-of-day defaults so either click order produces the
+same full-day bounds; typed reversed dates show a range error and block Execute
+instead of silently swapping. Each picker's heading and region name use the
+argument's display name. Time values change only through typing, the option
+list, or the keyboard; scrolling never changes them. `OperationInputStore.ts`
+keeps session-only drafts per argument and shares them with detail views. No
+Submodel PUT is performed by choosing a range.
 
 The read-only Operation view and the Range detail view show the original bounds
 unchanged (including seconds, fractions, and offsets), or "No timespan
-selected". The Range view names its owning Operation; standalone Ranges have no
-Operation instruction.
+selected". In `Range.vue`, the editing instruction appears only for editable
+direct Timespan inputs when editing is enabled — pointing AAS Viewer users to
+AAS Editor and omitting the instruction for outputs, standalone Ranges, or
+`ALLOW_EDITING=false` runtimes.
 
-Colors derive from the active theme. The accent mixes the theme primary with
-the on-surface color and uses surface-colored text, so text reaches WCAG AA
-contrast in the shipped light and dark palettes and with custom primaries.
-Preset buttons retain 44px height; time controls stack under the calendar when
-their container is narrow.
+All colors derive dynamically from the active theme / corporate design primary
+color with WCAG AA contrast (≥ 4.5:1) in shipped light and dark palettes as
+well as custom primaries. Wide panels keep 44px quick-range preset buttons;
+narrow panels (< 680px) switch to a compact `Quick range` `<v-select>` and
+stack time controls below the calendar.
 
 ## Limitations
 
