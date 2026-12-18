@@ -78,7 +78,7 @@ export function execute (input: unknown) {
 export function executeReadRecords (input: unknown) {
   const result = execute(input)
   if (!result.success) {
-    return result
+    return { executionState: result.executionState, success: false as const, messages: result.messages }
   }
   return {
     executionState: 'Completed', success: true, inoutputArguments: [],
