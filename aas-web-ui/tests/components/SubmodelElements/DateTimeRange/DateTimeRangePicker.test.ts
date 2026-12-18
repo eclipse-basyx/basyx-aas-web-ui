@@ -93,8 +93,9 @@ describe('Date-time range picker', () => {
   it('renders the BaSyx card header with UTC offset in the summary and Vuetify range calendar', async () => {
     const wrapper = await picker()
     expect(wrapper.find('.bg-cardHeader').exists()).toBe(true)
-    expect(wrapper.get('.range-summary-value').text()).toContain('Nov 19, 2026, 12:00:43.815 → Nov 25, 2026, 12:00:43.815 (UTC+01:00)')
-    expect(wrapper.get('.range-summary-line').text()).toContain('Clear range')
+    expect(wrapper.get('.range-summary-value').text()).toContain('Nov 19, 2026, 12:00:43.815 → Nov 25, 2026, 12:00:43.815')
+    expect(wrapper.get('.range-summary-line').text()).toContain('UTC+01:00')
+    expect(wrapper.find('button[aria-label="Clear range"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('Apply range')
     expect(wrapper.text()).not.toContain('Cancel')
     expect(wrapper.findComponent({ name: 'VDatePicker' }).exists()).toBe(false)
@@ -154,7 +155,7 @@ describe('Date-time range picker', () => {
 
   it('shows "No timespan selected" after Clear range, neutral hint on first click, and blocks invalid inputs', async () => {
     const wrapper = await picker()
-    await button('Clear range').trigger('click')
+    await wrapper.get('button[aria-label="Clear range"]').trigger('click')
     await nextTick()
     expect(wrapper.get('.range-summary-value').text()).toBe('No timespan selected')
     expect(document.querySelectorAll('.v-date-picker-month__day--selected')).toHaveLength(0)
@@ -225,7 +226,7 @@ describe('Date-time range picker', () => {
     const preciseStart = '2026-01-01T12:23:00.123400+02:00'
     const preciseEnd = '2026-01-02T12:23:00.567800+02:00'
     const wrapper = await picker(false, { startValue: preciseStart, endValue: preciseEnd })
-    wrapper.getComponent({ name: 'DateTimeRangeForm' }).vm.$emit('preset', 'Today')
+    await button('Today').trigger('click')
     await nextTick()
     expect(wrapper.props().startValue).not.toBe(preciseStart)
     await inputByLabel('Start date').trigger('keydown', { key: 'Escape' })
@@ -266,24 +267,38 @@ describe('Date-time range picker', () => {
     expect(refreshed.props().endValue).toBe(end)
   })
 
+  it('applies quick ranges with one click and releases the selection on manual edits', async () => {
+    const wrapper = await picker(false, { timespan: false })
+    const group = wrapper.get('[aria-label="Quick ranges"]')
+    expect(group.findAll('button')).toHaveLength(7)
+    for (const preset of group.findAll('button')) {
+      await preset.trigger('click')
+      expect(preset.attributes('aria-pressed')).toBe('true')
+      expect(group.findAll('[aria-pressed="true"]')).toHaveLength(1)
+    }
+    await inputByLabel('Start time').setValue('09:15:00.000')
+    expect(group.findAll('[aria-pressed="true"]')).toHaveLength(0)
+    await wrapper.setProps({ disabled: true })
+    expect(group.findAll('button:disabled')).toHaveLength(7)
+  })
+
   it('preserves UTC instants on offset changes and recalculates calendar presets', async () => {
     vi.setSystemTime(new Date('2026-11-25T11:00:43.815Z'))
     const wrapper = await picker()
-    const form = wrapper.getComponent({ name: 'DateTimeRangeForm' })
-    form.vm.$emit('offset', 345)
+    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 345)
     await nextTick()
     expect(inputByLabel('Start time').element.value).toBe('16:45:43.815')
     expect(wrapper.props('startValue')).toBe(start)
-    expect(wrapper.get('.range-summary-value').text()).toContain('(UTC+05:45)')
+    expect(wrapper.get('.range-summary-line').text()).toContain('UTC+05:45')
     await commit(wrapper)
     await nextTick()
-    wrapper.getComponent({ name: 'DateTimeRangeForm' }).vm.$emit('preset', 'Today')
-    form.vm.$emit('offset', -210)
+    await button('Today').trigger('click')
+    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', -210)
     await nextTick()
     const range = await commit(wrapper)
     expect(range.start).toBe('2026-11-25T03:30:00.000Z')
     expect(Math.abs(Date.parse(range.end) - Date.parse('2026-11-25T11:00:43.815Z'))).toBeLessThan(1000)
-    expect(form.props('preset')).toBe('Today')
+    expect(button('Today').attributes('aria-pressed')).toBe('true')
   })
 
   it('always uses 24-hour time, removes AM/PM and saves midnight correctly', async () => {
@@ -341,7 +356,7 @@ describe('Date-time range picker', () => {
     await inputByLabel('Start date').setValue('')
     expect(wrapper.props('startValue')).toBe('')
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
-    await button('Clear range').trigger('click')
+    await wrapper.get('button[aria-label="Clear range"]').trigger('click')
     expect(wrapper.props('endValue')).toBe('')
     expect(wrapper.text()).toContain('Unbounded range')
   })
@@ -367,21 +382,31 @@ describe('Date-time range picker', () => {
   it('keeps the existing instant when assigning an offset to a floating endpoint', async () => {
     const original = '2026-11-19T10:00:00.123400+02:00'
     const wrapper = await picker(false, { timespan: false, startValue: original, endValue: '2026-11-20T10:00:00' })
-    wrapper.getComponent({ name: 'DateTimeRangeForm' }).vm.$emit('offset', 120)
+    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 120)
     await nextTick()
     expect(wrapper.props('startValue')).toBe(original)
     expect(wrapper.props('endValue')).toBe('2026-11-20T08:00:00.000Z')
+  })
+
+  it('undoes an offset change when Escape is pressed on the closed selector', async () => {
+    const startValue = '2026-11-19T10:00:00.123400'
+    const wrapper = await picker(false, { timespan: false, startValue, endValue: '' })
+    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 120)
+    await nextTick()
+    expect(wrapper.props('startValue')).toBe('2026-11-19T08:00:00.123400Z')
+    await inputByLabel('Time zone fixed offset').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.props('startValue')).toBe(startValue)
+    expect(wrapper.text()).toContain('No offset')
   })
 
   it('preserves fractional precision when adding and removing an offset', async () => {
     const startValue = '2026-11-19T10:00:00.123400+02:00'
     const endValue = '2026-11-19T10:00:00.123500'
     const wrapper = await picker(false, { timespan: false, startValue, endValue })
-    const form = wrapper.getComponent({ name: 'DateTimeRangeForm' })
-    form.vm.$emit('offset', 120)
+    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 120)
     await nextTick()
     expect(wrapper.props('endValue')).toBe('2026-11-19T08:00:00.123500Z')
-    form.vm.$emit('offset', 'none')
+    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 'none')
     await nextTick()
     expect(wrapper.props('endValue')).toBe(endValue)
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])

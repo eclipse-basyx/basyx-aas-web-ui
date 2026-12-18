@@ -2,71 +2,93 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <v-sheet class="date-time-range">
-    <div class="range-summary-line d-flex align-center justify-space-between ga-2 px-3 py-2 bg-cardHeader">
-      <div class="flex-1-1-0 text-break">
-        <div class="range-summary-label text-title-small">{{ label }}</div>
+  <v-sheet class="date-time-range" @keydown.esc.prevent="cancel">
+    <div class="range-summary-line px-3 py-2 bg-cardHeader">
+      <div class="d-flex flex-wrap align-center ga-1">
+        <div class="range-summary-label text-title-small text-break me-auto">{{ label }}</div>
 
-        <div
-          aria-live="polite"
-          class="range-summary-value text-body-small"
-          :class="summaryToneClass"
-          role="status"
-        >
-          {{ summaryText }}
+        <div class="d-flex align-center ga-1 flex-wrap">
+          <v-select
+            aria-label="Time zone fixed offset"
+            bg-color="surface-light"
+            class="flex-grow-0"
+            density="compact"
+            :disabled="disabled"
+            flat
+            hide-details
+            :items="offsets"
+            :model-value="offset"
+            rounded="pill"
+            variant="solo"
+            width="140"
+            @update:model-value="changeOffset"
+          >
+            <template #selection="{ item }">
+              <span class="text-body-small font-weight-medium">{{ item.title }}</span>
+            </template>
+          </v-select>
+
+          <v-menu v-model="calendarOpen" :close-on-content-click="false" location="bottom end" @keydown.esc="cancel">
+            <template #activator="{ props: menuProps }">
+              <v-btn
+                v-bind="menuProps"
+                aria-label="Select dates"
+                :disabled="disabled"
+                icon
+                size="small"
+                variant="text"
+              >
+                <v-icon icon="mdi-calendar-range" />
+                <v-tooltip activator="parent" text="Select dates" />
+              </v-btn>
+            </template>
+
+            <v-sheet border rounded="lg" width="344">
+              <div class="d-flex align-center justify-space-between bg-cardHeader ps-3 pe-1 py-1">
+                <span class="text-title-small">{{ calendarStart && !calendarStop ? 'Select an end date' : 'Select a start date' }}</span>
+
+                <v-btn
+                  aria-label="Close calendar"
+                  icon="mdi-close"
+                  size="small"
+                  variant="text"
+                  @click="calendarOpen = false"
+                />
+              </div>
+
+              <v-divider />
+
+              <DateRangeCalendar
+                :default-date="currentDate"
+                :disabled="disabled"
+                :start="calendarStart"
+                :stop="calendarStop"
+                @select="selectCalendarRange"
+              />
+            </v-sheet>
+          </v-menu>
+
+          <v-btn
+            aria-label="Clear range"
+            :disabled="disabled"
+            icon
+            size="small"
+            variant="text"
+            @click="clearDraft"
+          >
+            <v-icon icon="mdi-calendar-remove" />
+            <v-tooltip activator="parent" text="Clear range" />
+          </v-btn>
         </div>
       </div>
 
-      <div class="d-flex align-center ga-1 flex-shrink-0">
-        <v-menu v-model="calendarOpen" :close-on-content-click="false" location="bottom end" @keydown.esc="cancel">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              aria-label="Select dates"
-              :disabled="disabled"
-              icon
-              size="small"
-              variant="text"
-            >
-              <v-icon icon="mdi-calendar-range" />
-              <v-tooltip activator="parent" text="Select dates" />
-            </v-btn>
-          </template>
-
-          <v-sheet border rounded="lg" width="344">
-            <div class="d-flex align-center justify-space-between bg-cardHeader ps-3 pe-1 py-1">
-              <span class="text-title-small">{{ calendarStart && !calendarStop ? 'Select an end date' : 'Select a start date' }}</span>
-
-              <v-btn
-                aria-label="Close calendar"
-                icon="mdi-close"
-                size="small"
-                variant="text"
-                @click="calendarOpen = false"
-              />
-            </div>
-
-            <v-divider />
-
-            <DateRangeCalendar
-              :default-date="currentDate"
-              :disabled="disabled"
-              :start="calendarStart"
-              :stop="calendarStop"
-              @select="selectCalendarRange"
-            />
-          </v-sheet>
-        </v-menu>
-
-        <v-btn
-          border
-          color="surface-light"
-          :disabled="disabled"
-          rounded="lg"
-          size="small"
-          variant="flat"
-          @click="clearDraft"
-        >Clear range</v-btn>
+      <div
+        aria-live="polite"
+        class="range-summary-value text-body-small"
+        :class="summaryToneClass"
+        role="status"
+      >
+        {{ summaryText }}
       </div>
     </div>
 
@@ -76,19 +98,16 @@
       :aria-label="`Select ${label}`"
       class="date-time-picker"
       role="region"
-      @keydown.esc.prevent="cancel"
     >
       <DateTimeRangeForm
         ref="form"
         :disabled="disabled"
         :error="error"
-        :offset="offset"
         :points="points"
         :preset="preset"
         :timespan="timespan"
         @confirm="confirm"
         @edit="edit"
-        @offset="changeOffset"
         @preset="selectPreset"
       />
     </div>
@@ -128,6 +147,12 @@
   const form = ref<{ focusEnd: () => void } | null>(null)
   const fallback = props.initialOffset ?? -new Date().getTimezoneOffset()
   const offset = ref<DisplayOffset>(displayOffset(props.startValue, props.endValue, fallback, props.timespan))
+  const zones = Array.from({ length: 105 }, (_, index) => ({ title: offsetLabel(-720 + index * 15), value: -720 + index * 15 }))
+  const offsets = computed(() => [
+    ...(offset.value === 'mixed' ? [{ title: 'Mixed offsets', value: 'mixed' as const }] : []),
+    ...(props.timespan ? [] : [{ title: 'No offset', value: 'none' as const }]),
+    ...zones,
+  ])
   const preset = ref<QuickRange>('Custom range')
   const points = reactive({ start: blankPoint('start'), end: blankPoint('end') })
   let rollback: DateTimeRangeRollback | null = null
@@ -168,8 +193,7 @@
     if (incomplete.value) return points.start.date ? 'Incomplete timespan — select an end date' : 'Incomplete timespan — select a start date'
     const label = (point: RangePoint) => point.date ? formatRangeDate(point.date) + ', ' + formatTime(point.time) : 'Unbounded'
     if (offset.value === 'mixed') return (draft.value.start || 'Unbounded') + ' → ' + (draft.value.end || 'Unbounded')
-    const suffix = offset.value === 'none' ? '' : ' (' + offsetLabel(offset.value) + ')'
-    return label(points.start) + ' → ' + label(points.end) + suffix
+    return label(points.start) + ' → ' + label(points.end)
   })
   const summaryToneClass = computed(() => error.value || incompleteField.value ? 'text-error' : (incomplete.value ? 'text-medium-emphasis' : ''))
 

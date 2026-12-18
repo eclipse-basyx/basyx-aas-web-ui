@@ -3,32 +3,23 @@
 
 <template>
   <div class="d-flex flex-column ga-3 pa-3">
-    <div class="range-fields">
-      <v-select
-        aria-label="Quick range"
-        class="range-preset-select"
-        density="compact"
+    <div aria-label="Quick ranges" class="d-flex flex-wrap ga-1" role="group">
+      <v-btn
+        v-for="range in QUICK_RANGES"
+        :key="range"
+        :aria-label="range"
+        :aria-pressed="preset === range"
+        class="px-2 text-body-small"
+        :class="{ 'text-buttonText': preset === range }"
+        :color="preset === range ? presetColor : 'surface-light'"
         :disabled="disabled"
-        hide-details
-        :item-props="presetProps"
-        :items="QUICK_RANGES"
-        label="Quick range"
-        :model-value="preset"
-        variant="outlined"
-        @update:model-value="emit('preset', $event as QuickRange)"
-      />
-
-      <v-select
-        aria-label="Time zone fixed offset"
-        density="compact"
-        :disabled="disabled"
-        hide-details
-        :items="offsets"
-        label="Fixed UTC offset"
-        :model-value="offset"
-        variant="outlined"
-        @update:model-value="emit('offset', $event)"
-      />
+        rounded="lg"
+        size="small"
+        variant="flat"
+        @click="emit('preset', range)"
+      >
+        {{ range === 'Last 24 hours' ? 'Last 24 h' : range }}
+      </v-btn>
     </div>
 
     <div class="range-fields">
@@ -78,13 +69,13 @@
 </template>
 
 <script lang="ts" setup>
-  import type { DisplayOffset, Endpoint, RangePoint } from './dateTimeRange'
-  import { validTime } from './dateTimeRange'
-  import { formatRangeDate, offsetLabel, parseDateInput, QUICK_RANGES, type QuickRange } from './fixedOffsetRange'
+  import { useTheme } from 'vuetify'
+  import { type Endpoint, type RangePoint, validTime } from './dateTimeRange'
+  import { formatRangeDate, parseDateInput, QUICK_RANGES, type QuickRange } from './fixedOffsetRange'
+  import { readablePrimaryColor } from './timespan'
 
   const props = defineProps<{
     points: Record<Endpoint, RangePoint>
-    offset: DisplayOffset
     preset: QuickRange
     timespan: boolean
     disabled?: boolean
@@ -94,7 +85,6 @@
   const emit = defineEmits<{
     edit: [endpoint: Endpoint, field: 'date' | 'time', value: string]
     preset: [preset: QuickRange]
-    offset: [offset: DisplayOffset]
     confirm: []
   }>()
 
@@ -102,22 +92,13 @@
   const endTime = ref<TimeInput>(null)
   const endpoints = ['start', 'end'] as const
   const labels = { start: 'Start', end: 'End' }
-  const zones = Array.from({ length: 105 }, (_, index) => ({ title: offsetLabel(-720 + index * 15), value: -720 + index * 15 }))
-  const offsets = computed(() => [
-    ...(props.offset === 'mixed' ? [{ title: 'Mixed offsets', value: 'mixed' as const }] : []),
-    ...(props.timespan ? [] : [{ title: 'No offset', value: 'none' as const }]),
-    ...zones,
-  ])
+  const theme = useTheme()
+  const presetColor = computed(() => readablePrimaryColor(theme.current.value.colors.primary, theme.current.value.dark))
 
   defineExpose({ focusEnd: () => endTime.value?.focus() })
 
   function selectText (event: FocusEvent): void {
     (event.target as HTMLInputElement).select()
-  }
-
-  function presetProps (preset: QuickRange) {
-    // Vuetify suppresses model updates when a rolling preset is selected again.
-    return preset !== 'Custom range' && preset === props.preset ? { onClick: () => emit('preset', preset) } : {}
   }
 
   function dateError (endpoint: Endpoint): string {

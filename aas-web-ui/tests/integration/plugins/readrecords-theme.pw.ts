@@ -83,9 +83,9 @@ async function contrast (locator: Locator): Promise<number> {
 }
 
 async function selectPreset (page: Page, name: string): Promise<void> {
-  const presetSelect = page.locator('.range-preset-select .v-field')
-  await presetSelect.click()
-  await page.getByRole('option', { name, exact: true }).click()
+  const button = page.getByRole('group', { name: 'Quick ranges' }).getByRole('button', { name, exact: true })
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
 }
 
 test('Editing-disabled runtime keeps Timespan read-only and omits editing instructions', async ({ page }) => {
@@ -131,8 +131,10 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   await expect(page.getByRole('region', { name: 'Select Timespan', exact: true })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Run asynchronously' }).uncheck()
 
-  // Opening the current custom range must preserve the exact initial strings.
-  await selectPreset(page, 'Custom range')
+  // Displaying shortcuts must preserve the exact initial strings until a preset is selected.
+  const shortcuts = page.getByRole('group', { name: 'Quick ranges' })
+  await expect(shortcuts.getByRole('button')).toHaveCount(7)
+  await expect(shortcuts.getByRole('button', { pressed: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect.poll(() => inputs.length).toBe(1)
   expect(inputs[0]).toEqual([{ value: timespan }])
@@ -156,7 +158,7 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   const firstRange = (await page.locator('.range-summary-value').textContent())!
   await selectPreset(page, 'Last 24 hours')
   await expect(page.locator('.range-summary-value')).not.toHaveText(firstRange)
-  await expect(page.locator('.range-summary-value')).toContainText(/UTC[+-]\d{2}:\d{2}/)
+  await expect(page.locator('.range-summary-line')).toContainText(/UTC[+-]\d{2}:\d{2}/)
   await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect.poll(() => inputs.length).toBe(2)
   const presetArg = (inputs[1] as { value: typeof timespan }[])[0].value
@@ -250,6 +252,10 @@ test('generic date ranges support floating timestamps, open bounds and an explic
   await expect(execute).toBeEnabled()
   await start.fill('2026-03')
   await expect(execute).toBeDisabled()
+  await selectPreset(page, 'Yesterday')
+  await expect(execute).toBeEnabled()
+  await expect(page.getByRole('textbox', { name: 'Start time' })).toHaveValue('00:00:00.000')
+  await expect(page.getByRole('textbox', { name: 'End time' })).toHaveValue('23:59:59.999')
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(start).toHaveValue('Nov 24, 2026')
   await expect(execute).toBeEnabled()
@@ -270,12 +276,17 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'Select dates' }).click()
 
     // Shipped palette: no colour overrides. Picker controls AND Clear/Execute must reach WCAG AA (4.5:1).
+    // Vuetify transitions the preset foreground and background together. Measure the settled state.
+    const selectedPreset = page.getByRole('button', { name: 'Last 24 hours', pressed: true })
+    await selectedPreset.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished))
+    })
     const selectedDay = page.locator('.v-date-picker-month__day--range-start .v-btn').first()
     for (const [name, locator] of [
       ['time digits', page.locator('input[aria-label="Start time"]')],
       ['selected day', selectedDay],
       ['Clear range', page.getByRole('button', { name: 'Clear range', exact: true })],
-      ['selected preset', page.locator('.range-preset-select .v-select__selection-text')],
+      ['selected preset', selectedPreset],
       ['operation clear', page.getByRole('button', { name: 'Clear', exact: true })],
       ['operation execute', page.getByRole('button', { name: 'Execute', exact: true })],
     ] as const) {
@@ -301,6 +312,10 @@ for (const theme of ['light', 'dark']) {
       }, width)
       await expect.poll(async () => picker.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect.poll(async () => (await picker.boundingBox())!.height).toBeLessThan(width < 450 ? 540 : 320)
+      if (width >= 590) {
+        const presets = picker.getByRole('group', { name: 'Quick ranges' }).getByRole('button')
+        await expect.poll(() => presets.evaluateAll(buttons => new Set(buttons.map(b => b.getBoundingClientRect().top)).size)).toBe(1)
+      }
       for (const name of ['Start time', 'End time']) {
         const input = page.getByRole('textbox', { name, exact: true })
         await expect(input).toBeVisible()

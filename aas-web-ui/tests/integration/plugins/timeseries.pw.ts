@@ -7,7 +7,8 @@ import { expect, type Page, test } from '@playwright/test'
 async function selectOption (page: Page, label: string, value: string) {
   const input = page.getByRole('combobox', { name: label, exact: true })
   await input.click({ force: true })
-  await page.getByRole('option', { name: value, exact: true }).click()
+  const options = page.getByRole('listbox', { name: label, exact: true })
+  await options.getByRole('option', { name: value, exact: true }).click()
   await expect(input).toHaveValue(value)
 }
 

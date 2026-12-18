@@ -5,9 +5,8 @@
 export type HourFormat = '12' | '24'
 export type TimePoint = { date: string, hour: string, minute: string, second: string, millisecond: string, period: string }
 export type RecordRange = { start: string, end: string }
-export type QuickRange = 'Today' | 'Yesterday' | 'Last 24 hours' | 'Last 7 days' | 'Last 30 days' | 'This month' | 'Last month' | 'Custom range'
-
-export const QUICK_RANGES: QuickRange[] = ['Today', 'Yesterday', 'Last 24 hours', 'Last 7 days', 'Last 30 days', 'This month', 'Last month', 'Custom range']
+export const QUICK_RANGES = ['Today', 'Yesterday', 'Last 24 hours', 'Last 7 days', 'Last 30 days', 'This month', 'Last month'] as const
+export type QuickRange = typeof QUICK_RANGES[number] | 'Custom range'
 export const DEFAULT_START_TIME = '0001-01-01T00:00:00.000Z'
 export const DEFAULT_END_TIME = '9999-12-31T23:59:59.999Z'
 

@@ -4,8 +4,9 @@
 # Date-time picker for operation inputs
 
 `DateTimeRangePicker.vue` handles direct `xs:dateTime` Range inputs in editable
-operations. `DateTimeRangeForm.vue` uses compact Vuetify selects for presets
-and fixed offsets, text fields for dates, and a single `v-mask-input` per time.
+operations. The header includes a fixed UTC offset selector.
+`DateTimeRangeForm.vue` uses Vuetify buttons for one-click presets, text
+fields for dates, and a single `v-mask-input` per time.
 `DateRangeCalendar.vue` opens on demand and uses Vuetify range selection.
 
 Ordinary ranges support open bounds and date-times without a timezone.
