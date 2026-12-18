@@ -50,6 +50,12 @@ function mockQueryBackend (page: Page, handlers: {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route(`${backendOrigin}/**`, route => {
+    const resourceType = route.request().resourceType()
+    return resourceType === 'fetch' || resourceType === 'xhr'
+      ? route.abort('connectionrefused')
+      : route.continue()
+  })
   await page.route('**/config/basyx-infra.yml', route => route.fulfill({
     contentType: 'text/yaml',
     body: 'infrastructures:\n  default: test\n  test:\n    name: Favorites test\n    template: mono-all\n    security:\n      type: none\n    components:\n      aasEnvironment:\n        baseUrl: "http://localhost:8081"\n',
@@ -99,8 +105,8 @@ test('unavailable reasons wrap without hiding edit and delete actions', async ({
   await expect(entry).toBeVisible()
   const subtitle = entry.locator('.v-list-item-subtitle')
   await expect.poll(() => subtitle.evaluate(element => element.clientHeight >= element.scrollHeight)).toBe(true)
-  await expect(entry.getByRole('button', { name: 'Edit Unavailable query', exact: true })).toBeVisible()
-  await expect(entry.getByRole('button', { name: 'Delete Unavailable query', exact: true })).toBeVisible()
+  await expect(entry.getByRole('button', { name: 'Edit Unavailable query', exact: true })).toBeEnabled()
+  await expect(entry.getByRole('button', { name: 'Delete Unavailable query', exact: true })).toBeEnabled()
 })
 
 test('updating a running favorite query and cancelling detaches the active chip without overwriting storage', async ({ page }) => {
@@ -261,10 +267,12 @@ test('reloading invalidates a delayed favorite request and lets another favorite
   await page.getByLabel('Run Example assets', { exact: true }).click()
   await registryRequestedPromise
 
-  // While the registry query is actually in flight, running another favorite is visibly disabled.
+  // While the registry query is actually in flight, running another favorite is visibly disabled while edit/delete stay enabled.
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
-  const sensorsRow = page.getByLabel('Run Sensors', { exact: true })
-  await expect(sensorsRow).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByLabel('Run Sensors', { exact: true })).toHaveCount(0)
+  const sensorsRow = page.getByLabel('Sensors, query running', { exact: true })
+  await expect(sensorsRow).toBeVisible()
+  await expect(sensorsRow.getByRole('button', { name: 'Edit Sensors', exact: true })).toBeEnabled()
   await sensorsRow.click()
   expect(repositoryCalls).toBe(0)
 
@@ -273,7 +281,7 @@ test('reloading invalidates a delayed favorite request and lets another favorite
   await expect(page.getByText('DefaultAsset', { exact: true })).toBeVisible()
 
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
-  await expect(page.getByLabel('Run Sensors', { exact: true })).not.toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByLabel('Run Sensors', { exact: true })).toBeVisible()
   await page.getByLabel('Run Sensors', { exact: true }).click()
   await expect.poll(() => repositoryCalls).toBe(1)
   await expect(page.getByText('SensorA', { exact: true })).toBeVisible()

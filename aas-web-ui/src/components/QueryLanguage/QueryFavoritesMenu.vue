@@ -38,8 +38,7 @@
     <v-list-item
       v-for="entry in visibleEntries"
       :key="entry.favorite.id"
-      :aria-disabled="running || !!entry.reason ? 'true' : undefined"
-      :aria-label="entry.reason ? `${entry.favorite.name}, unavailable: ${entry.reason}` : `Run ${entry.favorite.name}`"
+      :aria-label="entry.reason ? `${entry.favorite.name}, unavailable: ${entry.reason}` : (running ? `${entry.favorite.name}, query running` : `Run ${entry.favorite.name}`)"
       :lines="entry.reason ? false : 'one'"
       :link="!running && !entry.reason"
       prepend-gap="4"
@@ -51,7 +50,7 @@
       </template>
 
       <template #title>
-        <span :class="running || entry.reason ? 'text-disabled' : undefined">{{ entry.favorite.name }}</span>
+        <span :aria-disabled="running || !!entry.reason ? 'true' : undefined" :class="running || entry.reason ? 'text-disabled' : undefined">{{ entry.favorite.name }}</span>
       </template>
 
       <template #subtitle>
