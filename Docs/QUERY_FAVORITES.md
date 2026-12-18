@@ -7,9 +7,12 @@ Favorites save advanced AAS search definitions, not individual assets or results
 
 ## Usage
 
-Open the advanced AAS query editor, enter a valid query and an optional name,
-and select **Save as favorite**. Run saved queries from the search menu. Edit a
-favorite to update it or save a separate copy under a distinct name per target.
+In the advanced AAS query editor, enter a valid query. You can run it without
+a name. To save it, enter a name and select **Save as favorite**.
+Run saved queries from the search menu. Edit a
+favorite to update it or select **Save as new favorite** to edit a separate copy.
+Keep the original name to generate a unique name like `Sensors (copy)`, or
+enter your own name before saving. Names must be unique within each target.
 Deletion requires confirmation and shows the favorite's target alongside its
 name. When building a search filter, favorites collapse so filter suggestions
 and operators stay visible without scrolling; on an empty search, the first
@@ -38,10 +41,9 @@ query client. No new backend API is required.
 
 ## Validation
 
-The branch passes lint, 3,208 whole-branch tests (17 skipped), typecheck,
-production build, and REUSE. Store and component tests cover persistence,
+Store and component tests cover persistence,
 unique names per target, validation, errors, run/edit/copy/delete, committed vs.
-draft state separation, and reload/pending-request transitions. Playwright
+draft state separation, delayed saves, browser history and reload transitions. Playwright
 browser tests (`tests/integration/query-favorites.pw.ts`, 8 tests) verify
 editing, deletion with target, malformed storage, wrapping unavailable reasons,
 save/cancel/reopen detachment, delayed cross-target runs, reload invalidation,

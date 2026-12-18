@@ -6,25 +6,26 @@
     <div class="text-body-medium font-weight-medium mb-2">Saved query</div>
 
     <div class="d-flex flex-wrap align-start ga-2">
-      <div class="flex-grow-1" style="min-width: 180px; max-width: 320px">
-        <v-text-field
-          ref="nameInputRef"
-          aria-label="Favorite name"
-          autofocus
-          density="compact"
-          :disabled="saving"
-          :error-messages="nameError"
-          :hide-details="!nameError"
-          :model-value="favoriteName || null"
-          :placeholder="favorite ? 'Enter a favorite name…' : 'Favorite name (optional)'"
-          prepend-inner-icon="mdi-star-outline"
-          variant="outlined"
-          @keydown.enter.prevent="save(favoriteName, favorite?.id)"
-          @update:model-value="emit('update:name', $event ?? '')"
-        />
-      </div>
+      <v-text-field
+        ref="nameInputRef"
+        aria-label="Favorite name"
+        autofocus
+        class="flex-grow-1"
+        density="compact"
+        :disabled="saving"
+        :error-messages="nameError"
+        :hide-details="!nameError"
+        max-width="320"
+        min-width="180"
+        :model-value="favoriteName || null"
+        :placeholder="favorite ? 'Enter a favorite name…' : 'Favorite name (optional)'"
+        prepend-inner-icon="mdi-star-outline"
+        variant="outlined"
+        @keydown.enter.prevent="save(favoriteName, favorite?.id)"
+        @update:model-value="emit('update:name', $event ?? '')"
+      />
 
-      <div class="d-flex flex-wrap align-center ga-2 pt-0">
+      <v-sheet class="d-flex flex-wrap align-center ga-2" color="transparent" min-height="40">
         <v-btn
           v-if="favorite"
           border
@@ -47,7 +48,7 @@
           variant="flat"
           @click="save(favoriteName)"
         />
-      </div>
+      </v-sheet>
     </div>
 
     <v-alert
@@ -69,6 +70,7 @@
   import {
     DuplicateQueryFavoriteNameError,
     formatFavoriteTargetLabel,
+    normalizeFavoriteName,
     useQueryFavoritesStore,
   } from '@/store/QueryFavoritesStore'
 
@@ -111,16 +113,12 @@
   })
 
   async function save (name: string, id?: string): Promise<void> {
-    if (!props.query || !name.trim() || saving.value) return
-    const savedName = name.trim()
+    if (!props.query || !name.trim() || liveNameConflict.value || saving.value) return
+    const savedName = !id && favorite.value && normalizeFavoriteName(name) === normalizeFavoriteName(favorite.value.name)
+      ? favoritesStore.suggestCopyName(favorite.value.name, props.target)
+      : name.trim()
     error.value = ''
     submittedNameConflict.value = ''
-    if (favoritesStore.hasDuplicateName(savedName, props.target, id)) {
-      const suggestion = favoritesStore.suggestCopyName(savedName, props.target)
-      submittedNameConflict.value = `A favorite named "${savedName}" already exists for ${formatFavoriteTargetLabel(props.target)}. Choose a different name, such as "${suggestion}".`
-      nameInputRef.value?.focus?.()
-      return
-    }
     savingAction.value = id ? 'update' : 'new'
     try {
       const savedId = await favoritesStore.save(savedName, props.target, props.query, id)

@@ -499,7 +499,7 @@ describe('query favorites controls', () => {
     wrapper.unmount()
   })
 
-  it('shows name conflicts beside the name field on create, rename and copy without changing the name', async () => {
+  it('suggests a unique name when copying and keeps create and rename validation', async () => {
     const store = useQueryFavoritesStore()
     const sensorsId = await store.save('Sensors', 'aas-repository', query)
     await store.save('Motors', 'aas-repository', query)
@@ -511,14 +511,12 @@ describe('query favorites controls', () => {
     expect(wrapper.text()).toContain('Sensors (copy)')
     expect(button('Save as favorite').attributes('disabled')).toBeDefined()
 
-    // Editing Sensors: copying without changing name reports conflict beside the field and creates no duplicate.
-    await wrapper.setProps({ favoriteId: sensorsId, name: 'Sensors' })
+    await wrapper.setProps({ favoriteId: sensorsId, name: ' sensors ' })
     expect(wrapper.text()).not.toContain('already exists')
     await button('Save as new favorite').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('already exists for AAS Repository')
-    expect(wrapper.text()).toContain('Sensors (copy)')
-    expect(store.favorites).toHaveLength(2)
+    expect(store.favorites.map(item => item.name)).toEqual(['Sensors', 'Motors', 'Sensors (copy)'])
+    expect(wrapper.emitted('saved')?.at(-1)).toEqual([store.favorites[2]!.id, 'Sensors (copy)'])
 
     // Renaming Sensors to Motors reports conflict and blocks Update favorite.
     await wrapper.setProps({ name: 'Motors' })

@@ -58,7 +58,7 @@
       </template>
 
       <template #append>
-        <v-btn-group size="small" variant="text">
+        <v-btn-group border size="small">
           <v-tooltip text="Edit favorite">
             <template #activator="{ props: tooltipProps }">
               <v-btn v-bind="tooltipProps" :aria-label="`Edit ${entry.favorite.name}`" icon="mdi-pencil-outline" @click.stop="emit('edit', entry.favorite)" />

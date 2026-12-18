@@ -319,9 +319,11 @@ test('eight favorites keep filter controls visible without scrolling and align t
   await expect(page.getByText('Show all (8)', { exact: true })).toBeVisible()
 
   // Favorite titles align horizontally with filter row titles in the same menu.
-  const favoriteTitleX = await page.getByText('Favorite 1', { exact: true }).evaluate(el => el.getBoundingClientRect().x)
-  const filterTitleX = await page.getByText('AAS ID', { exact: true }).evaluate(el => el.getBoundingClientRect().x)
-  expect(Math.abs(favoriteTitleX - filterTitleX)).toBeLessThan(1)
+  await expect.poll(async () => {
+    const favoriteTitle = await page.getByText('Favorite 1', { exact: true }).boundingBox()
+    const filterTitle = await page.getByText('AAS ID', { exact: true }).boundingBox()
+    return favoriteTitle && filterTitle ? Math.abs(favoriteTitle.x - filterTitle.x) : Number.POSITIVE_INFINITY
+  }).toBeLessThan(1)
 
   // Typing a filter collapses favorites so target switch, operators and advanced editor stay above the fold.
   await searchInput.fill('idShort')
@@ -340,7 +342,7 @@ test('eight favorites keep filter controls visible without scrolling and align t
   }
 })
 
-test('copying without changing name shows a conflict beside the field, save buttons match footer styling and delete shows the target', async ({ page }) => {
+test('copies get unique names, save buttons align with the field and delete shows the target', async ({ page }) => {
   await mockQueryBackend(page)
   await page.addInitScript(() => localStorage.setItem('basyxQueryFavorites', JSON.stringify({
     version: 1,
@@ -362,20 +364,30 @@ test('copying without changing name shows a conflict beside the field, save butt
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
   await page.getByText('Advanced Query Language', { exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveAttribute('placeholder', 'Favorite name (optional)')
-  const saveNewBox = (await page.getByRole('button', { name: 'Save as favorite', exact: true }).boundingBox())!
-  const runBox = (await page.getByRole('button', { name: 'Run query', exact: true }).boundingBox())!
-  expect(Math.abs(saveNewBox.height - runBox.height)).toBeLessThanOrEqual(2)
+  const name = page.getByRole('textbox', { name: 'Favorite name', exact: true })
+  const checkAlignment = async (label: string) => {
+    await expect.poll(async () => {
+      const field = await name.boundingBox()
+      const button = await page.getByRole('button', { name: label, exact: true }).boundingBox()
+      const run = await page.getByRole('button', { name: 'Run query', exact: true }).boundingBox()
+      return field && button && run
+        && Math.abs(button.height - run.height) <= 2
+        && Math.abs(button.y + button.height / 2 - field.y - field.height / 2) < 1
+    }).toBe(true)
+  }
+  await checkAlignment('Save as favorite')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
-  // Copying Sensors without changing the name shows an inline conflict beside the field and creates no duplicate.
+  // An unchanged name creates a separate copy and switches editing to it.
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
   await page.getByRole('button', { name: 'Edit Sensors', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Favorite name', exact: true })).toHaveValue('Sensors')
-  const updateBox = (await page.getByRole('button', { name: 'Update favorite', exact: true }).boundingBox())!
-  const footerRunBox = (await page.getByRole('button', { name: 'Run query', exact: true }).boundingBox())!
-  expect(Math.abs(updateBox.height - footerRunBox.height)).toBeLessThanOrEqual(2)
+  await checkAlignment('Update favorite')
+  await checkAlignment('Save as new favorite')
   await page.getByRole('button', { name: 'Save as new favorite', exact: true }).click()
+  await expect(name).toHaveValue('Sensors (copy)')
+  await name.fill('Sensors')
   await expect(page.locator('.v-messages')).toContainText('already exists for AAS Repository')
-  await expect(page.locator('.v-messages')).toContainText('Sensors (copy)')
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('basyxQueryFavorites')!).favorites.length)).toBe(1)
+  await expect(page.getByRole('button', { name: 'Update favorite', exact: true })).toBeDisabled()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('basyxQueryFavorites')!).favorites.map((item: { name: string }) => item.name))).toEqual(['Sensors', 'Sensors (copy)'])
 })

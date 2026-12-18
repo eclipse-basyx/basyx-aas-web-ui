@@ -815,6 +815,8 @@ SPDX-License-Identifier: MIT
         ignoreNextSearchRouteUpdate = false
         return
       }
+      // Back/Forward supplies its own scope, even during a cross-target request.
+      pendingScopeRollback = undefined
       void applySearchFromRoute(true)
     },
   )
@@ -1168,29 +1170,21 @@ SPDX-License-Identifier: MIT
     favoriteQueryTarget.value = undefined
   }
 
-  function cloneQuery (value: unknown): unknown {
-    if (Array.isArray(value)) return value.map(item => cloneQuery(item))
-    if (value && typeof value === 'object') {
-      return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneQuery(item)]))
-    }
-    return value
-  }
-
   function reconcileCommittedFavorite (entry: CommittedAdvancedQuery): CommittedAdvancedQuery {
     if (!entry.favoriteId) return entry
     const saved = favoritesStore.favorites.find(item => item.id === entry.favoriteId && item.target === entry.target)
     if (!saved) {
       return { ...entry, favoriteId: undefined, favoriteName: '', savedFavoriteQuery: undefined }
     }
-    const matchesSavedAtCommit = entry.savedFavoriteQuery !== undefined && areJsonValuesEqual(saved.query, entry.savedFavoriteQuery)
+    const matchesSavedAtLaunch = entry.savedFavoriteQuery !== undefined && areJsonValuesEqual(saved.query, entry.savedFavoriteQuery)
     const matchesCommittedQuery = areJsonValuesEqual(saved.query, entry.query)
-    if (!matchesSavedAtCommit && !matchesCommittedQuery) {
+    if (!matchesSavedAtLaunch && !matchesCommittedQuery) {
       return { ...entry, favoriteId: undefined, favoriteName: '', savedFavoriteQuery: undefined }
     }
     return {
       ...entry,
       favoriteName: saved.name,
-      savedFavoriteQuery: cloneQuery(saved.query) as QueryLanguageQuery,
+      savedFavoriteQuery: structuredClone(toRaw(saved.query)),
     }
   }
 
@@ -1266,6 +1260,7 @@ SPDX-License-Identifier: MIT
         target: favorite.target,
         favoriteId: favorite.id,
         favoriteName: favorite.name,
+        savedFavoriteQuery: favorite.query,
         closeDialog: false,
         requestId,
       })
@@ -1276,18 +1271,18 @@ SPDX-License-Identifier: MIT
     }
   }
 
-  async function executeAdvancedQuery (
-    query: QueryLanguageQuery,
-    options: { target?: QueryTarget, closeDialog?: boolean } = {},
-  ): Promise<boolean> {
+  async function executeAdvancedQuery (query: QueryLanguageQuery): Promise<boolean> {
     if (advancedQueryBusy.value) return false
     const requestId = ++nextAdvancedRequestId
     activeAdvancedRequestId.value = requestId
+    const target = advancedQueryTarget.value
+    const favoriteId = advancedFavoriteId.value
     return await runAdvancedQueryRequest(query, {
-      target: options.target ?? advancedQueryTarget.value,
-      favoriteId: options.target ? undefined : advancedFavoriteId.value,
-      favoriteName: options.target ? '' : advancedFavoriteName.value,
-      closeDialog: options.closeDialog ?? advancedQueryDialog.value,
+      target,
+      favoriteId,
+      savedFavoriteQuery: favoritesStore.favorites.find(item => item.id === favoriteId && item.target === target)?.query,
+      favoriteName: advancedFavoriteName.value,
+      closeDialog: advancedQueryDialog.value,
       launchSessionId: editorSessionId,
       requestId,
     })
@@ -1299,6 +1294,7 @@ SPDX-License-Identifier: MIT
       target: QueryTarget
       favoriteId?: string
       favoriteName: string
+      savedFavoriteQuery?: QueryLanguageQuery
       closeDialog: boolean
       launchSessionId?: number
       requestId: number
@@ -1331,17 +1327,14 @@ SPDX-License-Identifier: MIT
       if (!querySucceeded || !isCurrentRequest()) return false
 
       pendingScopeRollback = undefined
-      const querySnapshot = cloneQuery(query) as QueryLanguageQuery
-      const savedEntry = favoriteId
-        ? favoritesStore.favorites.find(item => item.id === favoriteId && item.target === target)
-        : undefined
+      const querySnapshot = structuredClone(toRaw(query))
       committedAdvancedQuery.value = reconcileCommittedFavorite({
         query: querySnapshot,
         queryText: JSON.stringify(querySnapshot, null, 2),
         target: target as QueryFavorite['target'],
         favoriteId,
         favoriteName,
-        savedFavoriteQuery: savedEntry ? cloneQuery(savedEntry.query) as QueryLanguageQuery : undefined,
+        savedFavoriteQuery: options.savedFavoriteQuery,
       })
 
       ignoreNextSearchRouteUpdate = true
@@ -1445,7 +1438,7 @@ SPDX-License-Identifier: MIT
         return false
       }
       clearAdvancedQueryState()
-      const querySnapshot = cloneQuery(validation.query) as QueryLanguageQuery
+      const querySnapshot = structuredClone(toRaw(validation.query))
       const queryText = JSON.stringify(querySnapshot, null, 2)
       advancedQueryDraft.value = queryText
       const success = await runAdvancedQuery(querySnapshot)
