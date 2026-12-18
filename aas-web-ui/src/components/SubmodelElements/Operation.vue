@@ -7,91 +7,12 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-card v-if="localOperationObject" class="mt-4" color="elevatedCard">
-      <OperationResultNotice
-        v-if="lastInvocation && (lastInvocation.result.outputArguments?.length || lastInvocation.result.inoutputArguments?.length)"
-        class="px-3 pt-3"
-        :completed-at="lastInvocation.completedAt"
-      />
-
-      <!-- Operation with Variable(s) -->
+      <!-- Warning when Operation has no variable(s) -->
       <v-list
-        v-if="
-          localOperationObject.inputVariables?.length > 0 ||
-            localOperationObject.inoutputVariables?.length > 0 ||
-            localOperationObject.outputVariables?.length > 0
-        "
-        class="bg-elevatedCard py-0"
+        v-if="!variableTypes.some(group => localOperationObject[group.type]?.length)"
+        class="bg-elevatedCard pt-0"
         nav
       >
-        <!-- List with the Variable Types -->
-        <v-container v-for="variableType in variableTypes" :key="variableType.id" class="ma-0 pa-0" fluid>
-          <template
-            v-if="
-              localOperationObject[variableType.type] &&
-                localOperationObject[variableType.type].length > 0
-            "
-          >
-            <!-- Title of the Variable Type -->
-            <v-list-item class="px-1 pb-1 pt-0">
-              <v-list-item-title class="text-title-small mt-2">{{
-                variableType.name + ':'
-              }}</v-list-item-title>
-            </v-list-item>
-            <!-- List with the Fields belonging to the Variable Type -->
-            <v-card v-for="(variable, i) in localOperationObject[variableType.type]" :key="i" class="mb-3">
-              <!-- Variable Description -->
-              <DescriptionElement
-                v-if="variable.value && variable.value.description"
-                :description-array="variable.value.description"
-                :description-title="'Description'"
-                :small="true"
-              />
-
-              <v-divider v-if="variable.value && variable.value.description" class="mt-1" />
-              <!-- Variable Value -->
-              <!-- Value Representation depending on the ModelType -->
-              <Property
-                v-if="variable.value.modelType === 'Property'"
-                :is-editable="variablesEditable"
-                :is-operation-variable="true"
-                :property-object="variable.value"
-                :variable-type="variableType.type"
-                @update-value="updateOperationVariable($event, variable.value)"
-              />
-
-              <ReferenceElement
-                v-else-if="variable.value.modelType === 'ReferenceElement'"
-                :is-editable="variablesEditable"
-                :is-operation-variable="true"
-                :reference-element-object="variable.value"
-                :variable-type="variableType.type"
-                @update-value="
-                  updateOperationVariable($event, variable.value)
-                "
-              />
-
-              <Range
-                v-else-if="variable.value.modelType === 'Range' && variable.value.valueType === 'xs:dateTime'"
-                :range-object="variable.value"
-              />
-
-              <OperationResultValue
-                v-else-if="
-                  variableType.type !== 'inputVariables'
-                    && hasReturnedArgument(variableType.type, i)
-                    && ['SubmodelElementCollection', 'SubmodelElementList'].includes(variable.value.modelType)
-                "
-                :element="variable.value"
-                :operation-path="operationObject.path"
-              />
-
-              <SubmodelElementSummary v-else :element="variable.value" />
-            </v-card>
-          </template>
-        </v-container>
-      </v-list>
-      <!-- Warning when Operation has no variable(s) -->
-      <v-list v-else class="bg-elevatedCard pt-0" nav>
         <v-list-item>
           <v-list-item-title class="pt-2">
             <v-alert
@@ -104,58 +25,129 @@ SPDX-License-Identifier: MIT
         </v-list-item>
       </v-list>
 
-      <v-divider />
-      <!-- Action Buttons for the Operation -->
-      <v-card-actions v-if="invocationAvailable" class="flex-wrap justify-end ga-2 pa-2">
-        <v-switch
-          v-model="invokeAsynchronously"
-          class="flex-grow-0"
-          color="primary"
-          density="compact"
-          :disabled="loading"
-          hide-details
-          label="Run asynchronously"
-          title="Run in the background and poll for the result"
-        />
+      <template v-for="variableType in variableTypes" :key="variableType.type">
+        <template v-if="variableType.type === actionsBefore">
+          <!-- Action Buttons for the Operation -->
+          <v-card-actions v-if="invocationAvailable" class="flex-wrap justify-end ga-2 pa-2">
+            <v-switch
+              v-model="invokeAsynchronously"
+              class="flex-grow-0"
+              color="primary"
+              density="compact"
+              :disabled="loading"
+              hide-details
+              label="Run asynchronously"
+              title="Run in the background and poll for the result"
+            />
 
-        <div class="d-flex ga-2">
-          <v-btn
-            v-if="isEditable"
-            border
-            color="surface-light"
-            rounded="lg"
-            size="small"
-            variant="flat"
-            @click="clearFields()"
-          >Clear</v-btn>
+            <div class="d-flex ga-2">
+              <v-btn
+                v-if="isEditable"
+                border
+                color="surface-light"
+                rounded="lg"
+                size="small"
+                variant="flat"
+                @click="clearFields()"
+              >Clear</v-btn>
 
-          <v-btn
-            class="text-buttonText"
-            color="primary"
-            :loading="loading"
-            rounded="lg"
-            size="small"
-            variant="flat"
-            @click="executeOperation()"
-          >Execute</v-btn>
-        </div>
-      </v-card-actions>
+              <v-btn
+                class="text-buttonText"
+                color="primary"
+                :loading="loading"
+                rounded="lg"
+                size="small"
+                variant="flat"
+                @click="executeOperation()"
+              >Execute</v-btn>
+            </div>
+          </v-card-actions>
 
-      <v-alert
-        v-else
-        class="ma-3"
-        density="compact"
-        type="info"
-        variant="tonal"
-      >
-        This nested Operation is owned by another Operation. Invoke the repository-backed owning
-        Operation instead.
-      </v-alert>
+          <v-alert
+            v-else
+            class="ma-3"
+            density="compact"
+            type="info"
+            variant="tonal"
+          >
+            This nested Operation is owned by another Operation. Invoke the repository-backed owning
+            Operation instead.
+          </v-alert>
+
+          <v-divider v-if="localOperationObject[variableType.type]?.length || localOperationObject.outputVariables?.length" />
+
+          <OperationResultNotice
+            v-if="lastInvocation && (lastInvocation.result.outputArguments?.length || lastInvocation.result.inoutputArguments?.length)"
+            class="px-3 py-2"
+            :completed-at="lastInvocation.completedAt"
+          />
+        </template>
+
+        <v-list v-if="localOperationObject[variableType.type]?.length" class="bg-elevatedCard py-0" nav>
+          <!-- Title of the Variable Type -->
+          <v-list-item class="px-1 pb-1 pt-0">
+            <v-list-item-title class="text-title-small mt-2">{{
+              variableType.name + ':'
+            }}</v-list-item-title>
+          </v-list-item>
+          <!-- List with the Fields belonging to the Variable Type -->
+          <v-card v-for="(variable, i) in localOperationObject[variableType.type]" :key="i" class="mb-3">
+            <!-- Variable Description -->
+            <DescriptionElement
+              v-if="variable.value && variable.value.description"
+              :description-array="variable.value.description"
+              :description-title="'Description'"
+              :small="true"
+            />
+
+            <v-divider v-if="variable.value && variable.value.description" class="mt-1" />
+            <!-- Variable Value -->
+            <!-- Value Representation depending on the ModelType -->
+            <Property
+              v-if="variable.value.modelType === 'Property'"
+              :is-editable="variablesEditable"
+              :is-operation-variable="true"
+              :property-object="variable.value"
+              :variable-type="variableType.type"
+              @update-value="updateOperationVariable($event, variable.value)"
+            />
+
+            <ReferenceElement
+              v-else-if="variable.value.modelType === 'ReferenceElement'"
+              :is-editable="variablesEditable"
+              :is-operation-variable="true"
+              :reference-element-object="variable.value"
+              :variable-type="variableType.type"
+              @update-value="
+                updateOperationVariable($event, variable.value)
+              "
+            />
+
+            <Range
+              v-else-if="variable.value.modelType === 'Range' && variable.value.valueType === 'xs:dateTime'"
+              :range-object="variable.value"
+            />
+
+            <OperationResultValue
+              v-else-if="
+                variableType.type !== 'inputVariables'
+                  && hasReturnedArgument(variableType.type, i)
+                  && isTableVariable(variable)
+              "
+              :element="variable.value"
+              :operation-path="operationObject.path"
+            />
+
+            <SubmodelElementSummary v-else :element="variable.value" />
+          </v-card>
+        </v-list>
+      </template>
     </v-card>
   </v-container>
 </template>
 
 <script lang="ts" setup>
+  import type { OperationResultArgument } from '@/types/OperationResult'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { useOperationResultStore } from '@/store/OperationResultStore'
@@ -184,14 +176,18 @@ SPDX-License-Identifier: MIT
   })
 
   const localOperationObject = ref({} as any)
-  const variableTypes = ref([
-    { type: 'inputVariables', name: 'Input Variables', id: 0 },
-    { type: 'inoutputVariables', name: 'In-/Output Variables', id: 1 },
-    { type: 'outputVariables', name: 'Output Variables', id: 2 },
-  ])
+  const variableTypes = [
+    { type: 'inputVariables', name: 'Input Variables' },
+    { type: 'inoutputVariables', name: 'In-/Output Variables' },
+    { type: 'outputVariables', name: 'Output Variables' },
+  ]
   const loading = ref(false)
   const invokeAsynchronously = ref(true)
   const variablesEditable = computed(() => props.isEditable && props.invocationAvailable)
+  // In/out collections can also expand into tables. Keep editable scalar groups above the actions.
+  const actionsBefore = computed(() => props.operationObject.inoutputVariables?.some((variable: OperationResultArgument) => isTableVariable(variable))
+    ? 'inoutputVariables'
+    : 'outputVariables')
   const lastInvocation = computed(() => operationResultStore.forOperation(props.operationObject.path, props.operationObject))
   let invocationController: AbortController | undefined
   let invocationGeneration = 0
@@ -247,6 +243,10 @@ SPDX-License-Identifier: MIT
     }
   }
 
+  function isTableVariable (variable: OperationResultArgument): boolean {
+    return ['SubmodelElementCollection', 'SubmodelElementList'].includes(variable.value.modelType ?? '')
+  }
+
   function hasReturnedArgument (variableType: string, index: number | string): boolean {
     if (!lastInvocation.value) {
       return false
@@ -261,7 +261,7 @@ SPDX-License-Identifier: MIT
     cancelInvocation()
     operationResultStore.forget(props.operationObject.path)
     initOperation()
-    for (const { type } of variableTypes.value) {
+    for (const { type } of variableTypes) {
       for (const { value } of localOperationObject.value[type]) {
         if (value.modelType === 'Property' || value.modelType === 'ReferenceElement') {
           value.value = null

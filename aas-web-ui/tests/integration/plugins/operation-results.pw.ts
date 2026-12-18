@@ -192,7 +192,7 @@ test('sparse metric records keep the column table and export empty cells for mis
   expect(csv).not.toContain('(no value)')
 })
 
-test('pagination keeps Previous and Next usable in narrow result panels', async ({ page }) => {
+test('operation actions stay in place as results expand and pagination fits narrow panels', async ({ page }) => {
   const title = 'Temperature and humidity measurements across all production lines'
   const field = { modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double' }
   await routeBackend(page, isElement('Metadata'), route => route.fulfill({ status: 404, json: {} }))
@@ -203,9 +203,22 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
     } }] },
   }))
   await openTimeSeriesElement(page, 'ReadRecords')
-  await page.getByRole('button', { name: 'Execute', exact: true }).click()
+  const url = new URL(page.url())
+  url.pathname = url.pathname.replace('aasviewer', 'aaseditor')
+  await page.goto(url.toString(), { waitUntil: 'networkidle' })
+  const execute = page.getByRole('button', { name: 'Execute', exact: true })
+  const clear = page.getByRole('button', { name: 'Clear', exact: true })
+  const card = page.locator('.v-card').filter({ has: execute }).last()
+  const actionOffsets = async () => {
+    const top = (await card.boundingBox())!.y
+    return Promise.all([clear, execute].map(async button => (await button.boundingBox())!.y - top))
+  }
+  await expect(clear).toBeVisible()
+  const before = await actionOffsets()
+  await execute.click()
   const heading = page.getByLabel(`${title} (125)`, { exact: true })
   await expect(heading).toBeVisible()
+  await expect.poll(actionOffsets).toEqual(before)
   const panel = page.locator('.operation-records')
   for (const width of [320, 328, 480, 520, 566, 700]) {
     await panel.evaluate((element, value) => {
@@ -234,6 +247,9 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
   }
   await page.getByRole('button', { name: 'Next page', exact: true }).click()
   await expect(page.getByText('11–20 of 125 records', { exact: true })).toBeVisible()
+  await clear.click()
+  await expect(panel).toHaveCount(0)
+  await expect.poll(actionOffsets).toEqual(before)
 })
 
 test('Clear cancels a slow invocation so its late response does not reappear in the operation or output node', async ({ page }) => {
