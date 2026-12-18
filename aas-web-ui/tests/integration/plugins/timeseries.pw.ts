@@ -4,17 +4,11 @@
 
 import { expect, type Page, test } from '@playwright/test'
 
-async function selectByKeyboard (
-  page: Page,
-  selectIndex: number,
-  downPresses: number,
-) {
-  const comboBox = page.locator('.v-select').nth(selectIndex).getByRole('combobox').first()
-  await comboBox.click({ force: true })
-  for (let i = 0; i < downPresses; i++) {
-    await comboBox.press('ArrowDown')
-  }
-  await comboBox.press('Enter')
+async function selectOption (page: Page, label: string, value: string) {
+  const input = page.getByRole('combobox', { name: label, exact: true })
+  await input.click({ force: true })
+  await page.getByRole('option', { name: value, exact: true }).click()
+  await expect(input).toHaveValue(value)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -43,9 +37,9 @@ test('timeseries plugin is reachable in the example runtime', async ({ page }) =
   await expect(page.locator('.v-select').first()).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Preview Chart:')).toBeVisible({ timeout: 30_000 })
 
-  await selectByKeyboard(page, 0, 1)
-  await selectByKeyboard(page, 1, 1)
-  await selectByKeyboard(page, 2, 2)
+  await selectOption(page, 'Segment', 'LinkedSegment')
+  await selectOption(page, 'time-value', 'time')
+  await selectOption(page, 'y-value(s)', 'Temperature')
   await page.keyboard.press('Escape')
 
   const timeRangeButton = page.getByRole('button', { name: 'Time range: Last 1m' })
