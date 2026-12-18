@@ -279,6 +279,8 @@ test('reloading invalidates a delayed favorite request and lets another favorite
   // Reload clears the pending request guard so the repository favorite runs immediately.
   await page.locator('button:has(.mdi-reload)').first().click()
   await expect(page.getByText('DefaultAsset', { exact: true })).toBeVisible()
+  // Wait for the previous menu's exit transition before reopening it.
+  await expect(page.getByText('Sensors', { exact: true })).toHaveCount(0)
 
   await page.getByRole('textbox', { name: 'Search AAS', exact: true }).click()
   await expect(page.getByLabel('Run Sensors', { exact: true })).toBeVisible()
