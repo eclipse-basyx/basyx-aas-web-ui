@@ -74,7 +74,7 @@ SPDX-License-Identifier: MIT
       v-if="serverSearch || $slots.favorites"
       border
       max-width="380"
-      min-width="280"
+      :min-width="$slots.favorites ? 380 : 280"
       rounded="lg"
     >
       <v-list

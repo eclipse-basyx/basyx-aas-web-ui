@@ -298,7 +298,7 @@ test('reloading invalidates a delayed favorite request and lets another favorite
 test('eight favorites keep filter controls visible without scrolling and align titles with filter rows', async ({ page }) => {
   const favorites = Array.from({ length: 8 }, (_, index) => ({
     id: `fav-${index + 1}`,
-    name: `Favorite ${index + 1}`,
+    name: index === 7 ? 'Favorite with a much longer name to test the menu width' : `Favorite ${index + 1}`,
     target: index % 2 === 0 ? 'aas-registry' : 'aas-repository',
     query: { $condition: { $boolean: true } },
   }))
@@ -316,7 +316,16 @@ test('eight favorites keep filter controls visible without scrolling and align t
   const menuList = page.locator('.v-overlay--active .v-list').first()
   await expect(menuList).toBeVisible()
   await expect(page.getByLabel(/^Run Favorite /)).toHaveCount(3)
-  await expect(page.getByText('Show all (8)', { exact: true })).toBeVisible()
+  const showAll = page.getByText('Show all (8)', { exact: true })
+  await expect(showAll).toBeVisible()
+  const menuWidth = () => menuList.evaluate(list => list.clientWidth)
+  const collapsedWidth = await menuWidth()
+  await showAll.click()
+  await expect(page.getByLabel(/^Run Favorite /)).toHaveCount(8)
+  expect(await menuWidth()).toBe(collapsedWidth)
+  await page.getByText('Show fewer', { exact: true }).click()
+  await expect(showAll).toBeVisible()
+  expect(await menuWidth()).toBe(collapsedWidth)
 
   // Favorite titles align horizontally with filter row titles in the same menu.
   await expect.poll(async () => {

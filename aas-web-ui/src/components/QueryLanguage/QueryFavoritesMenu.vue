@@ -58,19 +58,31 @@
       </template>
 
       <template #append>
-        <v-btn-group border size="small">
-          <v-tooltip text="Edit favorite">
-            <template #activator="{ props: tooltipProps }">
-              <v-btn v-bind="tooltipProps" :aria-label="`Edit ${entry.favorite.name}`" icon="mdi-pencil-outline" @click.stop="emit('edit', entry.favorite)" />
-            </template>
-          </v-tooltip>
+        <v-tooltip text="Edit favorite">
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              :aria-label="`Edit ${entry.favorite.name}`"
+              icon="mdi-pencil-outline"
+              size="small"
+              variant="text"
+              @click.stop="emit('edit', entry.favorite)"
+            />
+          </template>
+        </v-tooltip>
 
-          <v-tooltip text="Delete favorite">
-            <template #activator="{ props: tooltipProps }">
-              <v-btn v-bind="tooltipProps" :aria-label="`Delete ${entry.favorite.name}`" icon="mdi-delete-outline" @click.stop="openDelete(entry.favorite)" />
-            </template>
-          </v-tooltip>
-        </v-btn-group>
+        <v-tooltip text="Delete favorite">
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              :aria-label="`Delete ${entry.favorite.name}`"
+              icon="mdi-delete-outline"
+              size="small"
+              variant="text"
+              @click.stop="openDelete(entry.favorite)"
+            />
+          </template>
+        </v-tooltip>
       </template>
     </v-list-item>
 
