@@ -5,7 +5,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+import { TIMESPAN_SEMANTIC_ID } from '@/components/SubmodelElements/DateTimeRange/timespan'
 import Operation from '@/components/SubmodelElements/Operation.vue'
 import OperationResultValue from '@/components/SubmodelElements/OperationResultValue.vue'
 import SubmodelElementSummary from '@/components/SubmodelElements/SubmodelElementSummary.vue'
@@ -77,7 +77,7 @@ const shallowStubs = {
   'SubmodelElementSummary': true,
   'DescriptionElement': true,
   'Range': { name: 'Range', props: ['rangeObject'], template: '<div />' },
-  'ReadRecordsRangePicker': true,
+  'DateTimeRangePicker': true,
   'OperationResultValue': true,
 }
 
@@ -109,10 +109,10 @@ describe('Operation.vue', () => {
   it('shows a summary without picker editing actions in the read-only viewer', async () => {
     const wrapper = mountOperation(readRecordsOperation(), true)
     await wrapper.setProps({ isEditable: false })
-    expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'DateTimeRangePicker' }).exists()).toBe(false)
     expect(wrapper.getComponent({ name: 'Range' }).props('rangeObject')).toMatchObject({ idShort: 'Timespan', min: DEFAULT_TIMESPAN_MIN, max: DEFAULT_TIMESPAN_MAX })
     await wrapper.setProps({ isEditable: true })
-    expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'DateTimeRangePicker' }).exists()).toBe(true)
     wrapper.unmount()
   })
   function timespanVariable (idShort: string, min: string, max: string) {
@@ -137,7 +137,7 @@ describe('Operation.vue', () => {
     const wrapper = mountOperation(operation, true)
     await wrapper.vm.$nextTick()
     const vm = wrapper.vm as any
-    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const picker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
     expect(wrapper.findAllComponents({ name: 'Property' })).toHaveLength(1)
     await vm.executeOperation()
     expect(postRequestMock).not.toHaveBeenCalled()
@@ -175,7 +175,7 @@ describe('Operation.vue', () => {
       value: { idShort, modelType: 'Property', valueType: 'xs:dateTime', value: '2026-11-24T09:00:00Z' },
     })) }, true)
     await wrapper.vm.$nextTick()
-    expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'DateTimeRangePicker' }).exists()).toBe(false)
     expect(wrapper.findAllComponents({ name: 'Property' })).toHaveLength(2)
     await wrapper.setProps({ isEditable: false })
     expect((wrapper.vm as any).variablesEditable).toBe(false)
@@ -184,7 +184,7 @@ describe('Operation.vue', () => {
   it('stores the chosen timespan range for the session under the owned-variable key', async () => {
     const wrapper = mountOperation(readRecordsOperation(), true)
     await wrapper.vm.$nextTick()
-    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const picker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
     const bounds = { start: '2026-11-19T11:00:43.815Z', end: '2026-11-25T11:00:43.815Z' }
     picker.vm.$emit('update-range', bounds)
     expect(useOperationInputStore().draftFor(`${defaultOperation.path}#/inputVariables/0/value`))
@@ -199,7 +199,7 @@ describe('Operation.vue', () => {
     const vm = wrapper.vm as any
     expect(vm.localOperationObject.inputVariables[0].value.min).toBe(stored.min)
     expect(vm.localOperationObject.inputVariables[0].value.max).toBe(stored.max)
-    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const picker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
     expect(picker.props('startValue')).toBe(stored.min)
     expect(picker.props('endValue')).toBe(stored.max)
     wrapper.unmount()
@@ -209,7 +209,7 @@ describe('Operation.vue', () => {
     const wrapper = mountOperation(operation, true)
     await wrapper.vm.$nextTick()
     const vm = wrapper.vm as any
-    const [first, second] = wrapper.findAllComponents({ name: 'ReadRecordsRangePicker' })
+    const [first, second] = wrapper.findAllComponents({ name: 'DateTimeRangePicker' })
     expect(first!.props('label')).toBe('Timespan')
     expect(second!.props('label')).toBe('SecondTimespan')
     first!.vm.$emit('editing', true)
@@ -229,10 +229,10 @@ describe('Operation.vue', () => {
     const wrapper = mountOperation(operation, true)
     await wrapper.vm.$nextTick()
     const vm = wrapper.vm as any
-    wrapper.getComponent({ name: 'ReadRecordsRangePicker' }).vm.$emit('editing', true)
+    wrapper.getComponent({ name: 'DateTimeRangePicker' }).vm.$emit('editing', true)
     await wrapper.setProps({ operationObject: structuredClone(operation) })
     expect(vm.localOperationObject.inputVariables[0].value.min).toBeNull()
-    expect(wrapper.getComponent({ name: 'ReadRecordsRangePicker' }).props('startValue')).toBe('')
+    expect(wrapper.getComponent({ name: 'DateTimeRangePicker' }).props('startValue')).toBe('')
     expect(vm.rangeIncomplete).toBe(true)
     await vm.executeOperation()
     expect(postRequestMock).not.toHaveBeenCalled()
@@ -246,7 +246,7 @@ describe('Operation.vue', () => {
     await wrapper.vm.$nextTick()
     const vm = wrapper.vm as any
     expect(vm.rangeIncomplete).toBe(true)
-    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const picker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
     picker.vm.$emit('update-range', { start: '2026-12-15T00:00:00.000Z', end: '2026-12-15T23:59:59.999Z' })
     expect(vm.rangeIncomplete).toBe(false)
     // Escape restores the edit-session snapshot, i.e. the original placeholder bounds.
@@ -262,7 +262,7 @@ describe('Operation.vue', () => {
     const wrapper = mountOperation(operation, true)
     await wrapper.vm.$nextTick()
     const vm = wrapper.vm as any
-    wrapper.getComponent({ name: 'ReadRecordsRangePicker' }).vm.$emit('update-range', {
+    wrapper.getComponent({ name: 'DateTimeRangePicker' }).vm.$emit('update-range', {
       start: '2026-12-17T00:00:00.000Z', end: '2026-12-17T23:59:59.999Z',
     })
     vm.clearFields()
@@ -281,7 +281,7 @@ describe('Operation.vue', () => {
     const op = { ...defaultOperation, idShort: 'Compare', inputVariables: [prior, current] }
     const wrapper = mountOperation(op, true)
     await wrapper.vm.$nextTick()
-    const [firstPicker] = wrapper.findAllComponents({ name: 'ReadRecordsRangePicker' })
+    const [firstPicker] = wrapper.findAllComponents({ name: 'DateTimeRangePicker' })
     firstPicker!.vm.$emit('update-range', { start: '2026-12-16T00:00:00.000Z', end: '2026-12-16T23:59:59.999Z' })
 
     // Same Operation path refreshes with [Current, Prior] reordered.
@@ -442,6 +442,26 @@ describe('Operation.vue', () => {
     expect(vm.localOperationObject.outputVariables[0].value).toEqual(output)
     await vm.executeOperation()
     expect(JSON.parse(postRequestMock.mock.calls[1][1]).inputArguments).toEqual([{ value: timespan }])
+  })
+
+  it('does not turn a reversed date range into an unbounded interval on refresh', async () => {
+    const range = { modelType: 'Range', idShort: 'Window', valueType: 'xs:dateTime', min: '2026-11-24T11:00:00', max: '2026-11-24T09:00:00' }
+    const operation = { ...defaultOperation, inputVariables: [{ value: range }] }
+    const wrapper = mountOperation(operation, true)
+    await wrapper.vm.$nextTick()
+    const picker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
+    picker.vm.$emit('editing', true)
+    await wrapper.setProps({ operationObject: structuredClone(operation) })
+    const vm = wrapper.vm as any
+    expect(vm.localOperationObject.inputVariables[0].value).toEqual(range)
+    // Escape restores the original invalid pair after a valid edit.
+    picker.vm.$emit('update-range', { start: range.max, end: range.min })
+    picker.vm.$emit('update-range', { start: range.min, end: range.max })
+    picker.vm.$emit('editing', true)
+    await wrapper.setProps({ operationObject: structuredClone(operation) })
+    expect(vm.localOperationObject.inputVariables[0].value).toEqual(range)
+    await vm.executeOperation()
+    expect(postRequestMock).not.toHaveBeenCalled()
   })
 
   it('sends Boolean operation arguments as AAS strings', async () => {
@@ -925,7 +945,7 @@ describe('Operation.vue', () => {
     })
 
     await wrapper.vm.$nextTick()
-    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const picker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
     const bounds = { start: '2026-01-04T00:00:00Z', end: '2026-01-05T00:00:00Z' }
     picker.vm.$emit('update-range', bounds)
     const key = `${opWithOutput.path}#/inputVariables/0/value`
@@ -951,7 +971,7 @@ describe('Operation.vue', () => {
     })
     await wrapper.vm.$nextTick()
     expect(useOperationInputStore(pinia).draftFor(key)).toBeUndefined()
-    const freshPicker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const freshPicker = wrapper.getComponent({ name: 'DateTimeRangePicker' })
     expect(freshPicker.vm).not.toBe(picker.vm)
     expect(freshPicker.props('startValue')).toBe('2026-01-01T00:00:00Z')
     expect((wrapper.vm as any).localOperationObject.outputVariables).toEqual(opWithOutput.outputVariables)

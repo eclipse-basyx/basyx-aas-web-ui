@@ -6,10 +6,9 @@ import { DOMWrapper, mount } from '@vue/test-utils'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createVuetify } from 'vuetify'
-import DateRangeCalendar from '@/components/Plugins/Submodels/TimeSeries/DateRangeCalendar.vue'
-import { DEFAULT_END_TIME, DEFAULT_START_TIME, pointToUtc, type RecordRange } from '@/components/Plugins/Submodels/TimeSeries/fixedOffsetRange'
-import RangeTimeControl from '@/components/Plugins/Submodels/TimeSeries/RangeTimeControl.vue'
-import ReadRecordsRangePicker from '@/components/Plugins/Submodels/TimeSeries/ReadRecordsRangePicker.vue'
+import DateRangeCalendar from '@/components/SubmodelElements/DateTimeRange/DateRangeCalendar.vue'
+import DateTimeRangePicker from '@/components/SubmodelElements/DateTimeRange/DateTimeRangePicker.vue'
+import { DEFAULT_END_TIME, DEFAULT_START_TIME, type RecordRange } from '@/components/SubmodelElements/DateTimeRange/fixedOffsetRange'
 
 const start = '2026-11-19T11:00:43.815Z'
 const end = '2026-11-25T11:00:43.815Z'
@@ -61,12 +60,13 @@ function button (label: string) {
 }
 
 async function picker (empty = false, extraProps: Record<string, unknown> = {}) {
-  const wrapper = mount(ReadRecordsRangePicker, {
+  const wrapper = mount(DateTimeRangePicker, {
     attachTo: document.body,
     props: {
       'startValue': empty ? DEFAULT_START_TIME : start,
       'endValue': empty ? DEFAULT_END_TIME : end,
       'initialOffset': 60,
+      'timespan': true,
       'onUpdate-range': (range: RecordRange): void => {
         void wrapper.setProps({ startValue: range.start, endValue: range.end })
       },
@@ -75,16 +75,16 @@ async function picker (empty = false, extraProps: Record<string, unknown> = {}) 
     global: { plugins: [createVuetify()] },
   })
   wrappers.push(wrapper)
-  await vi.waitFor(() => expect(document.querySelector('[aria-label="Start hour"]')).toBeTruthy())
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="Start time"]')).toBeTruthy())
   return wrapper
 }
 
 async function commit (wrapper: Awaited<ReturnType<typeof picker>>) {
-  await inputByLabel('End hour').trigger('keydown', { key: 'Enter' })
+  await inputByLabel('End time').trigger('keydown', { key: 'Enter' })
   return { start: wrapper.props().startValue, end: wrapper.props().endValue }
 }
 
-describe('ReadRecords range picker', () => {
+describe('Date-time range picker', () => {
   async function openCalendar (wrapper: Awaited<ReturnType<typeof picker>>) {
     await wrapper.get('button[aria-label="Select dates"]').trigger('click')
     await vi.waitFor(() => expect(document.querySelector('.date-range-calendar')).toBeTruthy())
@@ -107,15 +107,15 @@ describe('ReadRecords range picker', () => {
 
   it('discards edits on Escape and commits on Return without opening the calendar', async () => {
     const wrapper = await picker()
-    await inputByLabel('End milliseconds').setValue('900')
+    await inputByLabel('End time').setValue('12:00:43.900')
     expect(wrapper.get('.range-summary-value').text()).toContain('.900')
     expect(wrapper.emitted('update-range')!.at(-1)![0]).toEqual({ start, end: '2026-11-25T11:00:43.900Z' })
-    await inputByLabel('End hour').trigger('keydown', { key: 'Escape' })
+    await inputByLabel('End time').trigger('keydown', { key: 'Escape' })
     expect(wrapper.emitted('update-range')!.at(-1)![0]).toEqual({ start, end })
     await nextTick()
-    expect(inputByLabel('End milliseconds').element.value).toBe('815')
-    await inputByLabel('End milliseconds').setValue('900')
-    await inputByLabel('End milliseconds').trigger('keydown', { key: 'Enter' })
+    expect(inputByLabel('End time').element.value).toBe('12:00:43.815')
+    await inputByLabel('End time').setValue('12:00:43.900')
+    await inputByLabel('End time').trigger('keydown', { key: 'Enter' })
     expect(wrapper.emitted('update-range')!.at(-1)![0]).toEqual({ start, end: '2026-11-25T11:00:43.900Z' })
     await nextTick()
     expect(wrapper.find('[role="region"]').exists()).toBe(true)
@@ -129,9 +129,9 @@ describe('ReadRecords range picker', () => {
     ['1901-01-03T00:00:00.000Z', DEFAULT_END_TIME],
     [DEFAULT_START_TIME, '1901-01-03T00:00:00.000Z'],
   ])('shows the current month and "No timespan selected" for defaults %s / %s', async (startValue, endValue) => {
-    const wrapper = mount(ReadRecordsRangePicker, {
+    const wrapper = mount(DateTimeRangePicker, {
       attachTo: document.body,
-      props: { startValue, endValue, initialOffset: 60 },
+      props: { startValue, endValue, initialOffset: 60, timespan: true },
       global: { plugins: [createVuetify()] },
     })
     wrappers.push(wrapper)
@@ -225,7 +225,7 @@ describe('ReadRecords range picker', () => {
     const preciseStart = '2026-01-01T12:23:00.123400+02:00'
     const preciseEnd = '2026-01-02T12:23:00.567800+02:00'
     const wrapper = await picker(false, { startValue: preciseStart, endValue: preciseEnd })
-    wrapper.getComponent({ name: 'ReadRecordsRangeForm' }).vm.$emit('preset', 'Today')
+    wrapper.getComponent({ name: 'DateTimeRangeForm' }).vm.$emit('preset', 'Today')
     await nextTick()
     expect(wrapper.props().startValue).not.toBe(preciseStart)
     await inputByLabel('Start date').trigger('keydown', { key: 'Escape' })
@@ -269,15 +269,15 @@ describe('ReadRecords range picker', () => {
   it('preserves UTC instants on offset changes and recalculates calendar presets', async () => {
     vi.setSystemTime(new Date('2026-11-25T11:00:43.815Z'))
     const wrapper = await picker()
-    const form = wrapper.getComponent({ name: 'ReadRecordsRangeForm' })
+    const form = wrapper.getComponent({ name: 'DateTimeRangeForm' })
     form.vm.$emit('offset', 345)
     await nextTick()
-    expect(inputByLabel('Start hour').element.value).toBe('16')
-    expect(pointToUtc((wrapper.vm as any).draftStart, 345, '24')).toBe(start)
+    expect(inputByLabel('Start time').element.value).toBe('16:45:43.815')
+    expect(wrapper.props('startValue')).toBe(start)
     expect(wrapper.get('.range-summary-value').text()).toContain('(UTC+05:45)')
     await commit(wrapper)
     await nextTick()
-    wrapper.getComponent({ name: 'ReadRecordsRangeForm' }).vm.$emit('preset', 'Today')
+    wrapper.getComponent({ name: 'DateTimeRangeForm' }).vm.$emit('preset', 'Today')
     form.vm.$emit('offset', -210)
     await nextTick()
     const range = await commit(wrapper)
@@ -289,13 +289,13 @@ describe('ReadRecords range picker', () => {
   it('always uses 24-hour time, removes AM/PM and saves midnight correctly', async () => {
     const wrapper = await picker()
     expect(wrapper.find('[aria-label="Start AM/PM"]').exists()).toBe(false)
-    expect(wrapper.findAllComponents(RangeTimeControl)).toHaveLength(8)
+    expect(wrapper.findAllComponents({ name: 'VMaskInput' })).toHaveLength(2)
     expect(wrapper.get('.range-summary-value').text()).not.toContain('PM')
-    await inputByLabel('End hour').setValue('00')
+    await inputByLabel('End time').setValue('00:00:43.815')
     expect(wrapper.props().endValue).toBe('2026-11-24T23:00:43.815Z')
     expect(wrapper.get('.range-summary-value').text()).toContain('Nov 25, 2026, 00:00:43.815')
     const count = wrapper.emitted('update-range')!.length
-    await inputByLabel('End hour').setValue('24')
+    await inputByLabel('End time').setValue('24:00:43.815')
     expect(wrapper.emitted('update-range')).toHaveLength(count)
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
   })
@@ -305,7 +305,7 @@ describe('ReadRecords range picker', () => {
     await wrapper.setProps({ label: 'SecondTimespan' })
     expect(wrapper.get('.range-summary-label').text()).toBe('SecondTimespan')
     expect(document.querySelector('[role="region"][aria-label="Select SecondTimespan"]')).toBeTruthy()
-    const hour = inputByLabel('Start hour')
+    const hour = inputByLabel('Start time')
     const before = hour.element.value
     const wheel = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })
     hour.element.dispatchEvent(wheel)
@@ -330,30 +330,80 @@ describe('ReadRecords range picker', () => {
     expect(wrapper.emitted('select')?.at(-1)).toEqual(['2026-11-15', '2026-11-15'])
   })
 
-  it('uses Vuetify v-autocomplete for time values with zero-padding and auto-advance', async () => {
-    const wrapper = mount(RangeTimeControl, {
-      attachTo: document.body,
-      props: { modelValue: '12', label: 'Start hour', min: 0, max: 23, digits: 2 },
-      global: { plugins: [createVuetify()] },
-    })
-    wrappers.push(wrapper)
-    expect(wrapper.findComponent({ name: 'VAutocomplete' }).exists()).toBe(true)
-    const input = wrapper.get('input[aria-label="Start hour"]')
-    ;(wrapper.vm as any).focus()
-    expect(document.activeElement).toBe(input.element)
-    await input.setValue('09')
-    expect(wrapper.emitted('update:model-value')?.at(-1)).toEqual(['09'])
-    expect(wrapper.emitted('advance')).toHaveLength(1)
-    await wrapper.setProps({ modelValue: '5' })
-    await nextTick()
-    await input.setValue('5')
-    await input.trigger('focusout', { relatedTarget: document.body })
-    expect(wrapper.emitted('update:model-value')?.at(-1)).toEqual(['05'])
+  it('keeps floating bounds and leaves the other endpoint unbounded', async () => {
+    const wrapper = await picker(false, { timespan: false, startValue: '2026-11-19T10:00:00.123400', endValue: '' })
+    expect(wrapper.text()).toContain('No offset')
+    expect(wrapper.text()).toContain('Unbounded')
+    expect(wrapper.emitted('update-range')).toBeUndefined()
+    await inputByLabel('End date').setValue('2026-11-25')
+    expect(wrapper.props('startValue')).toBe('2026-11-19T10:00:00.123400')
+    expect(wrapper.props('endValue')).toBe('2026-11-25T23:59:59.999')
+    await inputByLabel('Start date').setValue('')
+    expect(wrapper.props('startValue')).toBe('')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+    await button('Clear range').trigger('click')
+    expect(wrapper.props('endValue')).toBe('')
+    expect(wrapper.text()).toContain('Unbounded range')
+  })
 
-    // Typing a digit into an already full-length value replaces it instead of blocking or failing.
-    await wrapper.setProps({ modelValue: '00' })
+  it('preserves actual extreme bounds without Timespan semantics', async () => {
+    const wrapper = await picker(true, { timespan: false })
+    expect(inputByLabel('Start date').element.value).toBe('0001-01-01')
+    expect(inputByLabel('End date').element.value).toContain('9999')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+  })
+
+  it('rejects invalid and incomplete times, then pads omitted seconds on blur', async () => {
+    const wrapper = await picker()
+    const time = inputByLabel('Start time')
+    await time.setValue('25:63:01.999')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
+    await time.setValue('09:15')
+    await time.trigger('blur')
+    expect(wrapper.props('startValue')).toBe('2026-11-19T08:15:00.000Z')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+  })
+
+  it('keeps the existing instant when assigning an offset to a floating endpoint', async () => {
+    const original = '2026-11-19T10:00:00.123400+02:00'
+    const wrapper = await picker(false, { timespan: false, startValue: original, endValue: '2026-11-20T10:00:00' })
+    wrapper.getComponent({ name: 'DateTimeRangeForm' }).vm.$emit('offset', 120)
     await nextTick()
-    await input.setValue('005')
-    expect(wrapper.emitted('update:model-value')?.at(-1)).toEqual(['5'])
+    expect(wrapper.props('startValue')).toBe(original)
+    expect(wrapper.props('endValue')).toBe('2026-11-20T08:00:00.000Z')
+  })
+
+  it('preserves fractional precision when adding and removing an offset', async () => {
+    const startValue = '2026-11-19T10:00:00.123400+02:00'
+    const endValue = '2026-11-19T10:00:00.123500'
+    const wrapper = await picker(false, { timespan: false, startValue, endValue })
+    const form = wrapper.getComponent({ name: 'DateTimeRangeForm' })
+    form.vm.$emit('offset', 120)
+    await nextTick()
+    expect(wrapper.props('endValue')).toBe('2026-11-19T08:00:00.123500Z')
+    form.vm.$emit('offset', 'none')
+    await nextTick()
+    expect(wrapper.props('endValue')).toBe(endValue)
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+  })
+
+  it('falls back to UTC when the local offset would overflow a real Timespan', async () => {
+    const wrapper = await picker(false, { initialOffset: 60, endValue: '9999-12-31T23:00:00Z' })
+    expect(inputByLabel('End date').element.value).toBe('Dec 31, 9999')
+    expect(inputByLabel('End time').element.value).toBe('23:00:00.000')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+  })
+
+  it('keeps the original wall time when conversion to UTC would exceed year 9999', async () => {
+    const wrapper = await picker(false, { timespan: false, startValue: '', endValue: '9999-12-31T23:59:59-05:00' })
+    expect(inputByLabel('End date').element.value).toBe('Dec 31, 9999')
+    expect(inputByLabel('End time').element.value).toBe('23:59:59.000')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+  })
+
+  it('blocks a definitively reversed pair with only one timezone', async () => {
+    const wrapper = await picker(false, { timespan: false, startValue: '2026-11-19T10:00:00Z', endValue: '2025-11-19T10:00:00' })
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
+    expect(wrapper.text()).toContain('Start must be on or before end.')
   })
 })

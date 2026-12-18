@@ -3,12 +3,16 @@
 // SPDX-License-Identifier: MIT
 
 import { adjustColorBrightness } from '@/utils/ThemeUtils'
-import { isUnselectedTime, parseTimespanTimestamp } from './fixedOffsetRange'
+import { recordRangeValid } from './fixedOffsetRange'
 
 export const TIMESPAN_SEMANTIC_ID = 'https://admin-shell.io/idta/TimeSeries/Timespan/1/1'
 
-export function isTimespanRange (element: any): boolean {
+export function isDateTimeRange (element: any): boolean {
   return element?.modelType === 'Range' && element.valueType === 'xs:dateTime'
+}
+
+export function isTimespanRange (element: any): boolean {
+  return isDateTimeRange(element)
     && element.semanticId?.keys?.some((key: any) => key.value === TIMESPAN_SEMANTIC_ID) === true
 }
 
@@ -18,11 +22,7 @@ export function timespanHasBounds (element: any): boolean {
   if (!isTimespanRange(element)) {
     return false
   }
-  const start = parseTimespanTimestamp(element.min)
-  const end = parseTimespanTimestamp(element.max)
-  return start !== null && end !== null
-    && !isUnselectedTime(element.min, 'start') && !isUnselectedTime(element.max, 'end')
-    && start.getTime() <= end.getTime()
+  return recordRangeValid(element.min, element.max)
 }
 
 function parseHexColor (hex: string): [number, number, number] | null {

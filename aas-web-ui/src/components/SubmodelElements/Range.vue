@@ -54,7 +54,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { useRoute } from 'vue-router'
-  import { isTimespanRange, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+  import { isDateTimeRange, isTimespanRange, timespanHasBounds } from '@/components/SubmodelElements/DateTimeRange/timespan'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useEnvStore } from '@/store/EnvironmentStore'
@@ -74,10 +74,10 @@ SPDX-License-Identifier: MIT
   const { nameToDisplay } = useReferableUtils()
   const { unitSuffix } = useConceptDescriptionHandling()
 
-  // Only direct input Timespan ranges of an Operation have a picker (never outputs, nested or standalone ranges).
-  const isDirectTimespanInput = computed(() => {
+  // Only direct date-time input ranges of an Operation have a picker (never outputs, nested or standalone ranges).
+  const isDirectDateTimeInput = computed(() => {
     const persistence = props.rangeObject?.persistence
-    return isTimespanRange(props.rangeObject) && persistence?.kind === 'operation'
+    return isDateTimeRange(props.rangeObject) && persistence?.kind === 'operation'
       && Array.isArray(persistence.locator)
       && persistence.locator.length === 3
       && persistence.locator[0] === 'inputVariables'
@@ -85,7 +85,7 @@ SPDX-License-Identifier: MIT
   })
 
   const owningOperationName = computed(() => {
-    if (!isDirectTimespanInput.value) return ''
+    if (!isDirectDateTimeInput.value) return ''
     const operationPath = props.rangeObject?.persistence?.operationPath
     if (typeof operationPath !== 'string') return ''
     const idShortPath = decodeURIComponent(operationPath.split('/submodel-elements/').at(-1) ?? '')
@@ -96,9 +96,10 @@ SPDX-License-Identifier: MIT
 
   const editingInstruction = computed(() => {
     if (!owningOperationName.value || !envStore.getAllowEditing) return ''
+    const noun = isTimespanRange(props.rangeObject) ? 'timespan' : 'date range'
     return editorMode.value
-      ? `Select the ${owningOperationName.value} Operation to choose a timespan and execute it.`
-      : `Open the ${owningOperationName.value} Operation in AAS Editor to choose a timespan and execute it.`
+      ? `Select the ${owningOperationName.value} Operation to choose a ${noun} and execute it.`
+      : `Open the ${owningOperationName.value} Operation in AAS Editor to choose a ${noun} and execute it.`
   })
 
   // Returns the range as an Array [min, max]

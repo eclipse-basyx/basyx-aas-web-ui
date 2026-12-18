@@ -5,7 +5,7 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+import { TIMESPAN_SEMANTIC_ID } from '@/components/SubmodelElements/DateTimeRange/timespan'
 import Range from '@/components/SubmodelElements/Range.vue'
 import { decorateResolvedOperationNode } from '@/utils/AAS/OperationTreeUtils'
 

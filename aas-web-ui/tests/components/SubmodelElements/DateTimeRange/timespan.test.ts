@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { readablePrimaryColor, TIMESPAN_SEMANTIC_ID, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+import { readablePrimaryColor, TIMESPAN_SEMANTIC_ID, timespanHasBounds } from '@/components/SubmodelElements/DateTimeRange/timespan'
 
 function range (min: unknown, max: unknown) {
   return {

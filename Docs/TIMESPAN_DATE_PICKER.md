@@ -1,68 +1,49 @@
 <!-- SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors -->
 <!-- SPDX-License-Identifier: MIT -->
 
-# Timespan date-time picker
+# Date-time ranges in operations
 
-In the editable Operation view, a Timespan Range with xs:dateTime and the
-`https://admin-shell.io/idta/TimeSeries/Timespan/1/1` semantic ID receives an
-on-demand Vuetify calendar, quick ranges, 24-hour controls through milliseconds,
-and a fixed UTC-offset selector. Complete valid selections update local min/max;
-**Execute** remains an explicit action. Both the picker's **Clear range** button
-and the Operation **Clear** button above the outputs persist an explicit empty draft so
-refreshing or Auto Sync keeps the argument blank and Execute disabled. Pressing
-**Escape** rolls back to the exact original argument strings (preserving offsets
-and sub-millisecond precision). Opening does not rewrite initial argument values.
+In the AAS Editor or Submodel Editor, select an invokable Operation. Each
+direct input with `modelType: Range` and `valueType: xs:dateTime` gets its own
+picker. The operation name and parent submodel do not affect this choice.
+The Viewer, standalone ranges, and output variables remain read-only.
 
-## Validity
+## Choosing a range
 
-Each Timespan argument has its own draft state keyed by argument identity and
-definition fingerprint (so reordering, renaming, or changing definitions cannot
-attach an older draft to the wrong argument). Shared strict calendar parsing
-and UTC-normalized placeholder detection cover `Z`, fractional `Z`, and `+00:00`
-placeholders (`0001-01-01T00:00:00Z` / `9999-12-31T23:59:59Z`) as well as
-impossible calendar dates such as `2026-02-29`. Execute is blocked whenever any
-argument is cleared, incomplete, invalid, reversed, or holds placeholder bounds.
-Active partial edits and rollback snapshots survive Auto Sync refreshes of the
-same Operation definition intact.
+- Choose a **Quick range**, type the dates, or open **Select dates** in the
+  header. Calendar selection accepts the two days in either order. Clicking
+  the same day twice selects that day from 00:00:00.000 through 23:59:59.999.
+- Type the time in a single 24-hour field per endpoint. The mask inserts
+  separators as you type. For example, enter `0915` and press Tab to get
+  `09:15:00.000`. Enter `091502125` to include seconds and milliseconds.
+- Enter confirms a complete edit. Escape restores the original values,
+  including offsets and fractional precision. Execute sends the arguments.
+  Editing a range does not write to the submodel.
 
-## UI and architecture
+## Validation
 
-`ReadRecordsRangePicker.vue` owns the unified edit model (original strings,
-visible draft texts, validation, applied bounds, and rollback);
-`ReadRecordsRangeForm.vue`, `DateRangeCalendar.vue` (adapting Vuetify
-`<v-date-picker multiple="range">`), `RangeTimeRow.vue`, and
-`RangeTimeControl.vue` (using Vuetify `<v-autocomplete>`) render the inputs.
-Compact outlined `<v-text-field>` date inputs stay top-aligned when inline
-errors appear, and clicking the first calendar day shows a neutral prompt until
-the second day is chosen. Reversed calendar clicks order both dates before
-applying start-of-day / end-of-day defaults so either click order produces the
-same full-day bounds; typed reversed dates show a range error and block Execute
-instead of silently swapping. Each picker's heading and region name use the
-argument's display name. Time values change only through typing, the option
-list, or the keyboard; scrolling never changes them. `OperationInputStore.ts`
-keeps session-only drafts per argument and shares them with detail views. No
-Submodel PUT is performed by choosing a range.
+| Behaviour | Ordinary date-time range | IDTA Timespan |
+| --- | --- | --- |
+| Missing start or end | Open bound, omitted from the request | Blocks Execute |
+| No time zone | Preserves a date-time without an offset | Requires an explicit offset |
+| Year 0001 or 9999 | Ordinary value | Recognizes the exact placeholder instants below |
+| Clear range | Opens both bounds | Clears both dates and blocks Execute |
+| Operation Clear | Restores the input definition | Leaves the range blank |
 
-The read-only Operation view and the Range detail view show the original bounds
-unchanged (including seconds, fractions, and offsets), or "No timespan
-selected". In `Range.vue`, the editing instruction appears only for editable
-direct Timespan inputs when editing is enabled — pointing AAS Viewer users to
-AAS Editor and omitting the instruction for outputs, standalone Ranges, or
-`ALLOW_EDITING=false` runtimes.
+The stricter behaviour applies only if a semantic ID key has the value
+`https://admin-shell.io/idta/TimeSeries/Timespan/1/1`. Its start placeholder
+is midnight UTC on January 1, 0001. Its end placeholders are 23:59:59.000
+and 23:59:59.999 UTC on December 31, 9999. The picker recognizes equivalent
+offsets and higher-precision maximum fractions such as 23:59:59.999999.
 
-All colors derive dynamically from the active theme / corporate design primary
-color with WCAG AA contrast (≥ 4.5:1) in shipped light and dark palettes as
-well as custom primaries. The **Quick range** and **Fixed UTC offset** selectors stay
-visible. Time rows stack when the panel cannot fit both side by side.
-Choose **Select dates** in the header to open the calendar. It closes after
-the second date and moves focus to the end hour.
+Invalid dates, incomplete typed values, and reversed ranges block execution.
+A missing bound differs from a partially entered date. **No offset** keeps
+the entered wall time without adding a timezone. A fixed UTC offset does
+not track daylight saving. For mixed timezone inputs, select a common
+offset when editing. Unchanged bounds retain their original strings.
+The editor supports years 0001 through 9999 and millisecond precision for edits.
 
-## Limitations
-
-- Timespan Range only; no grouping/conversion of legacy StartTime/EndTime Properties.
-- Fixed offsets, not IANA zones or historical/future DST calculations.
-- Changed values use milliseconds; no general leap-second/sub-millisecond editor.
-- No semantic handling of TAI or relative numeric times/durations.
-- Session-only drafts are lost on browser reload by design.
-- English UI/parser; a complete localization and accessibility audit is not claimed.
-- Time-series chart integration with ReadRecords is not part of this change.
+The UI keeps selections and partial edits in memory per argument. Auto Sync
+restores a draft only for the same operation path and argument definition.
+Reloading the page or changing the active account or infrastructure clears
+the drafts and temporary results.

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { emptyTimePoint, formatRangeTimestamp, isUnselectedTime, normalizeRecordRange, offsetLabel, parseDateInput, pointError, pointFromUtc, pointToUtc, quickRecordRange, rangeDuration, recordRangeValid, validOffset } from '@/components/Plugins/Submodels/TimeSeries/fixedOffsetRange'
+import { emptyTimePoint, formatRangeTimestamp, isUnselectedTime, normalizeRecordRange, offsetLabel, parseDateInput, pointError, pointFromUtc, pointToUtc, quickRecordRange, rangeDuration, recordRangeValid, validOffset } from '@/components/SubmodelElements/DateTimeRange/fixedOffsetRange'
 
 const reference = { date: '2026-11-19', hour: '12', minute: '00', second: '43', millisecond: '815', period: 'PM' }
 
@@ -52,6 +52,8 @@ describe('fixed-offset ReadRecords ranges', () => {
     const end = pointToUtc(reference, 60)
     expect(normalizeRecordRange(end, start)).toEqual({ start, end })
     expect(recordRangeValid(start, start)).toBe(true)
+    expect(recordRangeValid('2026-11-19T10:00:00.123500Z', '2026-11-19T10:00:00.1234Z')).toBe(false)
+    expect(isUnselectedTime('9999-12-31T23:59:59.000001Z', 'end')).toBe(false)
     expect(recordRangeValid(end, start)).toBe(false)
   })
 

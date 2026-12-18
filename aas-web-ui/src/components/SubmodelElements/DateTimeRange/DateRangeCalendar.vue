@@ -7,7 +7,7 @@
       v-model:month="displayedMonth"
       v-model:year="displayedYear"
       bg-color="surface"
-      class="timespan-date-picker"
+      class="range-date-picker"
       :disabled="disabled"
       elevation="0"
       hide-header
@@ -23,7 +23,7 @@
 
 <script lang="ts" setup>
   import { useTheme } from 'vuetify'
-  import { calendarDateKey, parseCalendarDate } from './timeRange'
+  import { calendarDateKey, parseCalendarDate } from './fixedOffsetRange'
   import { readablePrimaryColor } from './timespan'
 
   const props = defineProps<{
@@ -109,31 +109,31 @@
   --range-on-strong: rgb(var(--v-theme-surface));
 }
 
-.timespan-date-picker :deep(.v-date-picker-month) {
+.range-date-picker :deep(.v-date-picker-month) {
   padding-inline: 4px;
 }
 
-.timespan-date-picker :deep(.v-date-picker-month__days) {
+.range-date-picker :deep(.v-date-picker-month__days) {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
-.timespan-date-picker :deep(.v-date-picker-month__day--selected .v-btn),
-.timespan-date-picker :deep(.v-date-picker-month__day--range-start .v-btn),
-.timespan-date-picker :deep(.v-date-picker-month__day--range-end .v-btn) {
+.range-date-picker :deep(.v-date-picker-month__day--selected .v-btn),
+.range-date-picker :deep(.v-date-picker-month__day--range-start .v-btn),
+.range-date-picker :deep(.v-date-picker-month__day--range-end .v-btn) {
   background-color: var(--range-strong, rgb(var(--v-theme-primary)));
   color: var(--range-on-strong, rgb(var(--v-theme-on-primary)));
 }
 
-.timespan-date-picker :deep(.v-date-picker-month__day--range-middle .v-btn) {
+.range-date-picker :deep(.v-date-picker-month__day--range-middle .v-btn) {
   background-color: transparent;
   color: rgb(var(--v-theme-on-surface));
 }
 
-.timespan-date-picker :deep(.v-date-picker-month__range-bg--range) {
+.range-date-picker :deep(.v-date-picker-month__range-bg--range) {
   background-color: var(--range-tint, rgba(var(--v-theme-primary), 0.14));
 }
 
-.timespan-date-picker :deep(.v-date-picker-controls .v-btn) {
+.range-date-picker :deep(.v-date-picker-controls .v-btn) {
   color: var(--range-strong, rgb(var(--v-theme-on-surface)));
 }
 </style>

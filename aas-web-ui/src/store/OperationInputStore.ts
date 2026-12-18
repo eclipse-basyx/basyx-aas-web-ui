@@ -2,38 +2,35 @@
 //
 // SPDX-License-Identifier: MIT
 
-import type { QuickRange, TimePoint } from '@/components/Plugins/Submodels/TimeSeries/fixedOffsetRange'
+import type { DisplayOffset, RangePoint } from '@/components/SubmodelElements/DateTimeRange/dateTimeRange'
+import type { QuickRange } from '@/components/SubmodelElements/DateTimeRange/fixedOffsetRange'
 import { defineStore } from 'pinia'
 import { useOperationResultStore } from '@/store/OperationResultStore'
 
-export type TimespanDraftMode = 'valid' | 'cleared' | 'editing'
+export type DateTimeRangeDraftMode = 'valid' | 'cleared' | 'editing'
 
-export type TimespanRollback = {
+export type DateTimeRangeRollback = {
   start: string
   end: string
-  offset: number
+  offset: DisplayOffset
   preset: QuickRange
 }
 
-export type TimespanEditState = {
-  start: TimePoint
-  end: TimePoint
-  offset: number
+export type DateTimeRangeEditState = {
+  start: RangePoint
+  end: RangePoint
+  offset: DisplayOffset
   preset: QuickRange
-  startDateTouched: boolean
-  endDateTouched: boolean
-  startTimeTouched: boolean
-  endTimeTouched: boolean
-  rollback: TimespanRollback | null
+  rollback: DateTimeRangeRollback | null
 }
 
-export type TimespanDraft = {
+export type DateTimeRangeDraft = {
   min: string | null
   max: string | null
   incomplete: boolean
-  mode?: TimespanDraftMode
+  mode?: DateTimeRangeDraftMode
   definitionId?: string
-  editState?: TimespanEditState
+  editState?: DateTimeRangeEditState
 }
 
 /**
@@ -45,7 +42,7 @@ export type TimespanDraft = {
  * redefined arguments never inherit another argument's draft. State is lost on reload by design.
  */
 export const useOperationInputStore = defineStore('operationInputStore', () => {
-  const drafts = ref<Record<string, TimespanDraft>>({})
+  const drafts = ref<Record<string, DateTimeRangeDraft>>({})
 
   // Reset alongside results, before a mounted Operation restores its input values.
   const results = useOperationResultStore()
@@ -53,7 +50,7 @@ export const useOperationInputStore = defineStore('operationInputStore', () => {
     drafts.value = {}
   }, { flush: 'sync' })
 
-  function draftFor (key: string, expectedDefinitionId?: string): TimespanDraft | undefined {
+  function draftFor (key: string, expectedDefinitionId?: string): DateTimeRangeDraft | undefined {
     const draft = drafts.value[key]
     if (!draft) {
       return undefined
@@ -64,7 +61,7 @@ export const useOperationInputStore = defineStore('operationInputStore', () => {
     return draft
   }
 
-  function setDraft (key: string, draft: TimespanDraft) {
+  function setDraft (key: string, draft: DateTimeRangeDraft) {
     drafts.value = {
       ...drafts.value,
       [key]: {

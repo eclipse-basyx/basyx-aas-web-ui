@@ -4,16 +4,15 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  calendarDateKey,
   filterTimeSeriesData,
   findLatestTimestamp,
   interpolateFluxTimeRange,
-  parseCalendarDate,
   resolveTimeRange,
   type TimeRangeSelection,
   toTimeAxisRange,
   validateTimeRangeSelection,
 } from '@/components/Plugins/Submodels/TimeSeries/timeRange'
+import { calendarDateKey, parseCalendarDate } from '@/components/SubmodelElements/DateTimeRange/fixedOffsetRange'
 
 describe('Time Series time-range utilities', () => {
   const stop = new Date('2026-05-13T19:16:00.000Z')

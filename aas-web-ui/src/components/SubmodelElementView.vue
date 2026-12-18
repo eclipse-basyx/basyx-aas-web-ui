@@ -257,7 +257,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { useRoute } from 'vue-router'
-  import { isTimespanRange } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+  import { isDateTimeRange } from '@/components/SubmodelElements/DateTimeRange/timespan'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useOperationTreeMutation } from '@/composables/AAS/OperationTreeMutation'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
@@ -299,20 +299,18 @@ SPDX-License-Identifier: MIT
   const autoSync = computed(() => navigationStore.getAutoSync)
   const editorMode = computed(() => ['AASEditor', 'SMEditor'].includes(route.name as string))
   const operationOwned = computed(() => submodelElementData.value?.persistence?.kind === 'operation')
-  // Overlay a transient (session-only) timespan selection made in the ReadRecords picker onto the
+  // Overlay a transient (session-only) date-time selection made in the range picker onto the
   // read-only Range detail view, verifying the argument's definition fingerprint so reordered
   // arguments never inherit another argument's draft.
   const rangeObjectForDisplay = computed(() => {
     const node = submodelElementData.value
-    if (!node || node.modelType !== 'Range' || !isTimespanRange(node)) return node
+    if (!isDateTimeRange(node)) return node
     const expectedDefinitionId = node.persistence?.expectedJson ?? canonicalTreeElementJson(node)
     const storedRange = typeof node.path === 'string'
       ? operationInputStore.draftFor(node.path, expectedDefinitionId)
       : undefined
     if (!storedRange) return node
-    return storedRange.incomplete
-      ? { ...node, min: null, max: null }
-      : { ...node, min: storedRange.min, max: storedRange.max }
+    return { ...node, min: storedRange.min, max: storedRange.max }
   })
   const invocationResult = computed(() => operationOwned.value
     ? operationResultStore.forNode(submodelElementData.value.persistence, submodelElementData.value)

@@ -194,44 +194,22 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   const endBox = (await endDateInput.boundingBox())!
   expect(Math.abs(startBox.y - endBox.y)).toBeLessThan(2)
 
-  // Keyboard paths in Vuetify v-autocomplete time control:
-  // 1) Click + type "4" + Enter commits "04", closes the menu, and Tabbing away keeps "04" (never resets to "00").
-  // Use a full day so 14:35 is valid even when this test runs just after midnight.
+  // The mask supplies separators. A short time gets seconds and milliseconds on blur.
   await selectPreset(page, 'Yesterday')
-  const startHour = page.locator('input[aria-label="Start hour"]')
-  const startMinute = page.locator('input[aria-label="Start minute"]')
-  const startSecond = page.locator('input[aria-label="Start second"]')
-  await startHour.click()
-  await page.keyboard.type('4')
-  await page.keyboard.press('Enter')
-  await expect(startHour).toHaveValue('04')
-  await expect(startHour).toHaveAttribute('aria-expanded', 'false')
+  const startTime = page.getByRole('textbox', { name: 'Start time', exact: true })
+  const endTime = page.getByRole('textbox', { name: 'End time', exact: true })
+  await startTime.focus()
+  await page.keyboard.type('0403')
   await page.keyboard.press('Tab')
-  await expect(startHour).toHaveValue('04')
-  await expect(startMinute).toBeFocused()
-  await page.keyboard.type('3')
-  await page.keyboard.press('Tab')
-  await expect(startMinute).toHaveValue('03')
-  await expect(startSecond).toBeFocused()
+  await expect(startTime).toHaveValue('04:03:00.000')
   await expect(page.locator('.range-summary-value')).toContainText('04:03:00.000')
-
-  // 2) Typing a 2-digit hour overwrites immediately and auto-advances into minutes.
-  await startHour.click()
-  await page.keyboard.type('14')
-  await expect(startHour).toHaveValue('14')
-  await expect(startMinute).toBeFocused()
-  await page.keyboard.type('35')
-  await expect(startMinute).toHaveValue('35')
-  await expect(page.locator('.range-summary-value')).toContainText('14:35:00.000')
-
-  // 3) ArrowDown + ArrowDown + Enter via keyboard commits the focused option, not 00.
-  await selectPreset(page, 'Today')
-  await startHour.click()
-  await expect(page.getByRole('option', { name: '01', exact: true })).toBeVisible()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await expect(startHour).not.toHaveValue('00')
+  await startTime.fill('14:35:10.123')
+  await expect(page.locator('.range-summary-value')).toContainText('14:35:10.123')
+  await endTime.fill('24:00:00.000')
+  await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
+  await endTime.fill('235959999')
+  await expect(endTime).toHaveValue('23:59:59.999')
+  await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeEnabled()
 
   // Both Clear range and operation clear stay blank and blocked after re-selecting the Operation.
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
@@ -245,6 +223,38 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   expect(inputs).toHaveLength(3)
 })
 
+test('generic date ranges support floating timestamps, open bounds and an explicit reset', async ({ page }) => {
+  test.skip(process.env.IT_ALLOW_EDITING === 'false', 'Requires an editing-enabled runtime')
+  const range = { idShort: 'MaintenanceWindow', modelType: 'Range', valueType: 'xs:dateTime', min: '2026-11-24T09:00:00.123456' }
+  const example = { ...operation, inputVariables: [{ value: range }], outputVariables: [] }
+  await routeBackend(page, isElement('ReadRecords'), route => route.fulfill({ json: example }))
+  const inputs: unknown[] = []
+  await routeBackend(page, isElement('ReadRecords', '/invoke'), async route => {
+    inputs.push(route.request().postDataJSON().inputArguments[0].value)
+    await route.fulfill({ json: { success: true, executionState: 'Completed', outputArguments: [] } })
+  })
+  await openOperation(page)
+  await enterEditMode(page)
+  const execute = page.getByRole('button', { name: 'Execute', exact: true })
+  const start = page.getByRole('textbox', { name: 'Start date', exact: true })
+  await expect(page.getByRole('region', { name: 'Select MaintenanceWindow', exact: true })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Run asynchronously' }).uncheck()
+  await execute.click()
+  await expect.poll(() => inputs[0]).toEqual(range)
+  await page.getByRole('textbox', { name: 'End date', exact: true }).fill('2026-11-25')
+  await page.getByRole('textbox', { name: 'End time', exact: true }).fill('151423456')
+  await start.fill('')
+  await execute.click()
+  await expect.poll(() => inputs[1]).toEqual({ modelType: 'Range', valueType: 'xs:dateTime', idShort: 'MaintenanceWindow', max: '2026-11-25T15:14:23.456' })
+  await page.getByRole('button', { name: 'Clear range', exact: true }).click()
+  await expect(execute).toBeEnabled()
+  await start.fill('2026-03')
+  await expect(execute).toBeDisabled()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(start).toHaveValue('Nov 24, 2026')
+  await expect(execute).toBeEnabled()
+})
+
 for (const theme of ['light', 'dark']) {
   test(`ReadRecords picker and operation actions are readable in the shipped ${theme} theme and adapt to panel widths`, async ({ page }) => {
     test.skip(process.env.IT_ALLOW_EDITING === 'false', 'Requires an editing-enabled runtime')
@@ -254,7 +264,7 @@ for (const theme of ['light', 'dark']) {
     await enterEditMode(page)
     await expect(page.getByRole('region', { name: 'Select Timespan', exact: true })).toBeVisible()
 
-    const picker = page.locator('.read-records-range')
+    const picker = page.locator('.date-time-range')
     await expect(page.locator('.date-range-calendar')).toHaveCount(0)
     await selectPreset(page, 'Last 24 hours')
     await page.getByRole('button', { name: 'Select dates' }).click()
@@ -262,7 +272,7 @@ for (const theme of ['light', 'dark']) {
     // Shipped palette: no colour overrides. Picker controls AND Clear/Execute must reach WCAG AA (4.5:1).
     const selectedDay = page.locator('.v-date-picker-month__day--range-start .v-btn').first()
     for (const [name, locator] of [
-      ['time digits', page.locator('input[aria-label="Start hour"]')],
+      ['time digits', page.locator('input[aria-label="Start time"]')],
       ['selected day', selectedDay],
       ['Clear range', page.getByRole('button', { name: 'Clear range', exact: true })],
       ['selected preset', page.locator('.range-preset-select .v-select__selection-text')],
@@ -291,8 +301,8 @@ for (const theme of ['light', 'dark']) {
       }, width)
       await expect.poll(async () => picker.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect.poll(async () => (await picker.boundingBox())!.height).toBeLessThan(width < 450 ? 540 : 320)
-      for (const name of ['Start hour', 'End milliseconds']) {
-        const input = page.getByRole('combobox', { name, exact: true })
+      for (const name of ['Start time', 'End time']) {
+        const input = page.getByRole('textbox', { name, exact: true })
         await expect(input).toBeVisible()
         await expect.poll(async () => input.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       }

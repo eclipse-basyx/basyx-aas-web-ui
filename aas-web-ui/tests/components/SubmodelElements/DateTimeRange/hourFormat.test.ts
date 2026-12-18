@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { convertPointHourFormat, emptyTimePoint, formatRangeTimestamp, pointError, pointFromUtc, pointToUtc } from '@/components/Plugins/Submodels/TimeSeries/fixedOffsetRange'
+import { convertPointHourFormat, emptyTimePoint, formatRangeTimestamp, pointError, pointFromUtc, pointToUtc } from '@/components/SubmodelElements/DateTimeRange/fixedOffsetRange'
 
 describe('time format conversion', () => {
   it.each([['00', '12', 'AM'], ['12', '12', 'PM'], ['23', '11', 'PM'], ['01', '01', 'AM']])('preserves hour %s and sub-second precision', (hour, hour12, period) => {

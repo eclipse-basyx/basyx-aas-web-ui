@@ -2,8 +2,6 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { parseAbsoluteDate } from './timeRange'
-
 export type HourFormat = '12' | '24'
 export type TimePoint = { date: string, hour: string, minute: string, second: string, millisecond: string, period: string }
 export type RecordRange = { start: string, end: string }
@@ -19,7 +17,7 @@ const PLACEHOLDER_END_UTC_MAX = '9999-12-31T23:59:59.999Z'
 
 // Strictly validates RFC 3339 / xs:dateTime strings with explicit timezone (Z or ±HH:MM),
 // rejecting impossible calendar dates like 2026-02-29 that Date.parse would silently normalize.
-export function parseTimespanTimestamp (value: unknown): Date | null {
+export function parseTimestamp (value: unknown): Date | null {
   if (typeof value !== 'string') {
     return null
   }
@@ -53,18 +51,32 @@ export function parseTimespanTimestamp (value: unknown): Date | null {
   return Number.isFinite(parsed.getTime()) ? parsed : null
 }
 
+// JS Date truncates fractional seconds after three digits.
+export function subMillisecondDigits (value: unknown): string {
+  return typeof value === 'string' ? /\.\d{3}(\d+)/.exec(value)?.[1] ?? '' : ''
+}
+
+export function orderedBounds (start: unknown, end: unknown, differenceMs: number): boolean {
+  if (differenceMs !== 0) {
+    return differenceMs < 0
+  }
+  return subMillisecondDigits(start).replace(/0+$/, '') <= subMillisecondDigits(end).replace(/0+$/, '')
+}
+
 // AAS repositories can normalize xs:dateTime defaults by omitting fractions or using +00:00.
 // Compare the normalized UTC instant so Z, fractional Z and +00:00 behave identically.
 export function isUnselectedTime (value: unknown, endpoint: 'start' | 'end'): boolean {
-  const parsed = parseTimespanTimestamp(value)
+  const parsed = parseTimestamp(value)
   if (!parsed) {
     return false
   }
   const iso = parsed.toISOString()
+  const tail = subMillisecondDigits(value).replace(/0+$/, '')
   if (endpoint === 'start') {
-    return iso === PLACEHOLDER_START_UTC
+    return iso === PLACEHOLDER_START_UTC && !tail
   }
-  return iso === PLACEHOLDER_END_UTC_ZERO || iso === PLACEHOLDER_END_UTC_MAX
+  // Repositories can use a maximum fraction at microsecond or nanosecond precision.
+  return (iso === PLACEHOLDER_END_UTC_ZERO && !tail) || (iso === PLACEHOLDER_END_UTC_MAX && /^9*$/.test(tail))
 }
 
 export function offsetLabel (minutes: number): string {
@@ -104,6 +116,9 @@ export function formatRangeDate (value: string, year = true): string {
   if (!key) {
     return value
   }
+  if (key.startsWith('0')) {
+    return key
+  }
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) }).format(new Date(`${key}T00:00:00Z`))
 }
 
@@ -138,7 +153,7 @@ export function pointToUtc (point: TimePoint, offset: number, hourFormat: HourFo
 }
 
 export function pointFromUtc (value: string, offset: number, hourFormat: HourFormat = '12'): TimePoint {
-  const parsed = parseTimespanTimestamp(value) ?? parseAbsoluteDate(value)
+  const parsed = parseTimestamp(value)
   if (!parsed || !validOffset(offset)) {
     throw new RangeError('Enter a valid timestamp and fixed offset.')
   }
@@ -165,11 +180,11 @@ export function normalizeRecordRange (first: string, second: string): RecordRang
 }
 
 export function recordRangeValid (start: unknown, end: unknown): boolean {
-  const startDate = parseTimespanTimestamp(start)
-  const endDate = parseTimespanTimestamp(end)
+  const startDate = parseTimestamp(start)
+  const endDate = parseTimestamp(end)
   return startDate !== null && endDate !== null
     && !isUnselectedTime(start, 'start') && !isUnselectedTime(end, 'end')
-    && startDate.getTime() <= endDate.getTime()
+    && orderedBounds(start, end, startDate.getTime() - endDate.getTime())
 }
 
 export function formatRangeTimestamp (value: string, offset: number, hourFormat: HourFormat = '24'): string {
@@ -219,4 +234,19 @@ export function quickRecordRange (preset: QuickRange, offset: number, now = new 
     start = midnight.getTime() - offset * 60_000
   }
   return { start: new Date(start).toISOString(), end: new Date(end).toISOString() }
+}
+
+export function calendarDateKey (date: Date): string {
+  return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function parseCalendarDate (value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null
+  }
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(0)
+  date.setFullYear(year!, month! - 1, day!)
+  date.setHours(0, 0, 0, 0)
+  return calendarDateKey(date) === value ? date : null
 }

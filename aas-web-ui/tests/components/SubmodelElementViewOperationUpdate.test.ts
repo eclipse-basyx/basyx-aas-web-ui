@@ -5,7 +5,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+import { TIMESPAN_SEMANTIC_ID } from '@/components/SubmodelElements/DateTimeRange/timespan'
 import OperationResultValue from '@/components/SubmodelElements/OperationResultValue.vue'
 import SubmodelElementView from '@/components/SubmodelElementView.vue'
 import { useOperationResultStore } from '@/store/OperationResultStore'
@@ -139,14 +139,18 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
     wrapper.unmount()
   })
 
-  it('overlays a transient session timespan selection onto the read-only Range view', async () => {
+  it.each([
+    { idShort: 'Timespan', min: '2026-05-05T00:00:00.000Z', max: '2026-05-09T00:00:00.000Z', incomplete: false },
+    { idShort: 'Window', min: '2026-05-09T00:00:00', max: '2026-05-05T00:00:00', incomplete: true },
+    { idShort: 'Window', min: null, max: null, incomplete: true },
+  ])('shows the session bounds for $idShort in the read-only Range view ($min, $max)', async ({ idShort, ...draft }) => {
     mocks.selectedNode = decorateResolvedOperationNode(
-      { modelType: 'Range', idShort: 'Timespan', valueType: 'xs:dateTime', min: '2026-01-01T00:00:00Z', max: '2026-01-02T00:00:00Z',
-        semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: TIMESPAN_SEMANTIC_ID }] } },
+      { modelType: 'Range', idShort, valueType: 'xs:dateTime', min: '2026-01-01T00:00:00Z', max: '2026-01-02T00:00:00Z',
+        semanticId: idShort === 'Timespan' ? { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: TIMESPAN_SEMANTIC_ID }] } : undefined },
       '/operations/op',
       ['inputVariables', 0, 'value'],
     )
-    mocks.draftFor.mockReturnValue({ min: '2026-05-05T00:00:00.000Z', max: '2026-05-09T00:00:00.000Z', incomplete: false })
+    mocks.draftFor.mockReturnValue(draft)
     const slotStub = { template: '<div><slot /></div>' }
     const wrapper = mount(SubmodelElementView, {
       global: {
@@ -173,7 +177,7 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
       '/operations/op#/inputVariables/0/value',
       mocks.selectedNode.persistence.expectedJson,
     )
-    expect(wrapper.get('[data-testid="range"]').text()).toBe('2026-05-05T00:00:00.000Z|2026-05-09T00:00:00.000Z')
+    expect(wrapper.get('[data-testid="range"]').text()).toBe([draft.min, draft.max].join('|'))
     wrapper.unmount()
   })
 })
