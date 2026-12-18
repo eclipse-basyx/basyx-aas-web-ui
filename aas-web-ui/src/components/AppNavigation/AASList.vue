@@ -58,7 +58,6 @@ SPDX-License-Identifier: MIT
                   :infrastructure-template="selectedInfrastructureTemplate"
                   :open="open"
                   :running="advancedQueryBusy"
-                  :show-divider="queryAvailable"
                   @edit="loadQueryFavorite($event, 'edit'); close()"
                   @select="loadQueryFavorite($event); close()"
                 />

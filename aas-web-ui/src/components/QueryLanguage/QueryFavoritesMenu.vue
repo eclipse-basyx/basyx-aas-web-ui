@@ -39,7 +39,8 @@
       v-for="entry in visibleEntries"
       :key="entry.favorite.id"
       :aria-label="entry.reason ? `${entry.favorite.name}, unavailable: ${entry.reason}` : (running ? `${entry.favorite.name}, query running` : `Run ${entry.favorite.name}`)"
-      :lines="entry.reason ? false : 'one'"
+      class="py-0"
+      :lines="false"
       :link="!running && !entry.reason"
       prepend-gap="4"
       :subtitle="entry.reason || entry.targetLabel"
@@ -50,7 +51,11 @@
       </template>
 
       <template #title>
-        <span :aria-disabled="running || !!entry.reason ? 'true' : undefined" :class="running || entry.reason ? 'text-disabled' : undefined">{{ entry.favorite.name }}</span>
+        <span
+          :aria-disabled="running || !!entry.reason ? 'true' : undefined"
+          :class="running || entry.reason ? 'text-disabled' : undefined"
+          :title="entry.favorite.name"
+        >{{ entry.favorite.name }}</span>
       </template>
 
       <template #subtitle>
@@ -60,26 +65,27 @@
       <template #append>
         <v-tooltip text="Edit favorite">
           <template #activator="{ props: tooltipProps }">
-            <v-btn
+            <v-icon
               v-bind="tooltipProps"
               :aria-label="`Edit ${entry.favorite.name}`"
+              class="mr-3"
               icon="mdi-pencil-outline"
               size="small"
-              variant="text"
               @click.stop="emit('edit', entry.favorite)"
+              @keydown.enter.space.stop.prevent="emit('edit', entry.favorite)"
             />
           </template>
         </v-tooltip>
 
         <v-tooltip text="Delete favorite">
           <template #activator="{ props: tooltipProps }">
-            <v-btn
+            <v-icon
               v-bind="tooltipProps"
               :aria-label="`Delete ${entry.favorite.name}`"
               icon="mdi-delete-outline"
               size="small"
-              variant="text"
               @click.stop="openDelete(entry.favorite)"
+              @keydown.enter.space.stop.prevent="openDelete(entry.favorite)"
             />
           </template>
         </v-tooltip>
@@ -97,8 +103,6 @@
       </template>
     </v-list-item>
   </template>
-
-  <v-divider v-if="collapsed && showDivider && (showCollapsedToggle || !!favoritesStore.loadError)" />
 
   <v-dialog max-width="440px" :model-value="!!deleteFavorite" @update:model-value="updateDeleteDialog">
     <v-sheet border rounded="lg">
@@ -152,7 +156,6 @@
     running?: boolean
     collapsed?: boolean
     open?: boolean
-    showDivider?: boolean
   }>()
   const emit = defineEmits<{
     select: [favorite: QueryFavorite]

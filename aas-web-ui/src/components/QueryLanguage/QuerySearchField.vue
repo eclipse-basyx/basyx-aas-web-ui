@@ -74,8 +74,9 @@ SPDX-License-Identifier: MIT
       v-if="serverSearch || $slots.favorites"
       border
       max-width="380"
-      :min-width="$slots.favorites ? 380 : 280"
+      min-width="280"
       rounded="lg"
+      :width="$slots.favorites ? 320 : undefined"
     >
       <v-list
         class="py-0"
@@ -85,7 +86,6 @@ SPDX-License-Identifier: MIT
         slim
       >
         <slot :close="closeSuggestions" :collapsed="buildingFilter" name="favorites" :open="suggestionsOpen" />
-        <v-divider v-if="serverSearch && $slots.favorites && !buildingFilter" />
 
         <template v-if="serverSearch">
           <template v-if="!advancedActive && searchScopeOptions.length > 1">
