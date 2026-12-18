@@ -3,7 +3,7 @@
 
 <template>
   <div class="range-time-row">
-    <span class="range-time-label">{{ label }}</span>
+    <span class="text-body-medium text-medium-emphasis">{{ label }}</span>
 
     <div class="range-time-parts" :class="{ 'range-time-24': hourFormat === '24' }">
       <template v-for="(part, index) in parts" :key="part.key">
@@ -23,7 +23,7 @@
           @update:model-value="emit('part-change', part.key, $event)"
         />
 
-        <span v-if="index < 3" aria-hidden="true" class="range-time-separator">{{ index === 2 ? '.' : ':' }}</span>
+        <span v-if="index < 3" aria-hidden="true" class="text-center text-medium-emphasis">{{ index === 2 ? '.' : ':' }}</span>
       </template>
     </div>
 
@@ -58,10 +58,9 @@
 
 <style scoped>
 .range-time-row { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 6px; align-items: center; }
-.range-time-label { color: rgba(var(--v-theme-on-surface), 0.62); font-size: 14px; }
 .range-time-error { grid-column: 1 / -1; }
 .range-time-parts { display: grid; grid-template-columns: 1fr 7px 1fr 7px 1fr 7px 1.2fr 1.2fr; align-items: center; gap: 4px; }
 .range-time-parts.range-time-24 { grid-template-columns: 1fr 7px 1fr 7px 1fr 7px 1.4fr; }
-.range-time-separator { text-align: center; color: rgba(var(--v-theme-on-surface), 0.62); }
-@media (max-width: 600px) { .range-time-row { grid-template-columns: 1fr; gap: 4px; } }
+@container (max-width: 450px) { .range-time-row { grid-template-columns: 1fr; gap: 4px; } }
+@container (max-width: 380px) { .range-time-parts { gap: 0; } }
 </style>

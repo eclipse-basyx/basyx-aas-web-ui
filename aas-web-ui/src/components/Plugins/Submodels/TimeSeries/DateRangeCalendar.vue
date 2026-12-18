@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <div class="date-range-calendar">
+  <div class="date-range-calendar" :class="{ 'range-primary-adjusted': adjusted }">
     <v-date-picker
       v-model:month="displayedMonth"
       v-model:year="displayedYear"
@@ -22,7 +22,9 @@
 </template>
 
 <script lang="ts" setup>
+  import { useTheme } from 'vuetify'
   import { calendarDateKey, parseCalendarDate } from './timeRange'
+  import { readablePrimaryColor } from './timespan'
 
   const props = defineProps<{
     start: string
@@ -34,6 +36,8 @@
     select: [start: string, stop: string]
   }>()
 
+  const theme = useTheme()
+  const adjusted = computed(() => readablePrimaryColor(theme.current.value.colors.primary, theme.current.value.dark) !== 'primary')
   const initialDate = parseCalendarDate(props.start) || parseCalendarDate(props.defaultDate || '') || new Date()
   const displayedMonth = ref(initialDate.getMonth())
   const displayedYear = ref(initialDate.getFullYear())
@@ -96,8 +100,13 @@
 
 <style scoped>
 .date-range-calendar {
-  width: 100%;
-  min-width: 0;
+  --range-strong: rgb(var(--v-theme-primary));
+  --range-on-strong: rgb(var(--v-theme-buttonText));
+}
+
+.range-primary-adjusted {
+  --range-strong: color-mix(in srgb, rgb(var(--v-theme-primary)) 55%, rgb(var(--v-theme-on-surface)));
+  --range-on-strong: rgb(var(--v-theme-surface));
 }
 
 .timespan-date-picker :deep(.v-date-picker-month) {

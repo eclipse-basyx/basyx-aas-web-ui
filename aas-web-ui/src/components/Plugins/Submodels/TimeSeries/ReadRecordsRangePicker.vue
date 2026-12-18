@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <v-sheet border class="read-records-range mb-3" :class="{ 'range-primary-adjusted': accentColor !== 'primary' }" rounded="lg">
-    <div class="range-summary-line d-flex flex-wrap align-center justify-space-between ga-2 px-4 py-2 bg-cardHeader">
-      <div class="range-summary-content">
+  <v-sheet class="read-records-range">
+    <div class="range-summary-line d-flex align-center justify-space-between ga-2 px-3 py-2 bg-cardHeader">
+      <div class="flex-1-1-0 text-break">
         <div class="range-summary-label text-title-small">{{ label }}</div>
 
         <div
@@ -17,15 +17,57 @@
         </div>
       </div>
 
-      <v-btn
-        class="range-clear"
-        :color="accentColor"
-        :disabled="disabled"
-        rounded="lg"
-        size="small"
-        variant="outlined"
-        @click="clearDraft"
-      >Clear range</v-btn>
+      <div class="d-flex align-center ga-1 flex-shrink-0">
+        <v-menu v-model="calendarOpen" :close-on-content-click="false" location="bottom end" @keydown.esc="cancel">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              aria-label="Select dates"
+              :disabled="disabled"
+              icon
+              size="small"
+              variant="text"
+            >
+              <v-icon icon="mdi-calendar-range" />
+              <v-tooltip activator="parent" text="Select dates" />
+            </v-btn>
+          </template>
+
+          <v-sheet border rounded="lg" width="344">
+            <div class="d-flex align-center justify-space-between bg-cardHeader ps-3 pe-1 py-1">
+              <span class="text-title-small">{{ calendarStart && !calendarStop ? 'Select an end date' : 'Select a start date' }}</span>
+
+              <v-btn
+                aria-label="Close calendar"
+                icon="mdi-close"
+                size="small"
+                variant="text"
+                @click="calendarOpen = false"
+              />
+            </div>
+
+            <v-divider />
+
+            <DateRangeCalendar
+              :default-date="currentDate"
+              :disabled="disabled"
+              :start="calendarStart"
+              :stop="calendarStop"
+              @select="selectCalendarRange"
+            />
+          </v-sheet>
+        </v-menu>
+
+        <v-btn
+          border
+          color="surface-light"
+          :disabled="disabled"
+          rounded="lg"
+          size="small"
+          variant="flat"
+          @click="clearDraft"
+        >Clear range</v-btn>
+      </div>
     </div>
 
     <v-divider />
@@ -38,7 +80,6 @@
     >
       <ReadRecordsRangeForm
         ref="form"
-        :active-endpoint="activeEndpoint"
         :disabled="disabled"
         :end="draftEnd"
         :end-date-touched="endDateTouched"
@@ -48,8 +89,6 @@
         :preset="draftPreset"
         :start="draftStart"
         :start-date-touched="startDateTouched"
-        @activate="activateEndpoint"
-        @calendar-select="selectCalendarRange"
         @cancel="cancel"
         @commit-dates="commitDateFields"
         @confirm="apply"
@@ -63,13 +102,11 @@
 
 <script lang="ts" setup>
   import type { TimespanDraft, TimespanDraftMode, TimespanEditState, TimespanRollback } from '@/store/OperationInputStore'
-  import { useTheme } from 'vuetify'
   import {
     emptyTimePoint, formatRangeTimestamp, isUnselectedTime, offsetLabel,
     parseDateInput, parseTimespanTimestamp, pointError, pointFromUtc, pointToUtc,
     type QuickRange, quickRecordRange, type RecordRange, recordRangeValid, type TimePoint, validOffset,
   } from './fixedOffsetRange'
-  import { readablePrimaryColor } from './timespan'
 
   export type PickerDraftEvent = {
     min: string | null
@@ -93,9 +130,7 @@
     'draft-change': [draft: PickerDraftEvent]
   }>()
 
-  const theme = useTheme()
-  const isDark = computed(() => Boolean(theme?.global?.current?.value?.dark))
-  const accentColor = computed(() => readablePrimaryColor(theme?.current?.value?.colors?.primary, isDark.value))
+  const calendarOpen = ref(false)
   const hourFormat = '24'
   const browserOffset = props.initialOffset ?? -new Date().getTimezoneOffset()
   const appliedOffset = ref(validOffset(browserOffset) ? browserOffset : 0)
@@ -110,11 +145,17 @@
   const timeTouched = ref(false)
   const draftStart = ref<TimePoint>(emptyTimePoint(false, hourFormat))
   const draftEnd = ref<TimePoint>(emptyTimePoint(true, hourFormat))
-  const activeEndpoint = ref<'start' | 'end'>('end')
   const form = ref<{ focusHour: (endpoint: 'start' | 'end') => void } | null>(null)
   let lastAppliedKey = ''
   let cancelSnapshot: TimespanRollback | null = null
   let hydrating = false
+
+  const currentDate = computed(() => pointFromUtc(new Date().toISOString(), draftOffset.value).date)
+  const calendarStart = computed(() => parseDateInput(draftStart.value.date) ?? '')
+  const calendarStop = computed(() => {
+    const end = parseDateInput(draftEnd.value.date)
+    return calendarStart.value && end && calendarStart.value <= end ? end : ''
+  })
 
   const draftError = computed(() => {
     const startErr = pointError(draftStart.value, hourFormat)
@@ -204,6 +245,7 @@
 
   watch(() => props.disabled, value => {
     if (value) {
+      calendarOpen.value = false
       cancelSnapshot = null
       loadDraft()
     }
@@ -215,7 +257,6 @@
       end: { ...draftEnd.value },
       offset: draftOffset.value,
       preset: draftPreset.value,
-      activeEndpoint: activeEndpoint.value,
       startDateTouched: startDateTouched.value,
       endDateTouched: endDateTouched.value,
       startTimeTouched: startTimeTouched.value,
@@ -239,7 +280,6 @@
     draftEnd.value = { ...state.end }
     draftOffset.value = state.offset
     draftPreset.value = state.preset
-    activeEndpoint.value = state.activeEndpoint
     startDateTouched.value = state.startDateTouched
     endDateTouched.value = state.endDateTouched
     startTimeTouched.value = state.startTimeTouched
@@ -257,7 +297,6 @@
     draftStart.value = emptyTimePoint(false, hourFormat)
     draftEnd.value = emptyTimePoint(true, hourFormat)
     draftPreset.value = 'Custom range'
-    activeEndpoint.value = 'start'
     startDateTouched.value = false
     endDateTouched.value = false
     startTimeTouched.value = false
@@ -300,7 +339,6 @@
       draftEnd.value = pointFromUtc(savedRange.end, appliedOffset.value, hourFormat)
       startDateTouched.value = false
       endDateTouched.value = false
-      activeEndpoint.value = 'end'
       mode.value = 'valid'
     } else {
       const startLoaded = storedBoundToPoint(savedRange.start, 'start')
@@ -315,7 +353,6 @@
       draftEnd.value = showStoredError ? endLoaded.point : emptyTimePoint(true, hourFormat)
       startDateTouched.value = startLoaded.invalid || reversedValid
       endDateTouched.value = endLoaded.invalid || reversedValid
-      activeEndpoint.value = draftStart.value.date ? 'end' : 'start'
       mode.value = showStoredError ? 'editing' : 'cleared'
     }
     nextTick(() => {
@@ -356,10 +393,6 @@
     draftPreset.value = 'Custom range'
   }
 
-  function activateEndpoint (endpoint: 'start' | 'end'): void {
-    activeEndpoint.value = endpoint
-  }
-
   function commitDateFields (): void {
     if (mode.value === 'editing' && (draftStart.value.date.trim() || draftEnd.value.date.trim())) {
       startDateTouched.value = Boolean(draftStart.value.date.trim()) || startDateTouched.value
@@ -384,7 +417,6 @@
       draftEnd.value = emptyTimePoint(true, hourFormat)
       startDateTouched.value = true
       endDateTouched.value = false
-      activeEndpoint.value = 'end'
       return
     }
     // Both days chosen (chronologically ordered firstDate <= secondDate).
@@ -399,7 +431,7 @@
       : { ...emptyTimePoint(true, hourFormat), date: orderedEnd! }
     startDateTouched.value = true
     endDateTouched.value = true
-    activeEndpoint.value = 'end'
+    calendarOpen.value = false
     await nextTick()
     form.value?.focusHour('end')
   }
@@ -456,7 +488,6 @@
     startDateTouched.value = false
     endDateTouched.value = false
     timeTouched.value = false
-    activeEndpoint.value = 'end'
   }
 
   function saveRange (range: RecordRange): void {
@@ -495,7 +526,6 @@
     draftStart.value = emptyTimePoint(false, hourFormat)
     draftEnd.value = emptyTimePoint(true, hourFormat)
     draftPreset.value = 'Custom range'
-    activeEndpoint.value = 'start'
     startDateTouched.value = false
     endDateTouched.value = false
     startTimeTouched.value = false
@@ -507,31 +537,7 @@
 </script>
 
 <style scoped>
-.read-records-range {
-  /* Use the active theme's primary directly whenever it meets WCAG AA contrast (e.g. corporate
-     red/green or dark-mode BaSyx orange). Only when the configured primary is too light/dark,
-     range-primary-adjusted darkens/lightens it strictly along its own hue via on-surface. */
-  --range-strong: rgb(var(--v-theme-primary));
-  --range-on-strong: rgb(var(--v-theme-buttonText));
-  --range-tint: rgba(var(--v-theme-primary), 0.14);
-  --range-border: rgba(var(--v-border-color), var(--v-border-opacity));
-  container-type: inline-size;
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
-  overflow: hidden;
-}
-
-.read-records-range.range-primary-adjusted {
-  --range-strong: color-mix(in srgb, rgb(var(--v-theme-primary)) 55%, rgb(var(--v-theme-on-surface)));
-  --range-on-strong: rgb(var(--v-theme-surface));
-}
-
-.range-summary-content {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.read-records-picker {
-  width: 100%;
-}
+  .read-records-range {
+    container-type: inline-size;
+  }
 </style>

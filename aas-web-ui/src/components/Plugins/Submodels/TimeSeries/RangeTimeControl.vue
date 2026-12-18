@@ -277,4 +277,10 @@
 .range-time-control :deep(.v-field__append-inner) {
   padding-inline-start: 0;
 }
+
+@container (max-width: 380px) {
+  .range-time-control :deep(.v-field--appended) {
+    padding-inline-end: 2px;
+  }
+}
 </style>

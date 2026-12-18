@@ -5,10 +5,10 @@
 
 In the editable Operation view, a Timespan Range with xs:dateTime and the
 `https://admin-shell.io/idta/TimeSeries/Timespan/1/1` semantic ID receives an
-inline Vuetify calendar, quick ranges, 24-hour controls through milliseconds,
+on-demand Vuetify calendar, quick ranges, 24-hour controls through milliseconds,
 and a fixed UTC-offset selector. Complete valid selections update local min/max;
 **Execute** remains an explicit action. Both the picker's **Clear range** button
-and the Operation footer **clear** button persist an explicit empty draft so
+and the Operation **Clear** button above the outputs persist an explicit empty draft so
 refreshing or Auto Sync keeps the argument blank and Execute disabled. Pressing
 **Escape** rolls back to the exact original argument strings (preserving offsets
 and sub-millisecond precision). Opening does not rewrite initial argument values.
@@ -52,9 +52,10 @@ AAS Editor and omitting the instruction for outputs, standalone Ranges, or
 
 All colors derive dynamically from the active theme / corporate design primary
 color with WCAG AA contrast (≥ 4.5:1) in shipped light and dark palettes as
-well as custom primaries. Wide panels keep 44px quick-range preset buttons;
-narrow panels (< 680px) switch to a compact `Quick range` `<v-select>` and
-stack time controls below the calendar.
+well as custom primaries. The **Quick range** and **Fixed UTC offset** selectors stay
+visible. Time rows stack when the panel cannot fit both side by side.
+Choose **Select dates** in the header to open the calendar. It closes after
+the second date and moves focus to the end hour.
 
 ## Limitations
 

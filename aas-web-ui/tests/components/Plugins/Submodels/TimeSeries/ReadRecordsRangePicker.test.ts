@@ -85,6 +85,11 @@ async function commit (wrapper: Awaited<ReturnType<typeof picker>>) {
 }
 
 describe('ReadRecords range picker', () => {
+  async function openCalendar (wrapper: Awaited<ReturnType<typeof picker>>) {
+    await wrapper.get('button[aria-label="Select dates"]').trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('.date-range-calendar')).toBeTruthy())
+  }
+
   it('renders the BaSyx card header with UTC offset in the summary and Vuetify range calendar', async () => {
     const wrapper = await picker()
     expect(wrapper.find('.bg-cardHeader').exists()).toBe(true)
@@ -92,13 +97,15 @@ describe('ReadRecords range picker', () => {
     expect(wrapper.get('.range-summary-line').text()).toContain('Clear range')
     expect(wrapper.text()).not.toContain('Apply range')
     expect(wrapper.text()).not.toContain('Cancel')
+    expect(wrapper.findComponent({ name: 'VDatePicker' }).exists()).toBe(false)
+    await openCalendar(wrapper)
     expect(wrapper.findComponent({ name: 'VDatePicker' }).exists()).toBe(true)
     expect(document.querySelectorAll('.v-date-picker-month__day--range-start')).toHaveLength(1)
     expect(document.querySelectorAll('.v-date-picker-month__day--range-end')).toHaveLength(1)
     expect(document.querySelectorAll('.v-date-picker-month__day--range-middle')).toHaveLength(5)
   })
 
-  it('discards edits on Escape and commits on Return while keeping the calendar visible', async () => {
+  it('discards edits on Escape and commits on Return without opening the calendar', async () => {
     const wrapper = await picker()
     await inputByLabel('End milliseconds').setValue('900')
     expect(wrapper.get('.range-summary-value').text()).toContain('.900')
@@ -129,18 +136,20 @@ describe('ReadRecords range picker', () => {
     })
     wrappers.push(wrapper)
     await nextTick()
-    expect(wrapper.text()).toContain('Nov')
-    expect(wrapper.text()).toContain('2026')
+    await openCalendar(wrapper)
+    expect(document.body.textContent).toContain('Nov')
+    expect(document.body.textContent).toContain('2026')
     expect(wrapper.get('.range-summary-value').text()).toBe('No timespan selected')
-    expect(wrapper.findAll('.v-date-picker-month__day--selected')).toHaveLength(0)
+    expect(document.querySelectorAll('.v-date-picker-month__day--selected')).toHaveLength(0)
     expect(wrapper.emitted('update-range')).toBeUndefined()
   })
 
   it('uses the current year dynamically and the selected offset across New Year', async () => {
     vi.setSystemTime(new Date('2035-12-31T23:30:00.000Z'))
     const wrapper = await picker(true)
-    expect(wrapper.text()).toContain('Jan')
-    expect(wrapper.text()).toContain('2036')
+    await openCalendar(wrapper)
+    expect(document.body.textContent).toContain('Jan')
+    expect(document.body.textContent).toContain('2036')
   })
 
   it('shows "No timespan selected" after Clear range, neutral hint on first click, and blocks invalid inputs', async () => {
@@ -148,9 +157,10 @@ describe('ReadRecords range picker', () => {
     await button('Clear range').trigger('click')
     await nextTick()
     expect(wrapper.get('.range-summary-value').text()).toBe('No timespan selected')
-    expect(wrapper.findAll('.v-date-picker-month__day--selected')).toHaveLength(0)
+    expect(document.querySelectorAll('.v-date-picker-month__day--selected')).toHaveLength(0)
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
 
+    await openCalendar(wrapper)
     // First day click must NOT mark untouched End date invalid; it shows a neutral prompt instead.
     await dayButton('2026-11-19').trigger('click')
     await nextTick()
@@ -181,6 +191,7 @@ describe('ReadRecords range picker', () => {
 
   it('produces identical full-day bounds when two dates are clicked in forward or reversed order', async () => {
     const forward = await picker(true)
+    await openCalendar(forward)
     await dayButton('2026-11-14').trigger('click')
     await dayButton('2026-11-15').trigger('click')
     await nextTick()
@@ -188,6 +199,7 @@ describe('ReadRecords range picker', () => {
     forward.unmount()
 
     const reversed = await picker(true)
+    await openCalendar(reversed)
     await dayButton('2026-11-15').trigger('click')
     await dayButton('2026-11-14').trigger('click')
     await nextTick()
@@ -213,7 +225,7 @@ describe('ReadRecords range picker', () => {
     const preciseStart = '2026-01-01T12:23:00.123400+02:00'
     const preciseEnd = '2026-01-02T12:23:00.567800+02:00'
     const wrapper = await picker(false, { startValue: preciseStart, endValue: preciseEnd })
-    await button('Today').trigger('click')
+    wrapper.getComponent({ name: 'ReadRecordsRangeForm' }).vm.$emit('preset', 'Today')
     await nextTick()
     expect(wrapper.props().startValue).not.toBe(preciseStart)
     await inputByLabel('Start date').trigger('keydown', { key: 'Escape' })
@@ -242,6 +254,7 @@ describe('ReadRecords range picker', () => {
     expect(lastDraft.editState.rollback).toMatchObject({ start, end })
 
     // Simulate Auto Sync re-mounting/refreshing with the saved draft.
+    wrapper.unmount()
     const refreshed = await picker(false, { savedDraft: { min: null, max: null, incomplete: true, ...lastDraft } })
     await nextTick()
     expect(inputByLabel('Start date').element.value).toBe('2026-03')
@@ -264,13 +277,13 @@ describe('ReadRecords range picker', () => {
     expect(wrapper.get('.range-summary-value').text()).toContain('(UTC+05:45)')
     await commit(wrapper)
     await nextTick()
-    await button('Today').trigger('click')
+    wrapper.getComponent({ name: 'ReadRecordsRangeForm' }).vm.$emit('preset', 'Today')
     form.vm.$emit('offset', -210)
     await nextTick()
     const range = await commit(wrapper)
     expect(range.start).toBe('2026-11-25T03:30:00.000Z')
     expect(Math.abs(Date.parse(range.end) - Date.parse('2026-11-25T11:00:43.815Z'))).toBeLessThan(1000)
-    expect(button('Today').attributes('aria-pressed')).toBe('true')
+    expect(form.props('preset')).toBe('Today')
   })
 
   it('always uses 24-hour time, removes AM/PM and saves midnight correctly', async () => {

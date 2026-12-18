@@ -59,6 +59,7 @@ const defaultOperation = {
 const shallowStubs = {
   'v-container': true,
   'v-card': true,
+  'v-card-actions': true,
   'v-list': true,
   'v-list-item': true,
   'v-list-item-title': true,

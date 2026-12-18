@@ -19,7 +19,6 @@ export type TimespanEditState = {
   end: TimePoint
   offset: number
   preset: QuickRange
-  activeEndpoint: 'start' | 'end'
   startDateTouched: boolean
   endDateTouched: boolean
   startTimeTouched: boolean
