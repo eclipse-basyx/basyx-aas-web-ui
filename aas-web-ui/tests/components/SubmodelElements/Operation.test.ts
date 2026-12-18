@@ -19,6 +19,14 @@ const dispatchSnackbarMock = vi.fn()
 const dispatchTriggerAASListReloadMock = vi.fn()
 const dispatchTriggerTreeviewReloadMock = vi.fn()
 
+vi.mock('vuetify', async importOriginal => {
+  const vuetify = await importOriginal()
+  return {
+    ...vuetify as object,
+    useTheme: () => ({ global: { current: { value: { dark: false } } } }),
+  }
+})
+
 vi.mock('@/composables/RequestHandling', () => ({
   useRequestHandling: () => ({
     postRequest: postRequestMock,
@@ -173,7 +181,7 @@ describe('Operation.vue', () => {
     const bounds = { start: '2026-11-19T11:00:43.815Z', end: '2026-11-25T11:00:43.815Z' }
     picker.vm.$emit('update-range', bounds)
     expect(useOperationInputStore().draftFor(`${defaultOperation.path}#/inputVariables/0/value`))
-      .toEqual({ min: bounds.start, max: bounds.end, incomplete: false })
+      .toMatchObject({ min: bounds.start, max: bounds.end, incomplete: false, mode: 'valid' })
     wrapper.unmount()
   })
   it('hydrates the timespan input from the session store on mount', async () => {
@@ -240,6 +248,41 @@ describe('Operation.vue', () => {
     expect(vm.rangeIncomplete).toBe(true)
     await vm.executeOperation()
     expect(postRequestMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('keeps footer clear blank and blocked after the same Operation refreshes', async () => {
+    const operation = readRecordsOperation('2026-01-01T00:00:00Z', '2099-12-31T23:59:59Z')
+    const wrapper = mountOperation(operation, true)
+    await wrapper.vm.$nextTick()
+    const vm = wrapper.vm as any
+    wrapper.getComponent({ name: 'ReadRecordsRangePicker' }).vm.$emit('update-range', {
+      start: '2026-12-17T00:00:00.000Z', end: '2026-12-17T23:59:59.999Z',
+    })
+    vm.clearFields()
+    expect(vm.rangeIncomplete).toBe(true)
+    await wrapper.setProps({ operationObject: structuredClone(operation) })
+    expect(vm.localOperationObject.inputVariables[0].value.min).toBeNull()
+    expect(vm.rangeIncomplete).toBe(true)
+    await vm.executeOperation()
+    expect(postRequestMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('does not apply a draft to a different argument when Timespan inputs are reordered on refresh', async () => {
+    const prior = timespanVariable('Prior', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z')
+    const current = timespanVariable('Current', '2026-02-01T00:00:00Z', '2026-02-02T00:00:00Z')
+    const op = { ...defaultOperation, idShort: 'Compare', inputVariables: [prior, current] }
+    const wrapper = mountOperation(op, true)
+    await wrapper.vm.$nextTick()
+    const [firstPicker] = wrapper.findAllComponents({ name: 'ReadRecordsRangePicker' })
+    firstPicker!.vm.$emit('update-range', { start: '2026-12-16T00:00:00.000Z', end: '2026-12-16T23:59:59.999Z' })
+
+    // Same Operation path refreshes with [Current, Prior] reordered.
+    const reordered = { ...defaultOperation, idShort: 'Compare', inputVariables: [structuredClone(current), structuredClone(prior)] }
+    await wrapper.setProps({ operationObject: reordered })
+    const vm = wrapper.vm as any
+    expect(vm.localOperationObject.inputVariables[0].value.idShort).toBe('Current')
+    expect(vm.localOperationObject.inputVariables[0].value.min).toBe('2026-02-01T00:00:00Z')
     wrapper.unmount()
   })
   beforeEach(() => {

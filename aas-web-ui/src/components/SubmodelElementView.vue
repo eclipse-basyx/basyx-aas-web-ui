@@ -260,6 +260,7 @@ SPDX-License-Identifier: MIT
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { useOperationInputStore } from '@/store/OperationInputStore'
+  import { canonicalTreeElementJson } from '@/utils/AAS/OperationTreeUtils'
 
   // Vue Router
   const route = useRoute()
@@ -291,12 +292,19 @@ SPDX-License-Identifier: MIT
   const editorMode = computed(() => ['AASEditor', 'SMEditor'].includes(route.name as string))
   const operationOwned = computed(() => submodelElementData.value?.persistence?.kind === 'operation')
   // Overlay a transient (session-only) timespan selection made in the ReadRecords picker onto the
-  // read-only Range detail view, so both views stay consistent without persisting to the repository.
+  // read-only Range detail view, verifying the argument's definition fingerprint so reordered
+  // arguments never inherit another argument's draft.
   const rangeObjectForDisplay = computed(() => {
     const node = submodelElementData.value
     if (!node || node.modelType !== 'Range' || !isTimespanRange(node)) return node
-    const storedRange = typeof node.path === 'string' ? operationInputStore.draftFor(node.path) : undefined
-    return storedRange ? { ...node, min: storedRange.min, max: storedRange.max } : node
+    const expectedDefinitionId = node.persistence?.expectedJson ?? canonicalTreeElementJson(node)
+    const storedRange = typeof node.path === 'string'
+      ? operationInputStore.draftFor(node.path, expectedDefinitionId)
+      : undefined
+    if (!storedRange) return node
+    return storedRange.incomplete
+      ? { ...node, min: null, max: null }
+      : { ...node, min: storedRange.min, max: storedRange.max }
   })
   const pendingOperationValueUpdates = new Map<string, string>()
 

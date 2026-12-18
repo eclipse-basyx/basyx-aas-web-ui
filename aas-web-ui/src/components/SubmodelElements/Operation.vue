@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-container class="pa-0" :class="{ 'read-records-operation': hasTimespanInput }" fluid>
+  <v-container class="pa-0" fluid>
     <v-card v-if="localOperationObject" class="mt-4" color="elevatedCard">
       <!-- Operation with Variable(s) -->
       <v-list
@@ -48,11 +48,13 @@ SPDX-License-Identifier: MIT
               <ReadRecordsRangePicker
                 v-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value) && variablesEditable"
                 :disabled="!variablesEditable || loading"
-                :end-value="timespanPickerTimestamp(variable.value.max)"
+                :end-value="typeof variable.value.max === 'string' ? variable.value.max : ''"
                 :label="nameToDisplay(variable.value) || 'Timespan'"
-                :start-value="timespanPickerTimestamp(variable.value.min)"
+                :saved-draft="timespanDraft(Number(i))"
+                :start-value="typeof variable.value.min === 'string' ? variable.value.min : ''"
+                @draft-change="updateTimespanDraft(Number(i), $event)"
                 @editing="updateTimespanDraftState(Number(i), variable.value, $event)"
-                @update-range="updateOperationRange({ min: $event.start, max: $event.end }, variable.value, i)"
+                @update-range="updateOperationRange({ min: $event.start, max: $event.end }, variable.value, Number(i))"
               />
 
               <div v-else-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value)" class="pa-3" role="status">
@@ -119,22 +121,22 @@ SPDX-License-Identifier: MIT
             <!-- Clear-Button -->
             <v-btn
               v-if="isEditable"
-              class="mr-3 operation-clear"
-              color="primary"
-              :elevation="hasTimespanInput ? 0 : undefined"
+              class="mr-3"
+              :color="actionColor"
+              rounded="lg"
               size="small"
               variant="outlined"
               @click="clearFields()"
             >clear</v-btn>
             <!-- Execute-Button -->
             <v-btn
-              :class="hasTimespanInput ? 'operation-execute' : 'text-buttonText'"
-              color="primary"
+              class="text-buttonText"
+              :color="actionColor"
               :disabled="rangeIncomplete"
-              :elevation="hasTimespanInput ? 0 : undefined"
               :loading="loading"
+              rounded="lg"
               size="small"
-              :variant="hasTimespanInput ? 'flat' : 'elevated'"
+              variant="flat"
               @click="executeOperation()"
             >execute</v-btn>
           </template>
@@ -156,16 +158,25 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import { isTimespanRange, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
+  import type { PickerDraftEvent } from '@/components/Plugins/Submodels/TimeSeries/ReadRecordsRangePicker.vue'
+  import { useTheme } from 'vuetify'
+  import { isTimespanRange, readablePrimaryColor, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { type TimespanDraft, useOperationInputStore } from '@/store/OperationInputStore'
-  import { serializeOperationLocator } from '@/utils/AAS/OperationTreeUtils'
+  import { canonicalTreeElementJson, serializeOperationLocator } from '@/utils/AAS/OperationTreeUtils'
 
   // Stores
   const navigationStore = useNavigationStore()
   const operationInputStore = useOperationInputStore()
+
+  // Vuetify
+  const theme = useTheme()
+  const isDark = computed(() => Boolean(theme?.global?.current?.value?.dark))
+  const actionColor = computed(() => hasTimespanInput.value
+    ? readablePrimaryColor(theme?.current?.value?.colors?.primary, isDark.value)
+    : 'primary')
 
   // Composables
   const { postRequest, getRequest, errorHandler } = useRequestHandling()
@@ -240,12 +251,17 @@ SPDX-License-Identifier: MIT
       localOperationObject.value.outputVariables = []
     }
 
-    // Restore transient Timespan drafts made earlier this session (not persisted). The bounds and
-    // their validity are restored together, so a refresh cannot re-enable an old executable range.
+    // Restore transient Timespan drafts made earlier this session (not persisted). Each draft is
+    // matched against the argument's definition fingerprint so reordered arguments cannot inherit
+    // another argument's selection, while cleared and partial edits survive Auto Sync intact.
     for (const [i, variable] of localOperationObject.value.inputVariables.entries()) {
       if (!isTimespanRange(variable.value)) continue
       const draft = timespanDraft(i)
-      if (draft) {
+      if (!draft) continue
+      if (draft.mode === 'cleared' || (draft.incomplete && !draft.editState)) {
+        variable.value.min = null
+        variable.value.max = null
+      } else if (draft.mode !== 'editing') {
         variable.value.min = draft.min
         variable.value.max = draft.max
       }
@@ -258,35 +274,52 @@ SPDX-License-Identifier: MIT
     return `${operationPath}#${serializeOperationLocator(['inputVariables', index, 'value'])}`
   }
 
+  function timespanDefinitionId (index: number): string | undefined {
+    const defined = props.operationObject?.inputVariables?.[index]?.value
+    return defined ? canonicalTreeElementJson(defined) : undefined
+  }
+
   function timespanDraft (index: number): TimespanDraft | undefined {
+    const definitionId = timespanDefinitionId(index)
     const key = timespanInputKey(index)
-    return key ? operationInputStore.draftFor(key) : localTimespanDrafts.value[String(index)]
+    if (key) return operationInputStore.draftFor(key, definitionId)
+    const local = localTimespanDrafts.value[String(index)]
+    if (!local) return undefined
+    if (definitionId !== undefined && local.definitionId !== undefined && local.definitionId !== definitionId) {
+      return undefined
+    }
+    return local
   }
 
   function saveTimespanDraft (index: number, draft: TimespanDraft): void {
+    const withIdentity: TimespanDraft = {
+      ...draft,
+      definitionId: draft.definitionId ?? timespanDefinitionId(index),
+    }
     const key = timespanInputKey(index)
-    if (key) operationInputStore.setDraft(key, draft)
-    else localTimespanDrafts.value = { ...localTimespanDrafts.value, [String(index)]: draft }
+    if (key) operationInputStore.setDraft(key, withIdentity)
+    else localTimespanDrafts.value = { ...localTimespanDrafts.value, [String(index)]: withIdentity }
   }
 
-  function clearTimespanDraft (index: number): void {
-    const key = timespanInputKey(index)
-    if (key) operationInputStore.clearDraft(key)
-    else {
-      const { [String(index)]: _removed, ...rest } = localTimespanDrafts.value
-      localTimespanDrafts.value = rest
-    }
+  function updateTimespanDraft (index: number, event: PickerDraftEvent): void {
+    saveTimespanDraft(index, {
+      min: event.min,
+      max: event.max,
+      incomplete: event.mode !== 'valid',
+      mode: event.mode,
+      editState: event.editState,
+    })
   }
 
   function updateTimespanDraftState (index: number, variable: any, incomplete: boolean): void {
-    // An incomplete draft has no executable bounds; keep it with null bounds across refreshes.
-    if (incomplete) saveTimespanDraft(index, { min: null, max: null, incomplete: true })
-    else if (timespanDraft(index)?.incomplete) saveTimespanDraft(index, { min: variable.min ?? null, max: variable.max ?? null, incomplete: false })
-  }
-
-  function timespanPickerTimestamp (value: unknown): string {
-    if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return ''
-    return new Date(value).toISOString()
+    const existing = timespanDraft(index)
+    // Preserve full editState when the picker already emitted a detailed draft-change event.
+    if (incomplete && existing?.mode === 'editing' && existing.editState) return
+    if (incomplete) {
+      saveTimespanDraft(index, { min: null, max: null, incomplete: true, mode: 'cleared' })
+    } else if (existing?.incomplete) {
+      saveTimespanDraft(index, { min: variable.min ?? null, max: variable.max ?? null, incomplete: false, mode: 'valid' })
+    }
   }
 
   function clearFields (): void {
@@ -295,7 +328,9 @@ SPDX-License-Identifier: MIT
         if (variable.value.modelType === 'Range') {
           variable.value.min = null
           variable.value.max = null
-          if (isTimespanRange(variable.value)) clearTimespanDraft(i)
+          if (isTimespanRange(variable.value)) {
+            saveTimespanDraft(i, { min: null, max: null, incomplete: true, mode: 'cleared' })
+          }
         } else {
           variable.value.value = null
         }
@@ -704,7 +739,12 @@ SPDX-License-Identifier: MIT
     variable.max = bounds.max
     // Keep the chosen range for this session so the read-only Timespan detail view reflects it.
     // Operation input parameters are transient controls and are intentionally not persisted.
-    saveTimespanDraft(Number(index), { min: bounds.min, max: bounds.max, incomplete: false })
+    saveTimespanDraft(Number(index), {
+      min: bounds.min,
+      max: bounds.max,
+      incomplete: !timespanHasBounds(variable),
+      mode: timespanHasBounds(variable) ? 'valid' : 'cleared',
+    })
   }
 
   function updateOperationVariable (e: any, variable: any): void {
@@ -724,19 +764,3 @@ SPDX-License-Identifier: MIT
     }
   }
 </script>
-
-<style scoped>
-.read-records-operation :deep(.operation-clear),
-.read-records-operation :deep(.operation-execute) {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 4px;
-  box-shadow: none;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: normal;
-}
-.read-records-operation :deep(.operation-clear) {
-  background: rgb(var(--v-theme-surface));
-}
-</style>

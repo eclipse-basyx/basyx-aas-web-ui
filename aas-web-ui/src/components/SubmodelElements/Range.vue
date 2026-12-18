@@ -18,8 +18,8 @@ SPDX-License-Identifier: MIT
 
       <div v-else class="text-body-medium text-medium-emphasis">No timespan selected</div>
 
-      <div v-if="owningOperationName" class="text-body-small mt-2">
-        Select the {{ owningOperationName }} Operation to choose a timespan and execute it.
+      <div v-if="editingInstruction" class="text-body-small mt-2">
+        {{ editingInstruction }}
       </div>
     </div>
 
@@ -43,8 +43,10 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
+  import { useRoute } from 'vue-router'
   import { isTimespanRange, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
+  import { useEnvStore } from '@/store/EnvironmentStore'
 
   const props = defineProps({
     rangeObject: {
@@ -53,15 +55,38 @@ SPDX-License-Identifier: MIT
     },
   })
 
+  // Router & Stores
+  const route = useRoute()
+  const envStore = useEnvStore()
+
   // Composables
   const { unitSuffix } = useConceptDescriptionHandling()
 
-  // Only Operation-owned ranges can be edited through their owning Operation.
-  const owningOperationName = computed(() => {
+  // Only direct input Timespan ranges of an Operation have a picker (never outputs, nested or standalone ranges).
+  const isDirectTimespanInput = computed(() => {
     const persistence = props.rangeObject?.persistence
-    if (persistence?.kind !== 'operation' || typeof persistence.operationPath !== 'string') return ''
-    const idShortPath = decodeURIComponent(persistence.operationPath.split('/submodel-elements/').at(-1) ?? '')
+    return persistence?.kind === 'operation'
+      && Array.isArray(persistence.locator)
+      && persistence.locator.length === 3
+      && persistence.locator[0] === 'inputVariables'
+      && persistence.locator[2] === 'value'
+  })
+
+  const owningOperationName = computed(() => {
+    if (!isDirectTimespanInput.value) return ''
+    const operationPath = props.rangeObject?.persistence?.operationPath
+    if (typeof operationPath !== 'string') return ''
+    const idShortPath = decodeURIComponent(operationPath.split('/submodel-elements/').at(-1) ?? '')
     return idShortPath.split('.').at(-1) ?? ''
+  })
+
+  const editorMode = computed(() => ['AASEditor', 'SMEditor'].includes(String(route?.name ?? '')))
+
+  const editingInstruction = computed(() => {
+    if (!owningOperationName.value || !envStore.getAllowEditing) return ''
+    return editorMode.value
+      ? `Select the ${owningOperationName.value} Operation to choose a timespan and execute it.`
+      : `Open the ${owningOperationName.value} Operation in AAS Editor to choose a timespan and execute it.`
   })
 
   // Returns the range as an Array [min, max]

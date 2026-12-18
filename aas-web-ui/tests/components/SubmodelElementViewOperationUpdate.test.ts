@@ -138,7 +138,10 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
     })
     await flushPromises()
 
-    expect(mocks.draftFor).toHaveBeenCalledWith('/operations/op#/inputVariables/0/value')
+    expect(mocks.draftFor).toHaveBeenCalledWith(
+      '/operations/op#/inputVariables/0/value',
+      mocks.selectedNode.persistence.expectedJson,
+    )
     expect(wrapper.get('[data-testid="range"]').text()).toBe('2026-05-05T00:00:00.000Z|2026-05-09T00:00:00.000Z')
     wrapper.unmount()
   })

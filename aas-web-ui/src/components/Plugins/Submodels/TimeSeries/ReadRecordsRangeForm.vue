@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <div class="range-form">
-    <aside class="range-sidebar">
-      <div class="range-sidebar-heading">QUICK RANGES</div>
+  <div ref="container" class="range-form" :class="{ 'range-form-narrow': compactPresets }">
+    <aside v-if="!compactPresets" class="range-sidebar pa-3 d-flex flex-column ga-1">
+      <div class="text-body-small font-weight-bold text-medium-emphasis px-3 pb-2">QUICK RANGES</div>
 
       <v-btn
         v-for="item in QUICK_RANGES"
@@ -15,7 +15,7 @@
         :disabled="disabled"
         :elevation="0"
         height="44"
-        rounded="sm"
+        rounded="lg"
         type="button"
         variant="text"
         width="100%"
@@ -24,49 +24,77 @@
         {{ item }}
         <v-icon v-if="preset === item" icon="mdi-check" size="18" />
       </v-btn>
-
     </aside>
 
-    <div class="range-main">
-      <div class="range-date-fields">
-        <template v-for="endpoint in endpoints" :key="endpoint">
-          <label class="range-date-field" :class="{ active: activeEndpoint === endpoint }">
-            <span>{{ endpoint === 'start' ? 'Start date' : 'End date' }}</span>
+    <div class="range-main pa-4">
+      <v-select
+        v-if="compactPresets"
+        aria-label="Quick range"
+        bg-color="surface"
+        class="range-preset-select mb-3"
+        density="compact"
+        :disabled="disabled"
+        hide-details
+        :items="QUICK_RANGES"
+        label="Quick range"
+        :model-value="preset"
+        variant="outlined"
+        @update:model-value="emit('preset', $event as QuickRange)"
+      />
 
-            <input
-              :aria-describedby="dateError(endpoint) ? errorId + endpoint : undefined"
-              :aria-invalid="Boolean(dateError(endpoint))"
-              :aria-label="endpoint === 'start' ? 'Start date' : 'End date'"
-              :disabled="disabled"
-              :placeholder="endpoint === 'start' ? 'Start date' : 'End date'"
-              type="text"
-              :value="formatRangeDate(point(endpoint).date)"
-              @focus="activate(endpoint, $event)"
-              @input="updateDate(endpoint, $event)"
-              @keydown.enter.prevent.stop="emit('confirm')"
-              @keydown.esc.prevent.stop="emit('cancel')"
-            >
+      <div class="range-date-fields mb-3">
+        <v-text-field
+          aria-label="Start date"
+          bg-color="surface"
+          class="range-date-field"
+          density="compact"
+          :disabled="disabled"
+          :error-messages="dateError('start')"
+          :hide-details="!dateError('start') && !dateHint('start')"
+          :hint="dateHint('start')"
+          label="Start date"
+          :model-value="formatDateDisplay(start.date)"
+          :persistent-hint="Boolean(dateHint('start'))"
+          variant="outlined"
+          @blur="emit('commit-dates')"
+          @focus="activate('start', $event)"
+          @keydown.enter.prevent.stop="emit('confirm')"
+          @keydown.esc.prevent.stop="emit('cancel')"
+          @update:model-value="updateDate('start', $event)"
+        />
 
-            <div v-if="dateError(endpoint)" :id="errorId + endpoint" class="text-error text-body-small mt-1" role="alert">{{ dateError(endpoint) }}</div>
-          </label>
+        <span aria-hidden="true" class="range-date-arrow text-medium-emphasis">→</span>
 
-          <span v-if="endpoint === 'start'" aria-hidden="true" class="range-date-arrow">→</span>
-        </template>
+        <v-text-field
+          aria-label="End date"
+          bg-color="surface"
+          class="range-date-field"
+          density="compact"
+          :disabled="disabled"
+          :error-messages="dateError('end')"
+          :hide-details="!dateError('end') && !dateHint('end')"
+          :hint="dateHint('end')"
+          label="End date"
+          :model-value="formatDateDisplay(end.date)"
+          :persistent-hint="Boolean(dateHint('end'))"
+          variant="outlined"
+          @blur="emit('commit-dates')"
+          @focus="activate('end', $event)"
+          @keydown.enter.prevent.stop="emit('confirm')"
+          @keydown.esc.prevent.stop="emit('cancel')"
+          @update:model-value="updateDate('end', $event)"
+        />
       </div>
 
       <DateRangeCalendar
         :default-date="currentDate"
-        design
         :disabled="disabled"
-        hide-clear
-        hide-summary
-        :select-on-click="false"
-        :start="calendarDates[0] || ''"
-        :stop="calendarDates.length > 1 ? calendarDates[1]! : ''"
-        @date-click="emit('date', $event)"
+        :start="calendarStart"
+        :stop="calendarStop"
+        @select="(first, second) => emit('calendar-select', first, second)"
       />
 
-      <div class="range-time-rows">
+      <div class="range-time-rows d-flex flex-column ga-4">
         <RangeTimeRow
           ref="startRow"
           :disabled="disabled"
@@ -92,7 +120,7 @@
         />
 
         <div class="range-timezone">
-          <label>Time zone · Fixed offset</label>
+          <div class="text-body-small text-medium-emphasis mb-1">Time zone · Fixed offset</div>
 
           <v-select
             aria-label="Time zone fixed offset"
@@ -109,33 +137,83 @@
         </div>
       </div>
 
-      <div v-if="error && !dateError('start') && !dateError('end') && !timeError('start') && !timeError('end')" class="text-error text-body-small mt-2" role="alert">{{ error }}</div>
+      <div v-if="rangeError" class="range-general-error text-error text-body-small mt-2" role="alert">{{ rangeError }}</div>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-  import { formatRangeDate, type HourFormat, offsetLabel, parseDateInput, pointError, pointFromUtc, QUICK_RANGES, type QuickRange, type TimePoint } from './fixedOffsetRange'
+  import {
+    formatRangeDate, type HourFormat, offsetLabel, parseDateInput, pointError, pointFromUtc,
+    QUICK_RANGES, type QuickRange, type TimePoint,
+  } from './fixedOffsetRange'
 
-  const props = defineProps<{ start: TimePoint, end: TimePoint, offset: number, hourFormat: HourFormat, preset: QuickRange, activeEndpoint: 'start' | 'end', disabled?: boolean, error?: string }>()
+  const props = defineProps<{
+    start: TimePoint
+    end: TimePoint
+    offset: number
+    hourFormat: HourFormat
+    preset: QuickRange
+    activeEndpoint: 'start' | 'end'
+    startDateTouched: boolean
+    endDateTouched: boolean
+    disabled?: boolean
+    error?: string
+  }>()
+
   const emit = defineEmits<{
     'point-change': [endpoint: 'start' | 'end', field: keyof TimePoint, value: string]
     'activate': [endpoint: 'start' | 'end']
-    'date': [date: string]
+    'calendar-select': [start: string, stop: string]
+    'commit-dates': []
     'preset': [preset: QuickRange]
     'offset': [offset: number]
     'confirm': []
     'cancel': []
   }>()
 
+  const container = ref<HTMLElement>()
+  const panelWidth = ref(Number.POSITIVE_INFINITY)
   const startRow = ref<{ focusHour: () => void } | null>(null)
   const endRow = ref<{ focusHour: () => void } | null>(null)
-  const errorId = useId()
   const today = new Date().toISOString()
   const currentDate = computed(() => pointFromUtc(today, props.offset).date)
-  const endpoints = ['start', 'end'] as const
   const offsets = Array.from({ length: 105 }, (_, index) => ({ title: offsetLabel(-720 + index * 15), value: -720 + index * 15 }))
-  const calendarDates = computed(() => [parseDateInput(props.start.date), parseDateInput(props.end.date)].filter(Boolean).toSorted())
+  // On narrow panels (< 680px, including 1366px split view), use a compact preset select
+  // so presets do not push the calendar, time controls and Execute below the fold.
+  const compactPresets = computed(() => panelWidth.value < 680)
+  const parsedStartDate = computed(() => parseDateInput(props.start.date) ?? '')
+  const parsedEndDate = computed(() => parseDateInput(props.end.date) ?? '')
+  const calendarStart = computed(() => {
+    if (parsedStartDate.value && parsedEndDate.value) {
+      return parsedStartDate.value <= parsedEndDate.value ? parsedStartDate.value : ''
+    }
+    return parsedStartDate.value
+  })
+  const calendarStop = computed(() => {
+    if (parsedStartDate.value && parsedEndDate.value && parsedStartDate.value <= parsedEndDate.value) {
+      return parsedEndDate.value
+    }
+    return ''
+  })
+
+  const rangeError = computed(() => {
+    if (!props.error) return ''
+    if (dateError('start') || dateError('end') || timeError('start') || timeError('end')) return ''
+    return props.error
+  })
+
+  let resizeObserver: ResizeObserver | undefined
+  onMounted(() => {
+    if (!container.value || typeof ResizeObserver === 'undefined') return
+    resizeObserver = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) {
+        panelWidth.value = entry.contentRect.width
+      }
+    })
+    resizeObserver.observe(container.value)
+  })
+  onBeforeUnmount(() => resizeObserver?.disconnect())
 
   defineExpose({ focusHour: (endpoint: 'start' | 'end') => (endpoint === 'start' ? startRow : endRow).value?.focusHour() })
 
@@ -143,55 +221,148 @@
     return endpoint === 'start' ? props.start : props.end
   }
 
-  function dateError (endpoint: 'start' | 'end'): string | undefined {
-    return props.error && !parseDateInput(point(endpoint).date) ? pointError(point(endpoint), props.hourFormat) || undefined : undefined
+  function formatDateDisplay (value: string): string {
+    return parseDateInput(value) ? formatRangeDate(value) : value
+  }
+
+  function dateError (endpoint: 'start' | 'end'): string {
+    const touched = endpoint === 'start' ? props.startDateTouched : props.endDateTouched
+    if (!touched) return ''
+    const value = point(endpoint).date
+    return parseDateInput(value) ? '' : (pointError(point(endpoint), props.hourFormat) || 'Enter a valid date.')
+  }
+
+  function dateHint (endpoint: 'start' | 'end'): string {
+    if (endpoint === 'end' && !props.endDateTouched && parsedStartDate.value && !props.end.date.trim()) {
+      return 'Select an end date'
+    }
+    return ''
   }
 
   function timeError (endpoint: 'start' | 'end'): string | undefined {
-    return props.error && parseDateInput(point(endpoint).date) ? pointError(point(endpoint), props.hourFormat) || undefined : undefined
+    if (!props.error || !parseDateInput(point(endpoint).date)) return undefined
+    return pointError(point(endpoint), props.hourFormat) || undefined
   }
 
   function activate (endpoint: 'start' | 'end', event: FocusEvent): void {
     emit('activate', endpoint)
-    ;(event.target as HTMLInputElement).select()
+    const target = event.target as HTMLInputElement | null
+    target?.select?.()
   }
 
-  function updateDate (endpoint: 'start' | 'end', event: Event): void {
-    const value = (event.target as HTMLInputElement).value
-    emit('point-change', endpoint, 'date', parseDateInput(value) || value)
+  function updateDate (endpoint: 'start' | 'end', value: string | null = ''): void {
+    const text = value || ''
+    emit('point-change', endpoint, 'date', parseDateInput(text) || text)
   }
 </script>
 
 <style scoped>
-.range-form { display: grid; grid-template-columns: 180px minmax(0, 1fr); }
-.range-sidebar { display: flex; flex-direction: column; padding: 22px 12px 16px; background: rgba(var(--v-theme-on-surface), 0.035); border-right: 1px solid var(--range-border); }
-.range-sidebar-heading { font-size: 12px; font-weight: 700; color: rgba(var(--v-theme-on-surface), 0.62); padding: 0 12px 15px; }
-.range-preset { flex: 0 0 auto; justify-content: flex-start; text-align: left; padding: 0 12px; color: rgb(var(--v-theme-on-surface)); font-size: 16px; font-weight: 400; letter-spacing: normal; box-shadow: none; }
-.range-preset :deep(.v-btn__content) { display: flex; width: 100%; justify-content: space-between; align-items: center; }
-.range-preset:hover { background: rgba(var(--v-theme-on-surface), 0.035); }
-.range-preset.selected { background: var(--range-soft, var(--range-tint)); color: var(--range-accent); font-weight: 600; }
-.range-timezone { max-width: 220px; }
-.range-timezone label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 500; color: rgba(var(--v-theme-on-surface), 0.62); }
-.range-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr); column-gap: 36px; padding: 20px 26px 24px; min-width: 0; }
-.range-date-fields { grid-column: 1; display: grid; grid-template-columns: 1fr 24px 1fr; align-items: end; margin-bottom: 20px; }
-.range-main > :deep(.calendar-figma) { grid-column: 1; }
-.range-main > [role="alert"] { grid-column: 1 / -1; }
-.range-date-field { min-width: 0; }
-.range-date-field span { display: block; margin-bottom: 6px; color: rgba(var(--v-theme-on-surface), 0.62); font-size: 13px; }
-.range-date-field input { border: 1px solid var(--range-border); border-radius: 4px; width: 100%; height: 44px; padding: 0 12px; outline: none; font: inherit; font-size: 15px; font-weight: 600; background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); }
-.range-date-field.active input { border-color: var(--range-accent); box-shadow: inset 0 0 0 1px var(--range-accent); }
-.range-date-arrow { text-align: center; padding-bottom: 12px; color: rgba(var(--v-theme-on-surface), 0.5); }
-.range-time-rows { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 28px; padding-top: 16px; min-width: 0; }
-.range-time-rows :deep(.range-time-row) { grid-template-columns: 1fr; gap: 8px; }
-@container (max-width: 1000px) {
-  .range-main { grid-template-columns: minmax(0, 1fr); }
-  .range-time-rows { grid-column: 1; grid-row: auto; }
+.range-form {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
 }
-@container (max-width: 600px) {
-  .range-form { grid-template-columns: 1fr; }
-  .range-sidebar { border-right: 0; border-bottom: 1px solid var(--range-border); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
-  .range-sidebar-heading, .range-timezone { grid-column: 1 / -1; }
-  .range-timezone { padding-top: 12px; }
-  .range-main { padding: 16px; }
+
+.range-form-narrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.range-sidebar {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border-right: 1px solid var(--range-border);
+}
+
+.range-preset {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0 12px;
+  color: rgb(var(--v-theme-on-surface));
+  letter-spacing: normal;
+  box-shadow: none;
+}
+
+.range-preset :deep(.v-btn__content) {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.range-preset:hover {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.range-preset.selected {
+  background: var(--range-tint);
+  color: var(--range-strong);
+  font-weight: 600;
+}
+
+.range-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr);
+  column-gap: 28px;
+  min-width: 0;
+}
+
+.range-preset-select,
+.range-general-error {
+  grid-column: 1 / -1;
+}
+
+.range-date-fields {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: start;
+}
+
+.range-date-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+}
+
+.range-main > :deep(.date-range-calendar) {
+  grid-column: 1;
+}
+
+.range-time-rows {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  min-width: 0;
+}
+
+.range-time-rows :deep(.range-time-row) {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.range-timezone {
+  max-width: 240px;
+}
+
+@container (max-width: 960px) {
+  .range-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .range-time-rows {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 12px;
+  }
+}
+
+@container (max-width: 420px) {
+  .range-date-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .range-date-arrow {
+    display: none;
+  }
 }
 </style>

@@ -2,32 +2,38 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <div class="read-records-range">
-    <div class="range-summary-line">
+  <v-sheet border class="read-records-range mb-3" :class="{ 'range-primary-adjusted': accentColor !== 'primary' }" rounded="lg">
+    <div class="range-summary-line d-flex flex-wrap align-center justify-space-between ga-2 px-4 py-2 bg-cardHeader">
       <div class="range-summary-content">
-        <div class="range-summary-label">{{ label }}</div>
+        <div class="range-summary-label text-title-small">{{ label }}</div>
 
-        <div v-if="appliedValid" aria-live="polite" class="range-summary-value" role="status">
-          {{ formatRangeTimestamp(startValue, appliedOffset, hourFormat) }}<span class="range-summary-arrow">{{ ' → ' }}</span>{{ formatRangeTimestamp(endValue, appliedOffset, hourFormat) }}
+        <div
+          aria-live="polite"
+          class="range-summary-value text-body-small"
+          :class="summaryToneClass"
+          role="status"
+        >
+          {{ summaryText }}
         </div>
       </div>
 
       <v-btn
         class="range-clear"
+        :color="accentColor"
         :disabled="disabled"
-        :elevation="0"
-        height="40"
-        rounded="sm"
-        variant="flat"
+        rounded="lg"
+        size="small"
+        variant="outlined"
         @click="clearDraft"
       >Clear range</v-btn>
     </div>
 
-    <v-card
+    <v-divider />
+
+    <div
       :aria-label="`Select ${label}`"
       class="read-records-picker"
       role="region"
-      variant="flat"
       @keydown.esc.prevent="cancel"
     >
       <ReadRecordsRangeForm
@@ -35,83 +41,167 @@
         :active-endpoint="activeEndpoint"
         :disabled="disabled"
         :end="draftEnd"
-        :error="touched ? draftError || undefined : undefined"
+        :end-date-touched="endDateTouched"
+        :error="visibleError"
         :hour-format="hourFormat"
         :offset="draftOffset"
         :preset="draftPreset"
         :start="draftStart"
+        :start-date-touched="startDateTouched"
         @activate="activateEndpoint"
+        @calendar-select="selectCalendarRange"
         @cancel="cancel"
+        @commit-dates="commitDateFields"
         @confirm="apply"
-        @date="selectDate"
         @offset="changeOffset"
         @point-change="updatePart"
         @preset="selectPreset"
       />
-
-    </v-card>
-  </div>
+    </div>
+  </v-sheet>
 </template>
 
 <script lang="ts" setup>
+  import type { TimespanDraft, TimespanDraftMode, TimespanEditState, TimespanRollback } from '@/store/OperationInputStore'
+  import { useTheme } from 'vuetify'
   import {
-    emptyTimePoint, formatRangeTimestamp,
-    normalizeRecordRange, pointError, pointFromUtc, pointToUtc, type QuickRange,
-    quickRecordRange, type RecordRange, recordRangeValid, type TimePoint, validOffset,
+    emptyTimePoint, formatRangeTimestamp, isUnselectedTime, offsetLabel,
+    parseDateInput, parseTimespanTimestamp, pointError, pointFromUtc, pointToUtc,
+    type QuickRange, quickRecordRange, type RecordRange, recordRangeValid, type TimePoint, validOffset,
   } from './fixedOffsetRange'
+  import { readablePrimaryColor } from './timespan'
 
-  const props = withDefaults(defineProps<{ startValue: string, endValue: string, label?: string, disabled?: boolean, initialOffset?: number }>(), { label: 'Time range', disabled: false })
-  const emit = defineEmits<{ 'update-range': [range: RecordRange], 'editing': [editing: boolean] }>()
+  export type PickerDraftEvent = {
+    min: string | null
+    max: string | null
+    mode: TimespanDraftMode
+    editState?: TimespanEditState
+  }
 
+  const props = withDefaults(defineProps<{
+    startValue: string
+    endValue: string
+    label?: string
+    disabled?: boolean
+    initialOffset?: number
+    savedDraft?: TimespanDraft
+  }>(), { label: 'Time range', disabled: false })
+
+  const emit = defineEmits<{
+    'update-range': [range: RecordRange]
+    'editing': [editing: boolean]
+    'draft-change': [draft: PickerDraftEvent]
+  }>()
+
+  const theme = useTheme()
+  const isDark = computed(() => Boolean(theme?.global?.current?.value?.dark))
+  const accentColor = computed(() => readablePrimaryColor(theme?.current?.value?.colors?.primary, isDark.value))
   const hourFormat = '24'
   const browserOffset = props.initialOffset ?? -new Date().getTimezoneOffset()
   const appliedOffset = ref(validOffset(browserOffset) ? browserOffset : 0)
   const draftOffset = ref(appliedOffset.value)
   const appliedPreset = ref<QuickRange>('Custom range')
   const draftPreset = ref<QuickRange>('Custom range')
-  const editing = ref(false)
-  const touched = ref(false)
+  const mode = ref<TimespanDraftMode>('valid')
+  const startDateTouched = ref(false)
+  const endDateTouched = ref(false)
+  const startTimeTouched = ref(false)
+  const endTimeTouched = ref(false)
+  const timeTouched = ref(false)
   const draftStart = ref<TimePoint>(emptyTimePoint(false, hourFormat))
   const draftEnd = ref<TimePoint>(emptyTimePoint(true, hourFormat))
   const activeEndpoint = ref<'start' | 'end'>('end')
   const form = ref<{ focusHour: (endpoint: 'start' | 'end') => void } | null>(null)
-  let explicitEndpoint = false
   let lastAppliedKey = ''
-  let cancelSnapshot: { range: RecordRange, offset: number, preset: QuickRange } | null = null
+  let cancelSnapshot: TimespanRollback | null = null
+  let hydrating = false
 
-  const appliedValid = computed(() => recordRangeValid(props.startValue, props.endValue))
   const draftError = computed(() => {
-    const startError = pointError(draftStart.value, hourFormat)
-    const endError = pointError(draftEnd.value, hourFormat)
-    if (startError) return `Start: ${startError}`
-    if (endError) return `End: ${endError}`
+    const startErr = pointError(draftStart.value, hourFormat)
+    const endErr = pointError(draftEnd.value, hourFormat)
+    if (startErr) return `Start: ${startErr}`
+    if (endErr) return `End: ${endErr}`
     if (!validOffset(draftOffset.value)) return 'Select a valid fixed offset.'
+    let startUtc: string
+    let endUtc: string
     try {
-      pointToUtc(draftStart.value, draftOffset.value, hourFormat)
-      pointToUtc(draftEnd.value, draftOffset.value, hourFormat)
+      startUtc = pointToUtc(draftStart.value, draftOffset.value, hourFormat)
+      endUtc = pointToUtc(draftEnd.value, draftOffset.value, hourFormat)
     } catch {
       return 'The UTC timestamps must fall within years 0001–9999.'
     }
+    if (Date.parse(startUtc) > Date.parse(endUtc)) {
+      return 'Start must be on or before end.'
+    }
     return null
   })
+
   const draftRange = computed<RecordRange | null>(() => {
-    if (draftError.value) return null
-    const range = normalizeRecordRange(pointToUtc(draftStart.value, draftOffset.value, hourFormat), pointToUtc(draftEnd.value, draftOffset.value, hourFormat))
-    return recordRangeValid(range.start, range.end) ? range : null
+    if (mode.value === 'cleared' || draftError.value) return null
+    const startUtc = pointToUtc(draftStart.value, draftOffset.value, hourFormat)
+    const endUtc = pointToUtc(draftEnd.value, draftOffset.value, hourFormat)
+    return recordRangeValid(startUtc, endUtc) ? { start: startUtc, end: endUtc } : null
   })
 
-  watch(() => editing.value && !draftRange.value, value => emit('editing', value), { immediate: true })
-  watch([draftRange, draftOffset, draftPreset], () => {
-    if (editing.value && draftRange.value && !props.disabled) saveRange(draftRange.value)
+  const visibleError = computed(() => {
+    if (mode.value === 'cleared') return undefined
+    const waitingForEnd = Boolean(parseDateInput(draftStart.value.date)) && !draftEnd.value.date.trim() && !endDateTouched.value
+    const waitingForStart = Boolean(parseDateInput(draftEnd.value.date)) && !draftStart.value.date.trim() && !startDateTouched.value
+    if (waitingForEnd || waitingForStart) return undefined
+    if (!startDateTouched.value && !endDateTouched.value && !timeTouched.value) return undefined
+    return draftError.value || undefined
   })
+
+  const isIncomplete = computed(() => mode.value === 'cleared' || !draftRange.value)
+
+  const summaryText = computed(() => {
+    if (mode.value === 'cleared' || (!draftStart.value.date.trim() && !draftEnd.value.date.trim())) {
+      return 'No timespan selected'
+    }
+    if (draftRange.value) {
+      return `${formatRangeTimestamp(draftRange.value.start, draftOffset.value, hourFormat)} → ${formatRangeTimestamp(draftRange.value.end, draftOffset.value, hourFormat)} (${offsetLabel(draftOffset.value)})`
+    }
+    if (parseDateInput(draftStart.value.date) && !draftEnd.value.date.trim() && !endDateTouched.value) {
+      return 'Incomplete timespan — select an end date'
+    }
+    return visibleError.value ? `Invalid timespan — ${visibleError.value}` : 'Incomplete timespan'
+  })
+
+  const summaryToneClass = computed(() => {
+    if (draftRange.value) return ''
+    if (visibleError.value) return 'text-error'
+    return 'text-medium-emphasis'
+  })
+
   watch(() => [props.startValue, props.endValue], values => {
-    // Keep raw typed values, date-click order and focus when the parent echoes an
-    // auto-saved range. Only an external change replaces the editable selection.
-    if (JSON.stringify(values) === lastAppliedKey) return
+    const key = JSON.stringify(values)
+    if (key === lastAppliedKey) return
+    if (props.savedDraft?.mode === 'editing' && props.savedDraft.editState) {
+      hydrateFromEditState(props.savedDraft.editState)
+      return
+    }
+    if (props.savedDraft?.mode === 'cleared') {
+      hydrateCleared()
+      return
+    }
     appliedPreset.value = 'Custom range'
     cancelSnapshot = null
     loadDraft()
   }, { immediate: true })
+
+  watch([draftRange, draftOffset, draftPreset, mode, draftStart, draftEnd, startDateTouched, endDateTouched], () => {
+    if (hydrating || props.disabled) return
+    if (mode.value === 'editing' && draftRange.value) {
+      saveRange(draftRange.value)
+      return
+    }
+    if (mode.value === 'cleared' || mode.value === 'editing') {
+      emitDraftSnapshot()
+    }
+  }, { deep: true, flush: 'sync' })
+
+  watch(isIncomplete, value => emit('editing', value), { immediate: true })
+
   watch(() => props.disabled, value => {
     if (value) {
       cancelSnapshot = null
@@ -119,70 +209,199 @@
     }
   })
 
+  function currentEditState (): TimespanEditState {
+    return {
+      start: { ...draftStart.value },
+      end: { ...draftEnd.value },
+      offset: draftOffset.value,
+      preset: draftPreset.value,
+      activeEndpoint: activeEndpoint.value,
+      startDateTouched: startDateTouched.value,
+      endDateTouched: endDateTouched.value,
+      startTimeTouched: startTimeTouched.value,
+      endTimeTouched: endTimeTouched.value,
+      rollback: cancelSnapshot ? { ...cancelSnapshot } : null,
+    }
+  }
+
+  function emitDraftSnapshot (): void {
+    emit('draft-change', {
+      min: mode.value === 'valid' && draftRange.value ? draftRange.value.start : null,
+      max: mode.value === 'valid' && draftRange.value ? draftRange.value.end : null,
+      mode: mode.value,
+      editState: mode.value === 'editing' ? currentEditState() : undefined,
+    })
+  }
+
+  function hydrateFromEditState (state: TimespanEditState): void {
+    hydrating = true
+    draftStart.value = { ...state.start }
+    draftEnd.value = { ...state.end }
+    draftOffset.value = state.offset
+    draftPreset.value = state.preset
+    activeEndpoint.value = state.activeEndpoint
+    startDateTouched.value = state.startDateTouched
+    endDateTouched.value = state.endDateTouched
+    startTimeTouched.value = state.startTimeTouched
+    endTimeTouched.value = state.endTimeTouched
+    timeTouched.value = state.startTimeTouched || state.endTimeTouched
+    cancelSnapshot = state.rollback ? { ...state.rollback } : null
+    mode.value = 'editing'
+    nextTick(() => {
+      hydrating = false
+    })
+  }
+
+  function hydrateCleared (): void {
+    hydrating = true
+    draftStart.value = emptyTimePoint(false, hourFormat)
+    draftEnd.value = emptyTimePoint(true, hourFormat)
+    draftPreset.value = 'Custom range'
+    activeEndpoint.value = 'start'
+    startDateTouched.value = false
+    endDateTouched.value = false
+    startTimeTouched.value = false
+    endTimeTouched.value = false
+    timeTouched.value = false
+    mode.value = 'cleared'
+    nextTick(() => {
+      hydrating = false
+    })
+  }
+
+  function storedBoundToPoint (raw: string, endpoint: 'start' | 'end'): { point: TimePoint, invalid: boolean } {
+    if (!raw || isUnselectedTime(raw, endpoint)) {
+      return { point: emptyTimePoint(endpoint === 'end', hourFormat), invalid: false }
+    }
+    if (parseTimespanTimestamp(raw)) {
+      return { point: pointFromUtc(raw, appliedOffset.value, hourFormat), invalid: false }
+    }
+    // Preserve an invalid stored calendar date (e.g. 2026-02-29T00:00:00Z) visibly as an error
+    // instead of silently normalizing it to March 1.
+    const datePart = /^\d{4}-\d{2}-\d{2}/.exec(raw.trim())?.[0] ?? raw.trim()
+    return {
+      point: { ...emptyTimePoint(endpoint === 'end', hourFormat), date: datePart },
+      invalid: true,
+    }
+  }
+
   function loadDraft (range?: RecordRange): void {
+    hydrating = true
     const savedRange = range ?? { start: props.startValue, end: props.endValue }
-    const hasRange = recordRangeValid(savedRange.start, savedRange.end)
     draftOffset.value = appliedOffset.value
     draftPreset.value = appliedPreset.value
-    touched.value = false
-    editing.value = false
-    explicitEndpoint = false
-    // Repository arguments are only an applied range when both bounds are valid.
-    // A stale partial input must not pull the initial calendar into an old year.
-    draftStart.value = hasRange ? pointFromUtc(savedRange.start, appliedOffset.value, hourFormat) : emptyTimePoint(false, hourFormat)
-    draftEnd.value = hasRange ? pointFromUtc(savedRange.end, appliedOffset.value, hourFormat) : emptyTimePoint(true, hourFormat)
-    activeEndpoint.value = draftStart.value.date ? 'end' : 'start'
+    startTimeTouched.value = false
+    endTimeTouched.value = false
+    timeTouched.value = false
+
+    const hasValidRange = recordRangeValid(savedRange.start, savedRange.end)
+    if (hasValidRange) {
+      draftStart.value = pointFromUtc(savedRange.start, appliedOffset.value, hourFormat)
+      draftEnd.value = pointFromUtc(savedRange.end, appliedOffset.value, hourFormat)
+      startDateTouched.value = false
+      endDateTouched.value = false
+      activeEndpoint.value = 'end'
+      mode.value = 'valid'
+    } else {
+      const startLoaded = storedBoundToPoint(savedRange.start, 'start')
+      const endLoaded = storedBoundToPoint(savedRange.end, 'end')
+      const startValid = parseTimespanTimestamp(savedRange.start) !== null && !isUnselectedTime(savedRange.start, 'start')
+      const endValid = parseTimespanTimestamp(savedRange.end) !== null && !isUnselectedTime(savedRange.end, 'end')
+      const reversedValid = startValid && endValid && Date.parse(savedRange.start) > Date.parse(savedRange.end)
+      const showStoredError = startLoaded.invalid || endLoaded.invalid || reversedValid
+      // Repository arguments are only an applied range when both bounds are valid and non-placeholder.
+      // Only surface partial stored values when an invalid calendar date or reversed range needs correction.
+      draftStart.value = showStoredError ? startLoaded.point : emptyTimePoint(false, hourFormat)
+      draftEnd.value = showStoredError ? endLoaded.point : emptyTimePoint(true, hourFormat)
+      startDateTouched.value = startLoaded.invalid || reversedValid
+      endDateTouched.value = endLoaded.invalid || reversedValid
+      activeEndpoint.value = draftStart.value.date ? 'end' : 'start'
+      mode.value = showStoredError ? 'editing' : 'cleared'
+    }
+    nextTick(() => {
+      hydrating = false
+    })
   }
 
   function beginEdit (): void {
-    cancelSnapshot ??= { range: { start: props.startValue, end: props.endValue }, offset: appliedOffset.value, preset: appliedPreset.value }
-    editing.value = true
+    cancelSnapshot ??= {
+      start: props.startValue,
+      end: props.endValue,
+      offset: appliedOffset.value,
+      preset: appliedPreset.value,
+    }
+    mode.value = 'editing'
   }
 
   function updatePart (endpoint: 'start' | 'end', field: keyof TimePoint, value: string): void {
-    // Merge at the owner so a blur/auto-advance cannot replace a newer component
-    // with an old copy of the entire timestamp from a child render.
-    const point = endpoint === 'start' ? draftStart.value : draftEnd.value
-    updatePoint(endpoint, { ...point, [field]: value })
-  }
-
-  function updatePoint (endpoint: 'start' | 'end', point: TimePoint): void {
     if (props.disabled) return
     beginEdit()
-    if (endpoint === 'start') draftStart.value = point
-    else draftEnd.value = point
+    const point = endpoint === 'start' ? draftStart.value : draftEnd.value
+    const next = { ...point, [field]: value }
+    if (endpoint === 'start') {
+      draftStart.value = next
+      if (field === 'date') startDateTouched.value = true
+      else {
+        startTimeTouched.value = true
+        timeTouched.value = true
+      }
+    } else {
+      draftEnd.value = next
+      if (field === 'date') endDateTouched.value = true
+      else {
+        endTimeTouched.value = true
+        timeTouched.value = true
+      }
+    }
     draftPreset.value = 'Custom range'
-    touched.value = true
   }
 
   function activateEndpoint (endpoint: 'start' | 'end'): void {
     activeEndpoint.value = endpoint
-    explicitEndpoint = true
   }
 
-  function normalizeDraft (): 'start' | 'end' {
-    let edited = activeEndpoint.value
-    if (!draftError.value && Date.parse(pointToUtc(draftStart.value, draftOffset.value, hourFormat)) > Date.parse(pointToUtc(draftEnd.value, draftOffset.value, hourFormat))) {
-      [draftStart.value, draftEnd.value] = [draftEnd.value, draftStart.value]
-      edited = edited === 'start' ? 'end' : 'start'
+  function commitDateFields (): void {
+    if (mode.value === 'editing' && (draftStart.value.date.trim() || draftEnd.value.date.trim())) {
+      startDateTouched.value = Boolean(draftStart.value.date.trim()) || startDateTouched.value
+      endDateTouched.value = Boolean(draftEnd.value.date.trim()) || endDateTouched.value
     }
-    return edited
   }
 
-  async function selectDate (date: string): Promise<void> {
+  async function selectCalendarRange (firstDate: string, secondDate: string): Promise<void> {
     if (props.disabled) return
-    if (draftStart.value.date && draftEnd.value.date && !explicitEndpoint) {
-      draftStart.value = emptyTimePoint(false, hourFormat)
-      draftEnd.value = emptyTimePoint(true, hourFormat)
-      activeEndpoint.value = 'start'
+    beginEdit()
+    draftPreset.value = 'Custom range'
+    if (!firstDate && !secondDate) {
+      clearDraft()
+      return
     }
-    const endpoint = activeEndpoint.value
-    updatePoint(endpoint, { ...(endpoint === 'start' ? draftStart.value : draftEnd.value), date })
-    const edited = normalizeDraft()
-    activeEndpoint.value = endpoint === 'start' ? 'end' : edited
-    explicitEndpoint = false
+    if (firstDate && !secondDate) {
+      // First day clicked: keep untouched End date neutral ("Select an end date") without marking it invalid.
+      startTimeTouched.value = false
+      endTimeTouched.value = false
+      timeTouched.value = false
+      draftStart.value = { ...emptyTimePoint(false, hourFormat), date: firstDate }
+      draftEnd.value = emptyTimePoint(true, hourFormat)
+      startDateTouched.value = true
+      endDateTouched.value = false
+      activeEndpoint.value = 'end'
+      return
+    }
+    // Both days chosen (chronologically ordered firstDate <= secondDate).
+    // Apply untouched start-of-day / end-of-day defaults to the chronological endpoints
+    // so reversed clicks (Dec 15 then Dec 14) yield the full two-day span, never 1 ms.
+    const [orderedStart, orderedEnd] = [firstDate, secondDate].toSorted()
+    draftStart.value = startTimeTouched.value
+      ? { ...draftStart.value, date: orderedStart! }
+      : { ...emptyTimePoint(false, hourFormat), date: orderedStart! }
+    draftEnd.value = endTimeTouched.value
+      ? { ...draftEnd.value, date: orderedEnd! }
+      : { ...emptyTimePoint(true, hourFormat), date: orderedEnd! }
+    startDateTouched.value = true
+    endDateTouched.value = true
+    activeEndpoint.value = 'end'
     await nextTick()
-    form.value?.focusHour(edited)
+    form.value?.focusHour('end')
   }
 
   function selectPreset (preset: QuickRange): void {
@@ -193,9 +412,12 @@
     if (range) {
       draftStart.value = pointFromUtc(range.start, draftOffset.value, hourFormat)
       draftEnd.value = pointFromUtc(range.end, draftOffset.value, hourFormat)
+      startDateTouched.value = false
+      endDateTouched.value = false
+      startTimeTouched.value = false
+      endTimeTouched.value = false
+      timeTouched.value = false
     }
-    touched.value = false
-    explicitEndpoint = false
   }
 
   function changeOffset (offset: number): void {
@@ -221,16 +443,19 @@
   }
 
   function apply (): void {
-    touched.value = true
+    startDateTouched.value = true
+    endDateTouched.value = true
+    timeTouched.value = true
     if (props.disabled || !draftRange.value) return
     const range = draftRange.value
     saveRange(range)
     cancelSnapshot = null
     draftStart.value = pointFromUtc(range.start, appliedOffset.value, hourFormat)
     draftEnd.value = pointFromUtc(range.end, appliedOffset.value, hourFormat)
-    editing.value = false
-    touched.value = false
-    explicitEndpoint = false
+    mode.value = 'valid'
+    startDateTouched.value = false
+    endDateTouched.value = false
+    timeTouched.value = false
     activeEndpoint.value = 'end'
   }
 
@@ -238,7 +463,9 @@
     appliedOffset.value = draftOffset.value
     appliedPreset.value = draftPreset.value
     lastAppliedKey = JSON.stringify([range.start, range.end])
-    if (lastAppliedKey !== JSON.stringify([props.startValue, props.endValue])) emit('update-range', range)
+    if (lastAppliedKey !== JSON.stringify([props.startValue, props.endValue])) {
+      emit('update-range', range)
+    }
   }
 
   function cancel (): void {
@@ -250,9 +477,16 @@
     }
     appliedOffset.value = snapshot.offset
     appliedPreset.value = snapshot.preset
-    lastAppliedKey = JSON.stringify([snapshot.range.start, snapshot.range.end])
-    emit('update-range', snapshot.range)
-    loadDraft(snapshot.range)
+    // Emit the exact original strings (preserving sub-millisecond precision and offsets).
+    lastAppliedKey = JSON.stringify([snapshot.start, snapshot.end])
+    emit('update-range', { start: snapshot.start, end: snapshot.end })
+    loadDraft({ start: snapshot.start, end: snapshot.end })
+    emit('draft-change', {
+      min: snapshot.start || null,
+      max: snapshot.end || null,
+      mode: recordRangeValid(snapshot.start, snapshot.end) ? 'valid' : 'cleared',
+      editState: undefined,
+    })
   }
 
   function clearDraft (): void {
@@ -262,28 +496,42 @@
     draftEnd.value = emptyTimePoint(true, hourFormat)
     draftPreset.value = 'Custom range'
     activeEndpoint.value = 'start'
-    explicitEndpoint = false
-    touched.value = false
+    startDateTouched.value = false
+    endDateTouched.value = false
+    startTimeTouched.value = false
+    endTimeTouched.value = false
+    timeTouched.value = false
+    mode.value = 'cleared'
+    emitDraftSnapshot()
   }
 </script>
 
 <style scoped>
 .read-records-range {
-  /* The configurable primary can be too light for text (e.g. #0cb2f0 on white is 2.4:1).
-     Mixing it toward on-surface keeps the theme hue but gives a readable accent, and surface-coloured
-     text on that accent contrasts in light and dark themes alike. */
-  --range-strong: color-mix(in srgb, rgb(var(--v-theme-primary)) 45%, rgb(var(--v-theme-on-surface)));
+  /* Use the active theme's primary directly whenever it meets WCAG AA contrast (e.g. corporate
+     red/green or dark-mode BaSyx orange). Only when the configured primary is too light/dark,
+     range-primary-adjusted darkens/lightens it strictly along its own hue via on-surface. */
+  --range-strong: rgb(var(--v-theme-primary));
+  --range-on-strong: rgb(var(--v-theme-buttonText));
+  --range-tint: rgba(var(--v-theme-primary), 0.14);
+  --range-border: rgba(var(--v-border-color), var(--v-border-opacity));
+  container-type: inline-size;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  overflow: hidden;
+}
+
+.read-records-range.range-primary-adjusted {
+  --range-strong: color-mix(in srgb, rgb(var(--v-theme-primary)) 55%, rgb(var(--v-theme-on-surface)));
   --range-on-strong: rgb(var(--v-theme-surface));
-  --range-accent: var(--range-strong); --range-endpoint: var(--range-strong); --range-tint: rgba(var(--v-theme-primary), 0.12); --range-soft: var(--range-tint); --range-border: rgba(var(--v-border-color), var(--v-border-opacity)); container-type: inline-size; border: 1px solid var(--range-border); border-radius: 4px; background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); margin-bottom: 16px; overflow: hidden; }
-.range-summary-label { font-size: 20px; font-weight: 600; margin-bottom: 14px; }
-.range-summary-line { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; padding: 18px; border-bottom: 1px solid var(--range-border); background: rgba(var(--v-theme-primary), 0.04); }
-.range-summary-content { flex: 1 1 350px; min-width: 0; }
-.range-summary-value { font-size: 15px; }
-.range-summary-arrow { display: inline-block; padding: 0 10px; vertical-align: middle; }
-.read-records-picker { width: 100%; }
-.range-clear.v-btn { padding: 0 24px; text-transform: none; letter-spacing: normal; background: var(--range-strong); color: var(--range-on-strong); }
-@container (max-width: 600px) {
-  .range-summary-line { padding: 12px; }
-  .range-summary-value { font-size: 13px; }
+}
+
+.range-summary-content {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.read-records-picker {
+  width: 100%;
 }
 </style>

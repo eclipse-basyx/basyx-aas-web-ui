@@ -68,7 +68,10 @@ describe('fixed-offset ReadRecords ranges', () => {
       expect(validOffset(offset)).toBe(false)
     }
     expect(pointError({ ...emptyTimePoint(), date: '2026-01-01' })).toBeNull()
-    expect(recordRangeValid('2026-11-19T00:00:00Z', '2026-11-19T00:00:00Z')).toBe(false)
+    expect(recordRangeValid('2026-11-19T00:00:00', '2026-11-19T00:00:00')).toBe(false)
+    expect(recordRangeValid('2026-02-29T00:00:00Z', '2026-03-03T00:00:00Z')).toBe(false)
+    expect(recordRangeValid('0001-01-01T00:00:00+00:00', '9999-12-31T23:59:59+00:00')).toBe(false)
+    expect(recordRangeValid('2026-11-19T00:00:00Z', '2026-11-19T03:00:00.123400+02:00')).toBe(true)
     expect(() => pointToUtc({ ...emptyTimePoint(), date: '0001-01-01' }, 60)).toThrow()
   })
 

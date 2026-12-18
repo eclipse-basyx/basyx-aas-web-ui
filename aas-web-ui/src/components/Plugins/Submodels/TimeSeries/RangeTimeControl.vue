@@ -2,181 +2,279 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <div class="range-time-control" :class="{ 'range-time-invalid': !valid }">
-    <v-menu v-model="open" :close-on-content-click="false" location="bottom start" @after-enter="scrollToSelection">
-      <template #activator="{ props: menuProps }">
-        <input
-          ref="input"
-          :aria-controls="open ? id : undefined"
-          :aria-describedby="descriptionId"
-          :aria-expanded="open"
-          aria-haspopup="listbox"
-          :aria-invalid="!valid"
-          :aria-label="label"
-          :disabled="disabled"
-          :inputmode="numeric ? 'numeric' : 'text'"
-          :maxlength="digits"
-          role="combobox"
-          type="text"
-          :value="modelValue"
-          @blur="normalizeInput"
-          @focus="selectText"
-          @input="typeValue"
-          @keydown.stop="onKeydown"
-        >
-
-        <v-btn
-          :aria-label="`Choose ${label.toLowerCase()}`"
-          class="range-time-chevron"
-          :disabled="disabled"
-          :elevation="0"
-          height="34"
-          icon
-          rounded="sm"
-          type="button"
-          variant="text"
-          width="24"
-          v-bind="menuProps"
-        >
-          <v-icon icon="mdi-chevron-down" size="16" />
-        </v-btn>
-      </template>
-
-      <div :id="id" :aria-label="label" class="range-time-options" role="listbox">
-        <v-virtual-scroll ref="scroller" height="200" item-height="32" :items="options">
-          <template #default="{ item }">
-            <v-btn
-              :aria-selected="item === canonical"
-              block
-              class="range-time-option"
-              :class="{ selected: item === options[highlighted] }"
-              :elevation="0"
-              height="32"
-              role="option"
-              rounded="0"
-              type="button"
-              variant="text"
-              @click="choose(item)"
-              @keydown.stop="onKeydown"
-            >{{ item }}</v-btn>
-          </template>
-        </v-virtual-scroll>
-      </div>
-    </v-menu>
-  </div>
+  <v-autocomplete
+    ref="autocomplete"
+    v-model:menu="menuOpen"
+    :aria-describedby="descriptionId"
+    :aria-label="label"
+    auto-select-first
+    bg-color="surface"
+    class="range-time-control"
+    :custom-filter="filterOption"
+    density="compact"
+    :disabled="disabled"
+    :error="!valid"
+    hide-details
+    :inputmode="numeric ? 'numeric' : 'text'"
+    :items="filteredOptions"
+    menu-icon="mdi-chevron-down"
+    :model-value="exactOption ? modelValue : null"
+    :search="search"
+    variant="outlined"
+    @focusin.capture="onFocusIn"
+    @focusout.capture="onFocusOut"
+    @keydown.enter.capture="onEnter"
+    @keydown.esc="onEscape"
+    @mouseup.capture="selectOnMouseup"
+    @update:model-value="chooseOption"
+    @update:search="onSearchInput"
+  />
 </template>
 
 <script lang="ts" setup>
-  const props = withDefaults(defineProps<{ modelValue: string, label: string, descriptionId?: string, min?: number, max?: number, digits?: number, numeric?: boolean, disabled?: boolean }>(), { min: 0, max: 59, digits: 2, numeric: true })
-  const emit = defineEmits<{ 'update:model-value': [value: string], 'advance': [], 'confirm': [], 'cancel': [] }>()
+  const props = withDefaults(defineProps<{
+    modelValue: string
+    label: string
+    descriptionId?: string
+    min?: number
+    max?: number
+    digits?: number
+    numeric?: boolean
+    disabled?: boolean
+  }>(), { min: 0, max: 59, digits: 2, numeric: true })
 
-  const input = ref<HTMLInputElement | null>(null)
-  const scroller = ref<{ scrollToIndex: (index: number) => void } | null>(null)
-  const open = ref(false)
-  const highlighted = ref(0)
-  const id = useId()
+  const emit = defineEmits<{
+    'update:model-value': [value: string]
+    'advance': []
+    'confirm': []
+    'cancel': []
+  }>()
+
+  const autocomplete = ref<{ $el?: HTMLElement, focus?: () => void } | null>(null)
+  const menuOpen = ref(false)
+  const search = ref(props.modelValue)
+  let justFocused = false
+
   const options = computed(() => props.numeric
     ? Array.from({ length: props.max - props.min + 1 }, (_, index) => String(index + props.min).padStart(props.digits, '0'))
     : ['AM', 'PM'])
-  const canonical = computed(() => props.numeric && /^\d+$/.test(props.modelValue) ? String(Number(props.modelValue)).padStart(props.digits, '0') : props.modelValue.toUpperCase())
+
+  const canonical = computed(() => normalizeCandidate(props.modelValue))
+  const exactOption = computed(() => options.value.includes(props.modelValue))
   const valid = computed(() => options.value.includes(canonical.value))
 
-  watch(open, value => {
-    if (value) highlighted.value = Math.max(0, options.value.indexOf(canonical.value))
+  // Order exact padded matches first (e.g. typing "5" prioritizes "05" before "15" / "25")
+  // so Vuetify's auto-select-first commits the exact numeric value on Enter.
+  const filteredOptions = computed(() => {
+    const query = search.value.trim()
+    if (!query || query === canonical.value) {
+      return options.value
+    }
+    const exact = normalizeCandidate(query)
+    if (!options.value.includes(exact)) {
+      return options.value
+    }
+    return [exact, ...options.value.filter(item => item !== exact)]
+  })
+
+  watch(() => props.modelValue, value => {
+    if (value !== search.value) {
+      search.value = value
+    }
+  })
+
+  watch(menuOpen, open => {
+    if (!open && document.activeElement !== inputElement()) {
+      normalizeOnBlur()
+    }
   })
 
   defineExpose({ focus: focusInput })
 
-  function focusInput (): void {
-    input.value?.focus({ preventScroll: true })
-    input.value?.select()
-  }
-
-  function selectText (event: FocusEvent): void {
-    ;(event.target as HTMLInputElement).select()
-  }
-
-  function typeValue (event: Event): void {
-    const value = (event.target as HTMLInputElement).value
-    emit('update:model-value', value)
-    const candidate = props.numeric && /^\d+$/.test(value) ? String(Number(value)).padStart(props.digits, '0') : value.toUpperCase()
-    if (value.length === props.digits && options.value.includes(candidate)) emit('advance')
-  }
-
-  function normalizeInput (): void {
-    // Auto-advance can blur before Vue delivers the updated prop. Read the input
-    // itself so a freshly typed component is never replaced by its old value.
-    const value = input.value?.value ?? props.modelValue
-    const normalized = props.numeric && /^\d+$/.test(value) ? String(Number(value)).padStart(props.digits, '0') : value.toUpperCase()
-    if (options.value.includes(normalized) && normalized !== props.modelValue) emit('update:model-value', normalized)
-  }
-
-  function choose (value: string): void {
-    emit('update:model-value', value)
-    open.value = false
-    focusInput()
-  }
-
-  function scrollToSelection (): void {
-    scroller.value?.scrollToIndex(highlighted.value)
-  }
-
-  function onKeydown (event: KeyboardEvent): void {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      if (open.value) choose(options.value[highlighted.value]!)
-      else {
-        normalizeInput()
-        emit('confirm')
-      }
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      if (open.value) {
-        highlighted.value = Math.max(0, Math.min(options.value.length - 1, highlighted.value + (event.key === 'ArrowDown' ? 1 : -1)))
-      } else {
-        open.value = true
-      }
-      nextTick(scrollToSelection)
-    } else if (event.key === 'Escape' && open.value) {
-      event.preventDefault()
-      open.value = false
-      focusInput()
-    } else if (event.key === 'Escape') {
-      emit('cancel')
+  function normalizeCandidate (value: string): string {
+    const trimmed = value.trim()
+    if (props.numeric) {
+      return /^\d+$/.test(trimmed) ? String(Number(trimmed)).padStart(props.digits, '0') : trimmed
     }
+    return trimmed.toUpperCase()
+  }
+
+  function filterOption (itemTitle: string, queryText: string): boolean {
+    const query = queryText.trim()
+    if (!query || query === canonical.value) {
+      return true
+    }
+    const normalized = normalizeCandidate(query)
+    if (itemTitle === normalized) {
+      return true
+    }
+    return itemTitle.toLowerCase().includes(query.toLowerCase())
+  }
+
+  function inputElement (): HTMLInputElement | null {
+    return autocomplete.value?.$el?.querySelector<HTMLInputElement>('input:not([type="hidden"])') ?? null
+  }
+
+  function focusInput (): void {
+    const input = inputElement()
+    if (input) {
+      input.focus({ preventScroll: true })
+      input.select()
+    } else {
+      autocomplete.value?.focus?.()
+    }
+  }
+
+  function extractInsertedChars (previous: string, next: string): string {
+    if (previous.length >= props.digits && next.length === previous.length + 1) {
+      let prefix = 0
+      while (prefix < previous.length && previous[prefix] === next[prefix]) {
+        prefix += 1
+      }
+      if (next.slice(prefix + 1) === previous.slice(prefix)) {
+        return next[prefix]
+      }
+    }
+    return next.slice(-props.digits)
+  }
+
+  function selectOnMouseup (event: MouseEvent): void {
+    const input = inputElement()
+    if (!input || event.target !== input) return
+    const hasCollapsedFullValue = input.selectionStart === input.selectionEnd && input.value.length >= props.digits
+    if (!justFocused && !hasCollapsedFullValue) return
+    justFocused = false
+    if (document.activeElement === input) {
+      event.preventDefault()
+      input.select()
+    }
+  }
+
+  function onFocusIn (event: FocusEvent): void {
+    const input = inputElement()
+    if (!input || event.target !== input) return
+    justFocused = true
+    input.select()
+    nextTick(() => {
+      if (justFocused && document.activeElement === input) {
+        input.select()
+      }
+    })
+  }
+
+  function onFocusOut (event: FocusEvent): void {
+    const input = inputElement()
+    if (!input || event.target !== input) return
+    justFocused = false
+    const nextTarget = event.relatedTarget
+    if (nextTarget instanceof Element && nextTarget.closest('.v-overlay--active')) {
+      return
+    }
+    if (menuOpen.value && nextTarget === null) {
+      window.requestAnimationFrame(() => {
+        if (!menuOpen.value && document.activeElement !== input) {
+          normalizeOnBlur()
+        }
+      })
+      return
+    }
+    normalizeOnBlur()
+  }
+
+  function onSearchInput (value = ''): void {
+    let next = value || ''
+    const input = inputElement()
+    // Ignore Vuetify's blur-time search reset when the input no longer has focus.
+    if (!next && input && document.activeElement !== input && props.modelValue) {
+      return
+    }
+    // If the user typed into an already full-length value without replacing it (e.g. "00|" -> "005"),
+    // start from the newly typed character instead of blocking input.
+    if (next.length > props.digits) {
+      next = extractInsertedChars(search.value, next)
+      if (input) {
+        if (input.value !== next) input.value = next
+        input.setSelectionRange(next.length, next.length)
+      }
+    }
+    if (next === search.value) return
+    search.value = next
+    justFocused = false
+    if (next !== props.modelValue) {
+      emit('update:model-value', next)
+    }
+    const candidate = normalizeCandidate(next)
+    if (next.length === props.digits && options.value.includes(candidate)) {
+      menuOpen.value = false
+      emit('advance')
+    }
+  }
+
+  function chooseOption (value: string | null): void {
+    if (typeof value !== 'string' || !options.value.includes(value)) return
+    search.value = value
+    if (value !== props.modelValue) {
+      emit('update:model-value', value)
+    }
+  }
+
+  function normalizeOnBlur (): void {
+    justFocused = false
+    const raw = search.value.trim() || props.modelValue
+    const normalized = normalizeCandidate(raw)
+    if (options.value.includes(normalized)) {
+      search.value = normalized
+      if (normalized !== props.modelValue) {
+        emit('update:model-value', normalized)
+      }
+    }
+  }
+
+  function onEnter (event: KeyboardEvent): void {
+    if (!menuOpen.value) {
+      event.preventDefault()
+      event.stopPropagation()
+      normalizeOnBlur()
+      emit('confirm')
+      return
+    }
+    const input = inputElement()
+    if (input && document.activeElement === input && exactOption.value && search.value === canonical.value) {
+      event.preventDefault()
+      event.stopPropagation()
+      menuOpen.value = false
+    }
+  }
+
+  function onEscape (event: KeyboardEvent): void {
+    if (menuOpen.value) {
+      menuOpen.value = false
+      event.stopPropagation()
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    emit('cancel')
   }
 </script>
 
 <style scoped>
 .range-time-control {
-  display: flex;
-  height: 36px;
-  border: 1px solid var(--range-border, rgba(var(--v-theme-on-surface), 0.16));
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
   min-width: 0;
 }
-.range-time-control:focus-within {
-  border-color: var(--range-accent, rgb(var(--v-theme-primary)));
-  box-shadow: 0 0 0 1px var(--range-accent, rgb(var(--v-theme-primary)));
+
+.range-time-control :deep(.v-field__input) {
+  padding-inline: 6px 0;
+  min-height: 36px;
 }
-.range-time-invalid { border-color: rgb(var(--v-theme-error)); }
-.range-time-control input {
-  width: 100%;
-  min-width: 0;
-  appearance: none;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  background: transparent;
+
+.range-time-control :deep(input) {
   color: rgb(var(--v-theme-on-surface));
-  font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  padding: 0 2px 0 4px;
 }
-.range-time-chevron { min-width: 24px; padding: 0; color: rgba(var(--v-theme-on-surface), 0.6); }
-.range-time-options { background: rgb(var(--v-theme-surface)); min-width: 72px; padding: 4px 0; border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); border-radius: 4px; }
-.range-time-option { text-align: center; font-variant-numeric: tabular-nums; color: rgb(var(--v-theme-on-surface)); letter-spacing: normal; }
-.range-time-option:hover, .range-time-option.selected { background: rgba(var(--v-theme-primary), 0.12); color: var(--range-strong, rgb(var(--v-theme-on-surface))); }
+
+.range-time-control :deep(.v-field__append-inner) {
+  padding-inline-start: 0;
+}
 </style>

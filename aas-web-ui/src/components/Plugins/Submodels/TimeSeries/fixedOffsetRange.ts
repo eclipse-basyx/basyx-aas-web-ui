@@ -13,11 +13,58 @@ export const QUICK_RANGES: QuickRange[] = ['Today', 'Yesterday', 'Last 24 hours'
 export const DEFAULT_START_TIME = '0001-01-01T00:00:00.000Z'
 export const DEFAULT_END_TIME = '9999-12-31T23:59:59.999Z'
 
-// AAS repositories can normalize xs:dateTime defaults by omitting zero fractions.
-export function isUnselectedTime (value: string, endpoint: 'start' | 'end'): boolean {
-  return endpoint === 'start'
-    ? /^0001-01-01T00:00:00(?:\.0+)?Z$/.test(value)
-    : /^9999-12-31T23:59:59(?:\.(?:0+|9+))?Z$/.test(value)
+const PLACEHOLDER_START_UTC = '0001-01-01T00:00:00.000Z'
+const PLACEHOLDER_END_UTC_ZERO = '9999-12-31T23:59:59.000Z'
+const PLACEHOLDER_END_UTC_MAX = '9999-12-31T23:59:59.999Z'
+
+// Strictly validates RFC 3339 / xs:dateTime strings with explicit timezone (Z or ±HH:MM),
+// rejecting impossible calendar dates like 2026-02-29 that Date.parse would silently normalize.
+export function parseTimespanTimestamp (value: unknown): Date | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const trimmed = value.trim()
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(trimmed)
+  if (!match) {
+    return null
+  }
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  const second = Number(match[6])
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return null
+  }
+  if (match[7]) {
+    const offsetHour = Number(match[8])
+    const offsetMinute = Number(match[9])
+    if (offsetHour > 14 || offsetMinute > 59 || (offsetHour === 14 && offsetMinute > 0)) {
+      return null
+    }
+  }
+  const calendar = new Date(0)
+  calendar.setUTCFullYear(year, month - 1, day)
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) {
+    return null
+  }
+  const parsed = new Date(trimmed)
+  return Number.isFinite(parsed.getTime()) ? parsed : null
+}
+
+// AAS repositories can normalize xs:dateTime defaults by omitting fractions or using +00:00.
+// Compare the normalized UTC instant so Z, fractional Z and +00:00 behave identically.
+export function isUnselectedTime (value: unknown, endpoint: 'start' | 'end'): boolean {
+  const parsed = parseTimespanTimestamp(value)
+  if (!parsed) {
+    return false
+  }
+  const iso = parsed.toISOString()
+  if (endpoint === 'start') {
+    return iso === PLACEHOLDER_START_UTC
+  }
+  return iso === PLACEHOLDER_END_UTC_ZERO || iso === PLACEHOLDER_END_UTC_MAX
 }
 
 export function offsetLabel (minutes: number): string {
@@ -91,7 +138,7 @@ export function pointToUtc (point: TimePoint, offset: number, hourFormat: HourFo
 }
 
 export function pointFromUtc (value: string, offset: number, hourFormat: HourFormat = '12'): TimePoint {
-  const parsed = parseAbsoluteDate(value)
+  const parsed = parseTimespanTimestamp(value) ?? parseAbsoluteDate(value)
   if (!parsed || !validOffset(offset)) {
     throw new RangeError('Enter a valid timestamp and fixed offset.')
   }
@@ -118,9 +165,11 @@ export function normalizeRecordRange (first: string, second: string): RecordRang
 }
 
 export function recordRangeValid (start: unknown, end: unknown): boolean {
-  return typeof start === 'string' && typeof end === 'string' && !isUnselectedTime(start, 'start') && !isUnselectedTime(end, 'end')
-    && [start, end].every(value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && parseAbsoluteDate(value)?.toISOString() === value)
-    && Date.parse(start) <= Date.parse(end)
+  const startDate = parseTimespanTimestamp(start)
+  const endDate = parseTimespanTimestamp(end)
+  return startDate !== null && endDate !== null
+    && !isUnselectedTime(start, 'start') && !isUnselectedTime(end, 'end')
+    && startDate.getTime() <= endDate.getTime()
 }
 
 export function formatRangeTimestamp (value: string, offset: number, hourFormat: HourFormat = '24'): string {

@@ -50,4 +50,11 @@ describe('OperationInputStore', () => {
     store.clearDraft('/operations/missing#/inputVariables/0/value')
     expect(store.draftFor(key)).toEqual(range)
   })
+
+  it('rejects a stored draft when the argument definition fingerprint changed', () => {
+    const store = useOperationInputStore()
+    store.setDraft(key, { ...range, definitionId: 'prior-def', mode: 'valid' })
+    expect(store.draftFor(key, 'prior-def')?.min).toBe(range.min)
+    expect(store.draftFor(key, 'current-def')).toBeUndefined()
+  })
 })
