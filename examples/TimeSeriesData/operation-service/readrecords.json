@@ -1,0 +1,16 @@
+{
+  "idShort": "ReadRecords",
+  "modelType": "Operation",
+  "description": [{ "language": "en", "text": "Local ReadRecords demo. Record layout is a fixture, not a captured production response." }],
+  "semanticId": { "type": "ExternalReference", "keys": [{ "type": "GlobalReference", "value": "https://admin-shell.io/idta/TimeSeries/ReadRecords/1/1" }] },
+  "inputVariables": [
+    { "value": {
+      "modelType": "Range", "idShort": "Timespan", "valueType": "xs:dateTime",
+      "min": "2026-11-24T09:00:00Z", "max": "2026-11-24T11:00:00Z",
+      "semanticId": { "type": "ExternalReference", "keys": [{ "type": "GlobalReference", "value": "https://admin-shell.io/idta/TimeSeries/Timespan/1/1" }] },
+      "description": [{ "language": "en", "text": "Inclusive time interval with explicit timezones." }]
+    } }
+  ],
+  "outputVariables": [{ "value": { "idShort": "Records", "modelType": "SubmodelElementCollection", "value": [] } }],
+  "qualifiers": [{ "type": "invocationDelegation", "valueType": "xs:string", "value": "http://timeseries-operation:8080/readrecords" }]
+}

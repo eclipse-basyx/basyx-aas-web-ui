@@ -12,7 +12,8 @@ const timespan = {
   min: '2026-01-01T00:00:00Z', max: '2099-12-31T23:59:59Z',
   semanticId: { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: 'https://admin-shell.io/idta/TimeSeries/Timespan/1/1' }] },
 }
-const operation = { idShort: 'ReadRecords', modelType: 'Operation', inputVariables: [{ value: timespan }], outputVariables: [], inoutputVariables: [] }
+const records = { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] }
+const operation = { idShort: 'ReadRecords', modelType: 'Operation', inputVariables: [{ value: timespan }], outputVariables: [{ value: records }], inoutputVariables: [] }
 
 test.beforeEach(async ({ page }) => {
   await useTestInfrastructure(page)
@@ -90,8 +91,8 @@ async function selectPreset (page: Page, name: string): Promise<void> {
 test('Editing-disabled runtime keeps Timespan read-only and omits editing instructions', async ({ page }) => {
   test.skip(process.env.IT_ALLOW_EDITING !== 'false', 'Requires a runtime with ALLOW_EDITING=false')
   await openOperation(page)
-  const summary = page.getByRole('status').filter({ hasText: `${timespan.min} → ${timespan.max}` })
-  await expect(summary).toBeVisible()
+  const bounds = page.locator('time[datetime]')
+  await expect(bounds).toHaveText([timespan.min, timespan.max])
   await expect(page.getByRole('region', { name: 'Select Timespan', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Clear range', exact: true })).toHaveCount(0)
   // Invocation is governed separately from input editing; the stored range remains executable.
@@ -99,7 +100,7 @@ test('Editing-disabled runtime keeps Timespan read-only and omits editing instru
 
   // Timespan detail node must not instruct the user to edit when editing is disabled.
   await page.getByText('[0] Timespan', { exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: `${timespan.min} → ${timespan.max}` })).toBeVisible()
+  await expect(bounds).toHaveText([timespan.min, timespan.max])
   await expect(page.getByText(/choose a timespan/i)).toHaveCount(0)
 
   const url = new URL(page.url())
@@ -112,9 +113,17 @@ test('Editing-disabled runtime keeps Timespan read-only and omits editing instru
 test('Timespan picker submits exact bounds, handles reversed clicks, typed validation, keyboard time selection and clear refreshes', async ({ page }) => {
   test.skip(process.env.IT_ALLOW_EDITING === 'false', 'Requires an editing-enabled runtime')
   const inputs: unknown[] = []
+  const result = {
+    ...records,
+    value: [{
+      modelType: 'SubmodelElementCollection', idShort: 'Record1',
+      value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '21.5' }],
+    }],
+  }
+  await routeBackend(page, isElement('Metadata'), route => route.fulfill({ status: 404, json: {} }))
   await routeBackend(page, isElement('ReadRecords', '/invoke'), async route => {
     inputs.push(route.request().postDataJSON().inputArguments)
-    await route.fulfill({ json: { success: true, executionState: 'Completed', outputArguments: [] } })
+    await route.fulfill({ json: { success: true, executionState: 'Completed', outputArguments: [{ value: result }] } })
   })
   await openOperation(page)
   await expect(page.getByRole('region', { name: 'Select Timespan', exact: true })).toHaveCount(0)
@@ -127,6 +136,8 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect.poll(() => inputs.length).toBe(1)
   expect(inputs[0]).toEqual([{ value: timespan }])
+  const table = page.locator('.operation-records')
+  await expect(table.getByText('21.5', { exact: true })).toBeVisible()
 
   // Escape in the calendar must undo the partial range, including the original precision and offset.
   const dayButtons = page.locator('.v-date-picker-month__day:not(.v-date-picker-month__day--adjacent) .v-date-picker-month__day-btn')
@@ -164,6 +175,7 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect.poll(() => inputs.length).toBe(3)
+  await expect(table.getByText('21.5', { exact: true })).toBeVisible()
   const reversedArg = (inputs[2] as { value: typeof timespan }[])[0].value
   expect(Date.parse(reversedArg.max) - Date.parse(reversedArg.min)).toBe(2 * 86_400_000 - 1)
 
@@ -184,7 +196,8 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
 
   // Keyboard paths in Vuetify v-autocomplete time control:
   // 1) Click + type "4" + Enter commits "04", closes the menu, and Tabbing away keeps "04" (never resets to "00").
-  await selectPreset(page, 'Today')
+  // Use a full day so 14:35 is valid even when this test runs just after midnight.
+  await selectPreset(page, 'Yesterday')
   const startHour = page.locator('input[aria-label="Start hour"]')
   const startMinute = page.locator('input[aria-label="Start minute"]')
   const startSecond = page.locator('input[aria-label="Start second"]')
@@ -222,6 +235,7 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
 
   // Both Clear range and operation clear stay blank and blocked after re-selecting the Operation.
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(table).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
   await page.getByText('ReadRecords', { exact: true }).first().click()
   await expect(page).not.toHaveURL(/ReadRecords/)

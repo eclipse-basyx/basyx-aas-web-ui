@@ -28,7 +28,7 @@ vi.mock('@/store/EnvironmentStore', () => ({
 }))
 vi.mock('@/composables/AAS/ConceptDescriptionHandling', () => ({ useConceptDescriptionHandling: () => ({ unitSuffix: () => '' }) }))
 
-const stubs = { 'v-container': { template: '<div><slot /></div>' }, 'v-list-item': { template: '<div><slot /></div>' }, 'v-list-item-title': { template: '<div><slot /></div>' }, 'v-card': true, 'v-range-slider': true }
+const stubs = { 'v-chip': true, 'v-container': { template: '<div><slot /></div>' }, 'v-list-item': { template: '<div><slot /></div>' }, 'v-list-item-title': { template: '<div><slot /></div>' }, 'v-card': true, 'v-range-slider': true }
 function timespan (min: string, max: string) {
   return {
     modelType: 'Range', idShort: 'Timespan', valueType: 'xs:dateTime', min, max,
@@ -44,7 +44,7 @@ describe('Range Timespan summary', () => {
 
   it('shows the original bounds with seconds, fractions and offsets unchanged', () => {
     const wrapper = mount(Range, { props: { rangeObject: timespan('2026-11-24T00:00:20.123Z', '2026-11-24T01:00:30.456+01:00') }, global: { stubs } })
-    expect(wrapper.text()).toContain('2026-11-24T00:00:20.123Z → 2026-11-24T01:00:30.456+01:00')
+    expect(wrapper.findAll('time').map(bound => bound.text())).toEqual(['2026-11-24T00:00:20.123Z', '2026-11-24T01:00:30.456+01:00'])
     expect(wrapper.find('input').exists()).toBe(false)
   })
 

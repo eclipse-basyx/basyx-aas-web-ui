@@ -117,8 +117,14 @@ SPDX-License-Identifier: MIT
 
         <v-list class="px-4 pt-0 pb-5" nav>
           <!-- SubmodelELement Representation for different modelTypes -->
+          <template v-if="invocationResult">
+            <OperationResultNotice class="mt-4" :completed-at="invocationResult.completedAt" read-only />
+
+            <OperationResultValue :element="invocationResult.element" :operation-path="submodelElementData.persistence.operationPath" />
+          </template>
+
           <Submodel
-            v-if="submodelElementData.modelType === 'Submodel'"
+            v-else-if="submodelElementData.modelType === 'Submodel'"
             :submodel-object="submodelElementData"
           />
 
@@ -260,6 +266,7 @@ SPDX-License-Identifier: MIT
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { useOperationInputStore } from '@/store/OperationInputStore'
+  import { useOperationResultStore } from '@/store/OperationResultStore'
   import { canonicalTreeElementJson } from '@/utils/AAS/OperationTreeUtils'
 
   // Vue Router
@@ -270,6 +277,7 @@ SPDX-License-Identifier: MIT
   const aasStore = useAASStore()
   const infrastructureStore = useInfrastructureStore()
   const operationInputStore = useOperationInputStore()
+  const operationResultStore = useOperationResultStore()
 
   // Composables
   const { fetchCds } = useConceptDescriptionHandling()
@@ -306,6 +314,9 @@ SPDX-License-Identifier: MIT
       ? { ...node, min: null, max: null }
       : { ...node, min: storedRange.min, max: storedRange.max }
   })
+  const invocationResult = computed(() => operationOwned.value
+    ? operationResultStore.forNode(submodelElementData.value.persistence, submodelElementData.value)
+    : undefined)
   const pendingOperationValueUpdates = new Map<string, string>()
 
   const conceptDescriptionPanelTitleStyle = {

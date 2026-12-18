@@ -5,25 +5,35 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-container class="pa-0" fluid>
+  <v-list-item v-if="rangeObject?.valueType === 'xs:dateTime'" class="py-2">
+    <div class="d-flex align-center flex-wrap ga-2 mb-1">
+      <span class="text-title-small text-break">{{ nameToDisplay(rangeObject) || 'Range' }}</span>
+      <v-chip border color="primary" label size="x-small">{{ rangeObject.valueType }}</v-chip>
+    </div>
+
+    <div v-if="isTimespanRange(rangeObject) && !timespanHasBounds(rangeObject)" class="text-body-medium text-medium-emphasis" role="status">
+      No timespan selected
+    </div>
+
+    <div v-else class="d-flex flex-wrap ga-4">
+      <div v-for="bound in ['min', 'max']" :key="bound" class="flex-grow-1 text-body-medium text-break">
+        <div class="text-body-small text-medium-emphasis">{{ bound === 'min' ? 'Start' : 'End' }}</div>
+        <time v-if="rangeObject[bound]" :datetime="rangeObject[bound]">{{ rangeObject[bound] }}</time>
+        <span v-else>—</span>
+      </div>
+    </div>
+
+    <div v-if="editingInstruction" class="text-body-small mt-2">
+      {{ editingInstruction }}
+    </div>
+  </v-list-item>
+
+  <v-container v-else class="pa-0" fluid>
     <v-list-item class="px-1 pb-1 pt-0">
       <v-list-item-title class="text-title-small mt-2">{{ 'Range: ' }}</v-list-item-title>
     </v-list-item>
 
-    <div v-if="isTimespanRange(rangeObject)" class="px-1" role="status">
-      <!-- Show the stored lexical bounds unchanged, including fractions and offsets. -->
-      <div v-if="timespanHasBounds(rangeObject)" class="text-body-medium">
-        <span>{{ rangeObject.min }}</span> → <span>{{ rangeObject.max }}</span>
-      </div>
-
-      <div v-else class="text-body-medium text-medium-emphasis">No timespan selected</div>
-
-      <div v-if="editingInstruction" class="text-body-small mt-2">
-        {{ editingInstruction }}
-      </div>
-    </div>
-
-    <v-card v-else-if="rangeObject" class="pt-10 pb-5 px-3" color="elevatedCard">
+    <v-card v-if="rangeObject" class="pt-10 pb-5 px-3" color="elevatedCard">
       <v-range-slider
         v-model="range"
         class="align-center"
@@ -35,7 +45,7 @@ SPDX-License-Identifier: MIT
         thumb-label="always"
       >
         <template #thumb-label="{ modelValue }">
-          <span style="white-space: nowrap">{{ modelValue + ' ' + unitSuffix(rangeObject) }}</span>
+          <span class="text-no-wrap">{{ modelValue + ' ' + unitSuffix(rangeObject) }}</span>
         </template>
       </v-range-slider>
     </v-card>
@@ -46,6 +56,7 @@ SPDX-License-Identifier: MIT
   import { useRoute } from 'vue-router'
   import { isTimespanRange, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
+  import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useEnvStore } from '@/store/EnvironmentStore'
 
   const props = defineProps({
@@ -60,12 +71,13 @@ SPDX-License-Identifier: MIT
   const envStore = useEnvStore()
 
   // Composables
+  const { nameToDisplay } = useReferableUtils()
   const { unitSuffix } = useConceptDescriptionHandling()
 
   // Only direct input Timespan ranges of an Operation have a picker (never outputs, nested or standalone ranges).
   const isDirectTimespanInput = computed(() => {
     const persistence = props.rangeObject?.persistence
-    return persistence?.kind === 'operation'
+    return isTimespanRange(props.rangeObject) && persistence?.kind === 'operation'
       && Array.isArray(persistence.locator)
       && persistence.locator.length === 3
       && persistence.locator[0] === 'inputVariables'

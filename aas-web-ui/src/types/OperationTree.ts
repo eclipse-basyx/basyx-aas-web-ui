@@ -20,6 +20,8 @@ export interface OperationPersistenceBoundary {
   locator: OperationNodeLocator
   fragment: string
   expectedJson: string
+  /** Canonical JSON of the persisted owning Operation when the node was resolved. */
+  operationJson?: string
 }
 
 export interface RepositoryPersistenceBoundary {

@@ -7,7 +7,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TIMESPAN_SEMANTIC_ID } from '@/components/Plugins/Submodels/TimeSeries/timespan'
 import Operation from '@/components/SubmodelElements/Operation.vue'
+import OperationResultValue from '@/components/SubmodelElements/OperationResultValue.vue'
+import SubmodelElementSummary from '@/components/SubmodelElements/SubmodelElementSummary.vue'
 import { useOperationInputStore } from '@/store/OperationInputStore'
+import { useOperationResultStore } from '@/store/OperationResultStore'
 
 const DEFAULT_TIMESPAN_MIN = '0001-01-01T00:00:00Z'
 const DEFAULT_TIMESPAN_MAX = '9999-12-31T23:59:59Z'
@@ -37,6 +40,7 @@ vi.mock('@/composables/RequestHandling', () => ({
 
 vi.mock('@/store/NavigationStore', () => ({
   useNavigationStore: () => ({
+    dispatchDismissInfrastructureSnackbar: vi.fn(),
     dispatchSnackbar: dispatchSnackbarMock,
     dispatchTriggerAASListReload: dispatchTriggerAASListReloadMock,
     dispatchTriggerTreeviewReload: dispatchTriggerTreeviewReloadMock,
@@ -67,11 +71,14 @@ const shallowStubs = {
   'v-btn': true,
   'v-divider': true,
   'v-alert': true,
+  'v-icon': true,
   'Property': true,
   'ReferenceElement': true,
   'SubmodelElementSummary': true,
   'DescriptionElement': true,
+  'Range': { name: 'Range', props: ['rangeObject'], template: '<div />' },
   'ReadRecordsRangePicker': true,
+  'OperationResultValue': true,
 }
 
 function acceptedResponse (location = '/operation-status/handle-1') {
@@ -103,8 +110,7 @@ describe('Operation.vue', () => {
     const wrapper = mountOperation(readRecordsOperation(), true)
     await wrapper.setProps({ isEditable: false })
     expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(false)
-    expect(wrapper.text()).toContain('No timespan selected.')
-    expect(wrapper.text()).toContain('Timespan')
+    expect(wrapper.getComponent({ name: 'Range' }).props('rangeObject')).toMatchObject({ idShort: 'Timespan', min: DEFAULT_TIMESPAN_MIN, max: DEFAULT_TIMESPAN_MAX })
     await wrapper.setProps({ isEditable: true })
     expect(wrapper.findComponent({ name: 'ReadRecordsRangePicker' }).exists()).toBe(true)
     wrapper.unmount()
@@ -307,6 +313,54 @@ describe('Operation.vue', () => {
     vi.useRealTimers()
   })
 
+  it('renders returned Records and inoutput collections, replacing results without mutating the definition', async () => {
+    const collection = (value: string) => ({
+      modelType: 'SubmodelElementCollection', idShort: 'Records',
+      value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value }],
+    })
+    const definition = {
+      ...defaultOperation, idShort: 'ReadRecords',
+      inputVariables: [{ value: collection('input') }],
+      outputVariables: [{ value: collection('initial') }],
+      inoutputVariables: [{ value: collection('initial-inoutput') }],
+    }
+    const before = structuredClone(definition)
+    const wrapper = mount(Operation, {
+      props: { operationObject: definition },
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          ...shallowStubs,
+          'v-container': { template: '<div><slot /></div>' },
+          'v-card': { template: '<div><slot /></div>' },
+          'v-list': { template: '<div><slot /></div>' },
+          'OperationResultValue': false,
+          'v-data-table': { props: ['items'], template: '<div><div v-for="item in items" :key="item.path">{{ item.path }} {{ item.value }}</div></div>' },
+        },
+      },
+    })
+    ;(wrapper.vm as any).invokeAsynchronously = false
+    postRequestMock.mockResolvedValueOnce({ success: true, data: {
+      executionState: 'Completed', outputArguments: [{ value: collection('21.50') }], inoutputArguments: [{ value: collection('updated') }],
+    } })
+    await (wrapper.vm as any).executeOperation()
+    expect(wrapper.findAllComponents(OperationResultValue)).toHaveLength(2)
+    expect(wrapper.text()).toContain('Records.Temperature 21.50')
+    expect(wrapper.text()).toContain('updated')
+    expect(wrapper.text()).not.toContain('initial')
+    expect(definition).toEqual(before)
+
+    postRequestMock.mockResolvedValueOnce({ success: true, data: {
+      executionState: 'Completed', outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }], inoutputArguments: [],
+    } })
+    await (wrapper.vm as any).executeOperation()
+    expect(wrapper.text()).toContain('(empty)')
+    expect(wrapper.text()).not.toContain('21.50')
+    expect(wrapper.text()).not.toContain('updated')
+    expect(definition).toEqual(before)
+    wrapper.unmount()
+  })
+
   it('uses the V3.2 async endpoint and follows its Location header after switching selection', async () => {
     const wrapper = mountOperation()
 
@@ -361,6 +415,33 @@ describe('Operation.vue', () => {
     expect((wrapper.vm as any).localOperationObject.outputVariables[0].value.value).toBe('result')
     expect(dispatchSnackbarMock).toHaveBeenCalledWith(expect.objectContaining({ color: 'success' }))
     expect(errorHandlerMock).not.toHaveBeenCalled()
+  })
+
+  it('restores range bounds on Clear and sends the original Timespan without an extra value', async () => {
+    const timespan = {
+      modelType: 'Range',
+      idShort: 'Timespan',
+      valueType: 'xs:dateTime',
+      min: '2026-11-24T09:00:00Z',
+      max: '2026-11-24T11:00:00Z',
+    }
+    const output = { ...timespan, idShort: 'Interval' }
+    const wrapper = mountOperation({
+      ...defaultOperation,
+      inputVariables: [{ value: timespan }],
+      outputVariables: [{ value: output }],
+    })
+    getRequestMock.mockResolvedValueOnce({
+      success: true,
+      data: { success: true, executionState: 'Completed', outputArguments: [{ value: { ...output, max: '2026-11-24T10:00:00Z' } }] },
+    })
+    const vm = wrapper.vm as any
+    await vm.executeOperation()
+    expect(vm.localOperationObject.outputVariables[0].value.max).toBe('2026-11-24T10:00:00Z')
+    vm.clearFields()
+    expect(vm.localOperationObject.outputVariables[0].value).toEqual(output)
+    await vm.executeOperation()
+    expect(JSON.parse(postRequestMock.mock.calls[1][1]).inputArguments).toEqual([{ value: timespan }])
   })
 
   it('sends Boolean operation arguments as AAS strings', async () => {
@@ -690,6 +771,7 @@ describe('Operation.vue', () => {
         },
       },
       global: {
+        plugins: [createPinia()],
         stubs: {
           'v-container': { template: '<div><slot /></div>' },
           'v-card': { template: '<div><slot /></div>' },
@@ -712,5 +794,200 @@ describe('Operation.vue', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.get('[data-test="property-editable"]').text()).toBe('false')
+  })
+
+  it('shows a definition summary before invocation and when outputArguments are omitted, and OperationResultValue for explicitly returned empty or populated results', async () => {
+    const populatedDefinition = {
+      ...defaultOperation,
+      outputVariables: [{
+        value: {
+          modelType: 'SubmodelElementCollection',
+          idShort: 'Records',
+          value: [{
+            modelType: 'SubmodelElementCollection',
+            idShort: 'TemplateRecord',
+            value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '99' }],
+          }],
+        },
+      }],
+    }
+    const wrapper = mount(Operation, {
+      props: { isEditable: true, operationObject: populatedDefinition },
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          ...shallowStubs,
+          'v-container': { template: '<div><slot /></div>' },
+          'v-card': { template: '<div><slot /></div>' },
+          'v-list': { template: '<div><slot /></div>' },
+        },
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    // 1. Before first invocation: compact summary, not result table.
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(wrapper.findComponent(SubmodelElementSummary).exists()).toBe(true)
+
+    // 2. Successful invocation omitting outputArguments: still summary, definition value 99 is NOT rendered as a result.
+    getRequestMock.mockResolvedValueOnce({ success: true, data: { executionState: 'Completed', success: true } })
+    await (wrapper.vm as any).executeOperation()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(wrapper.findComponent(SubmodelElementSummary).exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Temporary result.')
+
+    // 3. Successful invocation returning an explicitly empty Records collection: shows OperationResultValue.
+    getRequestMock.mockResolvedValueOnce({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+      },
+    })
+    await (wrapper.vm as any).executeOperation()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(true)
+    expect(wrapper.findComponent(OperationResultValue).props('element').value).toEqual([])
+    expect(wrapper.text()).toContain('Temporary result.')
+  })
+
+  it('cancels a pending invocation on Clear so its late response does not repopulate the operation or output store', async () => {
+    const pinia = createPinia()
+    const opWithOutput = {
+      ...defaultOperation,
+      outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+    }
+    let resolveStatus!: (value: unknown) => void
+    getRequestMock.mockReturnValueOnce(new Promise(resolve => {
+      resolveStatus = resolve
+    }))
+    const wrapper = mount(Operation, {
+      props: { isEditable: true, operationObject: opWithOutput },
+      global: { stubs: shallowStubs, plugins: [pinia] },
+    })
+
+    const invocation = (wrapper.vm as any).executeOperation()
+    await vi.waitFor(() => expect(getRequestMock).toHaveBeenCalledOnce())
+    const signal = getRequestMock.mock.calls[0][4].signal as AbortSignal
+
+    ;(wrapper.vm as any).clearFields()
+    expect(signal.aborted).toBe(true)
+
+    resolveStatus({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '20' }] } }],
+      },
+    })
+    await invocation
+    await wrapper.vm.$nextTick()
+
+    expect(useOperationResultStore(pinia).forOperation(opWithOutput.path, opWithOutput)).toBeUndefined()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(dispatchSnackbarMock).not.toHaveBeenCalled()
+  })
+
+  it('clears results and timespan drafts and blocks a pending invocation when the active session changes in place', async () => {
+    const pinia = createPinia()
+    const { useInfrastructureStore } = await import('@/store/InfrastructureStore')
+    const infraStore = useInfrastructureStore(pinia)
+    await infraStore.waitForInitialization()
+    const infra: any = {
+      id: 'infra-1',
+      name: 'Infra',
+      isDefault: true,
+      isAuthenticated: true,
+      auth: { securityType: 'Basic Authentication', basicAuth: { username: 'alice', password: 'secret' } },
+      components: { AASDiscovery: { url: '' }, AASRegistry: { url: '' }, SubmodelRegistry: { url: '' }, AASRepo: { url: '' }, SubmodelRepo: { url: '' }, ConceptDescriptionRepo: { url: '' } },
+    }
+    infraStore.dispatchAddInfrastructure(infra)
+    await infraStore.dispatchSelectInfrastructure('infra-1', false)
+
+    const opWithOutput = {
+      ...readRecordsOperation('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'),
+      outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+    }
+    const wrapper = mount(Operation, {
+      props: { isEditable: true, operationObject: opWithOutput },
+      global: {
+        stubs: {
+          ...shallowStubs,
+          'v-container': { template: '<div><slot /></div>' },
+          'v-card': { template: '<div><slot /></div>' },
+          'v-list': { template: '<div><slot /></div>' },
+        },
+        plugins: [pinia],
+      },
+    })
+
+    await wrapper.vm.$nextTick()
+    const picker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    const bounds = { start: '2026-01-04T00:00:00Z', end: '2026-01-05T00:00:00Z' }
+    picker.vm.$emit('update-range', bounds)
+    const key = `${opWithOutput.path}#/inputVariables/0/value`
+    expect(useOperationInputStore(pinia).draftFor(key)?.min).toBe(bounds.start)
+
+    // First invocation succeeds and displays results.
+    getRequestMock.mockResolvedValueOnce({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '20' }] } }],
+      },
+    })
+    await (wrapper.vm as any).executeOperation()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(true)
+
+    // A mounted operation must discard returned values even before another run starts.
+    infraStore.dispatchUpdateInfrastructureAuth('infra-1', {
+      securityType: 'Basic Authentication',
+      basicAuth: { username: 'charlie', password: 'secret' },
+    })
+    await wrapper.vm.$nextTick()
+    expect(useOperationInputStore(pinia).draftFor(key)).toBeUndefined()
+    const freshPicker = wrapper.getComponent({ name: 'ReadRecordsRangePicker' })
+    expect(freshPicker.vm).not.toBe(picker.vm)
+    expect(freshPicker.props('startValue')).toBe('2026-01-01T00:00:00Z')
+    expect((wrapper.vm as any).localOperationObject.outputVariables).toEqual(opWithOutput.outputVariables)
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+
+    // Start a second pending invocation, then switch account on the SAME infrastructure ID.
+    let resolvePending!: (value: unknown) => void
+    getRequestMock.mockReturnValueOnce(new Promise(resolve => {
+      resolvePending = resolve
+    }))
+    const pending = (wrapper.vm as any).executeOperation()
+    await vi.waitFor(() => expect(getRequestMock).toHaveBeenCalledTimes(2))
+    const signal = getRequestMock.mock.calls[1][4].signal as AbortSignal
+
+    infraStore.dispatchUpdateInfrastructureAuth('infra-1', {
+      securityType: 'Basic Authentication',
+      basicAuth: { username: 'bob', password: 'secret' },
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(signal.aborted).toBe(true)
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(useOperationResultStore(pinia).forOperation(opWithOutput.path, opWithOutput)).toBeUndefined()
+
+    resolvePending({
+      success: true,
+      data: {
+        executionState: 'Completed',
+        success: true,
+        outputArguments: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [{ modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double', value: '99' }] } }],
+      },
+    })
+    await pending
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
+    expect(useOperationResultStore(pinia).forOperation(opWithOutput.path, opWithOutput)).toBeUndefined()
   })
 })

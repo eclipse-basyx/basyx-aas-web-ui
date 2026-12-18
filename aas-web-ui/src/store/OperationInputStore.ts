@@ -4,6 +4,7 @@
 
 import type { QuickRange, TimePoint } from '@/components/Plugins/Submodels/TimeSeries/fixedOffsetRange'
 import { defineStore } from 'pinia'
+import { useOperationResultStore } from '@/store/OperationResultStore'
 
 export type TimespanDraftMode = 'valid' | 'cleared' | 'editing'
 
@@ -45,6 +46,12 @@ export type TimespanDraft = {
  */
 export const useOperationInputStore = defineStore('operationInputStore', () => {
   const drafts = ref<Record<string, TimespanDraft>>({})
+
+  // Reset alongside results, before a mounted Operation restores its input values.
+  const results = useOperationResultStore()
+  watch(() => results.sessionGeneration, () => {
+    drafts.value = {}
+  }, { flush: 'sync' })
 
   function draftFor (key: string, expectedDefinitionId?: string): TimespanDraft | undefined {
     const draft = drafts.value[key]

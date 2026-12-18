@@ -70,12 +70,22 @@ export function useAuth (router?: Router) {
             return
           }
 
+          const current = infrastructureStore.getInfrastructures.find(entry => entry.id === infra.id)
+          if (!current) {
+            return
+          }
+
           const { authenticateOAuth2ClientCredentials } = await import('@/composables/Auth/OAuth2Auth')
           const result = await authenticateOAuth2ClientCredentials(config)
 
+          if (!infrastructureStore.getInfrastructures.includes(current)) {
+            return
+          }
+
           // Update infrastructure with new token
           const updatedInfra = {
-            ...infra,
+            ...toRaw(current),
+            isAuthenticated: true,
             token: {
               accessToken: result.accessToken,
               refreshToken: result.refreshToken,
@@ -84,7 +94,6 @@ export function useAuth (router?: Router) {
             },
           }
           await infrastructureStore.dispatchUpdateInfrastructure(updatedInfra)
-          infrastructureStore.setAuthenticationStatusForInfrastructure(infra.id, true)
           // AAS list and tree show the selected infrastructure, a login to another one doesn't change them
           if (infra.id === infrastructureStore.getSelectedInfrastructure?.id) {
             navStore.dispatchTriggerAASListReload()
@@ -208,7 +217,7 @@ export function useAuth (router?: Router) {
    */
   function clearInfrastructureToken (infra: InfrastructureConfig): void {
     infrastructureStore.setAuthenticationStatusForInfrastructure(infra.id, false)
-    void infrastructureStore.dispatchUpdateInfrastructure({ ...infra, token: undefined })
+    void infrastructureStore.dispatchUpdateInfrastructure({ ...toRaw(infra), token: undefined })
   }
 
   async function completeLocalLogout (logoutError?: unknown): Promise<void> {

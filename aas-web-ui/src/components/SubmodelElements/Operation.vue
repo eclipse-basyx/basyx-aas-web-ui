@@ -45,7 +45,6 @@ SPDX-License-Identifier: MIT
                 v-if="isEditable"
                 border
                 color="surface-light"
-                :disabled="loading"
                 rounded="lg"
                 size="small"
                 variant="flat"
@@ -77,6 +76,12 @@ SPDX-License-Identifier: MIT
           </v-alert>
 
           <v-divider v-if="localOperationObject[variableType.type]?.length || localOperationObject.outputVariables?.length" />
+
+          <OperationResultNotice
+            v-if="lastInvocation && (lastInvocation.result.outputArguments?.length || lastInvocation.result.inoutputArguments?.length)"
+            class="px-3 py-2"
+            :completed-at="lastInvocation.completedAt"
+          />
         </template>
 
         <v-list v-if="localOperationObject[variableType.type]?.length" class="bg-elevatedCard py-0" nav>
@@ -101,6 +106,7 @@ SPDX-License-Identifier: MIT
             <!-- Value Representation depending on the ModelType -->
             <ReadRecordsRangePicker
               v-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value) && variablesEditable"
+              :key="operationResultStore.sessionGeneration"
               :disabled="loading"
               :end-value="typeof variable.value.max === 'string' ? variable.value.max : ''"
               :label="nameToDisplay(variable.value) || 'Timespan'"
@@ -110,13 +116,6 @@ SPDX-License-Identifier: MIT
               @editing="updateTimespanDraftState(Number(i), variable.value, $event)"
               @update-range="updateOperationRange({ min: $event.start, max: $event.end }, variable.value, Number(i))"
             />
-
-            <div v-else-if="variableType.type === 'inputVariables' && isTimespanRange(variable.value)" class="pa-3" role="status">
-              <div class="text-title-small mb-2">{{ nameToDisplay(variable.value) || 'Timespan' }}</div>
-
-              <div v-if="timespanHasBounds(variable.value)">{{ variable.value.min }} → {{ variable.value.max }}</div>
-              <div v-else class="text-medium-emphasis">No timespan selected.</div>
-            </div>
 
             <Property
               v-else-if="variable.value.modelType === 'Property'"
@@ -138,6 +137,21 @@ SPDX-License-Identifier: MIT
               "
             />
 
+            <Range
+              v-else-if="variable.value.modelType === 'Range' && variable.value.valueType === 'xs:dateTime'"
+              :range-object="variable.value"
+            />
+
+            <OperationResultValue
+              v-else-if="
+                variableType.type !== 'inputVariables'
+                  && hasReturnedArgument(variableType.type, i)
+                  && isTableVariable(variable)
+              "
+              :element="variable.value"
+              :operation-path="operationObject.path"
+            />
+
             <SubmodelElementSummary v-else :element="variable.value" />
           </v-card>
         </v-list>
@@ -148,17 +162,20 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import type { PickerDraftEvent } from '@/components/Plugins/Submodels/TimeSeries/ReadRecordsRangePicker.vue'
+  import type { OperationResultArgument } from '@/types/OperationResult'
   import { useTheme } from 'vuetify'
   import { isTimespanRange, readablePrimaryColor, timespanHasBounds } from '@/components/Plugins/Submodels/TimeSeries/timespan'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { type TimespanDraft, useOperationInputStore } from '@/store/OperationInputStore'
+  import { useOperationResultStore } from '@/store/OperationResultStore'
   import { canonicalTreeElementJson, serializeOperationLocator } from '@/utils/AAS/OperationTreeUtils'
 
   // Stores
   const navigationStore = useNavigationStore()
   const operationInputStore = useOperationInputStore()
+  const operationResultStore = useOperationResultStore()
 
   // Vuetify
   const theme = useTheme()
@@ -201,13 +218,14 @@ SPDX-License-Identifier: MIT
   const rangeIncomplete = computed(() => (localOperationObject.value.inputVariables ?? []).some((variable: any, index: number) =>
     isTimespanRange(variable.value) && (timespanDraft(index)?.incomplete === true || !timespanHasBounds(variable.value))))
   const variablesEditable = computed(() => props.isEditable && props.invocationAvailable)
-  // Keep the action row above in/out collections that can expand into results.
-  const actionsBefore = computed(() => props.operationObject.inoutputVariables?.some((variable: { value: { modelType: string } }) =>
-    ['SubmodelElementCollection', 'SubmodelElementList'].includes(variable.value.modelType))
+  // In/out collections can also expand into tables. Keep editable scalar groups above the actions.
+  const actionsBefore = computed(() => props.operationObject.inoutputVariables?.some((variable: OperationResultArgument) => isTableVariable(variable))
     ? 'inoutputVariables'
     : 'outputVariables')
+  const lastInvocation = computed(() => operationResultStore.forOperation(props.operationObject.path, props.operationObject))
   let invocationController: AbortController | undefined
   let invocationGeneration = 0
+  let invocationSessionGeneration = 0
 
   // Watchers
   watch(
@@ -217,6 +235,16 @@ SPDX-License-Identifier: MIT
       initOperation()
     },
     { deep: true },
+  )
+
+  watch(
+    () => operationResultStore.sessionGeneration,
+    () => {
+      cancelInvocation()
+      localTimespanDrafts.value = {}
+      initOperation()
+    },
+    { flush: 'sync' },
   )
 
   onMounted(() => {
@@ -260,6 +288,24 @@ SPDX-License-Identifier: MIT
         variable.value.max = draft.max
       }
     }
+    const previous = operationResultStore.forOperation(props.operationObject.path, props.operationObject)
+    if (previous) {
+      applyResultArguments(previous.result)
+    }
+  }
+
+  function isTableVariable (variable: OperationResultArgument): boolean {
+    return ['SubmodelElementCollection', 'SubmodelElementList'].includes(variable.value.modelType ?? '')
+  }
+
+  function hasReturnedArgument (variableType: string, index: number | string): boolean {
+    if (!lastInvocation.value) {
+      return false
+    }
+    const position = Number(index)
+    const argumentKey = variableType === 'outputVariables' ? 'outputArguments' : 'inoutputArguments'
+    const returned = lastInvocation.value.result[argumentKey]
+    return Array.isArray(returned) && position >= 0 && position < returned.length && returned[position]?.value != null
   }
 
   function timespanInputKey (index: number): string | undefined {
@@ -317,29 +363,19 @@ SPDX-License-Identifier: MIT
   }
 
   function clearFields (): void {
-    if (localOperationObject.value.inputVariables) {
-      for (const [i, variable] of localOperationObject.value.inputVariables.entries()) {
-        if (variable.value.modelType === 'Range') {
-          variable.value.min = null
-          variable.value.max = null
-          if (isTimespanRange(variable.value)) {
-            saveTimespanDraft(i, { min: null, max: null, incomplete: true, mode: 'cleared' })
-          }
-        } else {
-          variable.value.value = null
+    cancelInvocation()
+    operationResultStore.forget(props.operationObject.path)
+    initOperation()
+    for (const { type } of variableTypes) {
+      for (const [index, { value }] of localOperationObject.value[type].entries()) {
+        if (type === 'inputVariables' && isTimespanRange(value)) {
+          value.min = null
+          value.max = null
+          saveTimespanDraft(index, { min: null, max: null, incomplete: true, mode: 'cleared' })
         }
-      }
-    }
-
-    if (localOperationObject.value.inoutputVariables) {
-      for (const variable of localOperationObject.value.inoutputVariables) {
-        variable.value.value = null
-      }
-    }
-
-    if (localOperationObject.value.outputVariables) {
-      for (const variable of localOperationObject.value.outputVariables) {
-        variable.value.value = null
+        if (value.modelType === 'Property' || value.modelType === 'ReferenceElement') {
+          value.value = null
+        }
       }
     }
   }
@@ -350,8 +386,11 @@ SPDX-License-Identifier: MIT
       return
     }
     cancelInvocation()
+    operationResultStore.forget(props.operationObject.path)
+    localOperationObject.value.outputVariables = JSON.parse(canonicalTreeElementJson(props.operationObject.outputVariables ?? []))
 
     const generation = ++invocationGeneration
+    invocationSessionGeneration = operationResultStore.sessionGeneration
     const controller = new AbortController()
     invocationController = controller
     const operation = {
@@ -645,12 +684,11 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    if (result.inoutputArguments) {
-      localOperationObject.value.inoutputVariables = result.inoutputArguments
+    if (invocationSessionGeneration !== operationResultStore.sessionGeneration) {
+      return
     }
-    if (result.outputArguments) {
-      localOperationObject.value.outputVariables = result.outputArguments
-    }
+    operationResultStore.remember(props.operationObject.path, props.operationObject, result, invocationSessionGeneration)
+    applyResultArguments(result)
 
     navigationStore.dispatchSnackbar({
       status: true,
@@ -660,6 +698,15 @@ SPDX-License-Identifier: MIT
       text: 'Operation executed successfully.',
     })
     refreshWebUi()
+  }
+
+  function applyResultArguments (result: any): void {
+    if (result.inoutputArguments) {
+      localOperationObject.value.inoutputVariables = structuredClone(toRaw(result.inoutputArguments))
+    }
+    if (result.outputArguments) {
+      localOperationObject.value.outputVariables = structuredClone(toRaw(result.outputArguments))
+    }
   }
 
   function resolveTrustedLocation (location: string, responseUrl: string | undefined, requestUrl: string): string {

@@ -173,6 +173,7 @@ export function createOperationPersistenceBoundary (
   operationPath: string,
   locator: OperationNodeLocator,
   value: unknown,
+  operationJson?: string,
 ): OperationPersistenceBoundary {
   return {
     kind: 'operation',
@@ -180,6 +181,7 @@ export function createOperationPersistenceBoundary (
     locator: [...locator],
     fragment: serializeOperationLocator(locator),
     expectedJson: canonicalTreeElementJson(value),
+    ...(operationJson === undefined ? {} : { operationJson }),
   }
 }
 
@@ -187,13 +189,14 @@ export function decorateResolvedOperationNode (
   value: UnknownRecord,
   operationPath: string,
   locator: OperationNodeLocator,
+  operation?: unknown,
 ): OperationOwnedTreeNode {
   const fragment = serializeOperationLocator(locator)
   const node: OperationOwnedTreeNode = {
     ...value,
     path: `${operationPath}#${fragment}`,
     selectionKey: `${operationPath}#${fragment}`,
-    persistence: createOperationPersistenceBoundary(operationPath, locator, value),
+    persistence: createOperationPersistenceBoundary(operationPath, locator, value, operation === undefined ? undefined : canonicalTreeElementJson(operation)),
   }
   const direction = locator.at(-3)
   const variableIndex = locator.at(-2)
