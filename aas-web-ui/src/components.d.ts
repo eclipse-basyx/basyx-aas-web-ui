@@ -126,6 +126,7 @@ declare module 'vue' {
     Operation: typeof import('./components/SubmodelElements/Operation.vue')['default']
     OperationOwnedJsonInsert: typeof import('./components/EditorComponents/OperationOwnedJsonInsert.vue')['default']
     OperationRecordsTable: typeof import('./components/SubmodelElements/OperationRecordsTable.vue')['default']
+    OperationResultNotice: typeof import('./components/SubmodelElements/OperationResultNotice.vue')['default']
     OperationResultValue: typeof import('./components/SubmodelElements/OperationResultValue.vue')['default']
     OperationVariableAddMenu: typeof import('./components/EditorComponents/OperationVariableAddMenu.vue')['default']
     OperationVariableJsonInsert: typeof import('./components/EditorComponents/OperationVariableJsonInsert.vue')['default']

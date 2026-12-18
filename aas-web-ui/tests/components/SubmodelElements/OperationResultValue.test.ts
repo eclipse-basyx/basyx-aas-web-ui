@@ -117,6 +117,20 @@ describe('OperationResultValue metadata', () => {
     wrapper.unmount()
   })
 
+  it('keeps the row identifier distinct from a property named Record', async () => {
+    const fields = [
+      { ...temperature, idShort: 'Record' },
+      { ...temperature, idShort: 'externalId', displayName: [{ language: 'en', text: 'Record ID' }] },
+    ]
+    mocks.fetchSme.mockResolvedValue({ value: [{ idShort: 'Record', value: fields }] })
+    const wrapper = render()
+    await wrapper.setProps({ element: { ...records, value: [{ ...records.value[0], value: fields }] } })
+    await flushPromises()
+    const table = wrapper.getComponent({ name: 'OperationRecordsTable' })
+    expect(table.props('columns').map((column: { title: string }) => column.title)).toEqual(['Record ID', 'Record', 'Record ID (externalId)'])
+    wrapper.unmount()
+  })
+
   it('uses the returned label instead of a conflicting declared semantic label and disambiguates colliding display names', async () => {
     const declaredReading = {
       modelType: 'Property', idShort: 'reading', valueType: 'xs:double', value: '',

@@ -62,12 +62,13 @@
     const fields = recordTable.value?.fields ?? []
     const undeclared = new Set(recordTable.value?.undeclaredFields)
     const baseNames = fields.map(field => nameToDisplay(field))
-    const counts = new Map<string, number>([['Record', 1]])
+    const recordTitle = baseNames.includes('Record') ? 'Record ID' : 'Record'
+    const counts = new Map<string, number>([[recordTitle, 1]])
     for (const name of baseNames) {
       counts.set(name, (counts.get(name) ?? 0) + 1)
     }
     return [
-      { key: 'record', title: 'Record' },
+      { key: 'record', title: recordTitle },
       ...fields.map((field, index) => {
         const base = baseNames[index]!
         const idShort = field.idShort!

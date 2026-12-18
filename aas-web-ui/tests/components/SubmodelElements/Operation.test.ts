@@ -46,6 +46,7 @@ const defaultOperation = {
 const shallowStubs = {
   'v-container': true,
   'v-card': true,
+  'v-card-actions': true,
   'v-list': true,
   'v-list-item': true,
   'v-list-item-title': true,
@@ -53,6 +54,7 @@ const shallowStubs = {
   'v-btn': true,
   'v-divider': true,
   'v-alert': true,
+  'v-icon': true,
   'Property': true,
   'ReferenceElement': true,
   'SubmodelElementSummary': true,
@@ -204,6 +206,33 @@ describe('Operation.vue', () => {
     expect((wrapper.vm as any).localOperationObject.outputVariables[0].value.value).toBe('result')
     expect(dispatchSnackbarMock).toHaveBeenCalledWith(expect.objectContaining({ color: 'success' }))
     expect(errorHandlerMock).not.toHaveBeenCalled()
+  })
+
+  it('restores range bounds on Clear and sends the original Timespan without an extra value', async () => {
+    const timespan = {
+      modelType: 'Range',
+      idShort: 'Timespan',
+      valueType: 'xs:dateTime',
+      min: '2026-11-24T09:00:00Z',
+      max: '2026-11-24T11:00:00Z',
+    }
+    const output = { ...timespan, idShort: 'Interval' }
+    const wrapper = mountOperation({
+      ...defaultOperation,
+      inputVariables: [{ value: timespan }],
+      outputVariables: [{ value: output }],
+    })
+    getRequestMock.mockResolvedValueOnce({
+      success: true,
+      data: { success: true, executionState: 'Completed', outputArguments: [{ value: { ...output, max: '2026-11-24T10:00:00Z' } }] },
+    })
+    const vm = wrapper.vm as any
+    await vm.executeOperation()
+    expect(vm.localOperationObject.outputVariables[0].value.max).toBe('2026-11-24T10:00:00Z')
+    vm.clearFields()
+    expect(vm.localOperationObject.outputVariables[0].value).toEqual(output)
+    await vm.executeOperation()
+    expect(JSON.parse(postRequestMock.mock.calls[1][1]).inputArguments).toEqual([{ value: timespan }])
   })
 
   it('sends Boolean operation arguments as AAS strings', async () => {
@@ -696,6 +725,15 @@ describe('Operation.vue', () => {
     await (wrapper.vm as any).executeOperation()
     await wrapper.vm.$nextTick()
     expect(wrapper.findComponent(OperationResultValue).exists()).toBe(true)
+
+    // A mounted operation must discard returned values even before another run starts.
+    infraStore.dispatchUpdateInfrastructureAuth('infra-1', {
+      securityType: 'Basic Authentication',
+      basicAuth: { username: 'charlie', password: 'secret' },
+    })
+    await wrapper.vm.$nextTick()
+    expect((wrapper.vm as any).localOperationObject.outputVariables).toEqual(opWithOutput.outputVariables)
+    expect(wrapper.findComponent(OperationResultValue).exists()).toBe(false)
 
     // Start a second pending invocation, then switch account on the SAME infrastructure ID.
     let resolvePending!: (value: unknown) => void

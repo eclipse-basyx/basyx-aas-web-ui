@@ -2,31 +2,18 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <v-menu v-model="open" :close-on-content-click="false" location="bottom end" max-width="460">
+  <v-menu v-model="open" :close-on-content-click="false" location="bottom end" width="360">
     <template #activator="{ props: menuProps }">
-      <v-tooltip v-if="compact" text="Filter records">
-        <template #activator="{ props: tooltipProps }">
-          <v-btn
-            v-bind="{ ...menuProps, ...tooltipProps }"
-            :aria-label="buttonLabel"
-            :color="filters.length > 0 ? 'primary' : undefined"
-            icon="mdi-filter-variant"
-            size="small"
-            variant="text"
-          />
-        </template>
-      </v-tooltip>
-
       <v-btn
-        v-else
         v-bind="menuProps"
+        :aria-label="buttonLabel"
         :color="filters.length > 0 ? 'primary' : undefined"
-        prepend-icon="mdi-filter-variant"
-        rounded="lg"
+        icon
         size="small"
-        variant="outlined"
+        variant="text"
       >
-        {{ buttonLabel }}
+        <v-icon icon="mdi-filter-variant" />
+        <v-tooltip activator="parent" :text="buttonLabel" />
       </v-btn>
     </template>
 
@@ -34,7 +21,6 @@
       border
       class="d-flex flex-column"
       max-height="min(70vh, 520px)"
-      min-width="300"
       rounded="lg"
     >
       <div class="d-flex align-center justify-space-between px-4 py-2 bg-cardHeader">
@@ -91,7 +77,7 @@
           <div class="d-flex justify-end mt-1">
             <v-btn
               :aria-label="`Remove condition ${index + 1}`"
-              prepend-icon="mdi-delete-outline"
+              prepend-icon="mdi-delete"
               rounded="lg"
               size="small"
               variant="text"
@@ -101,12 +87,13 @@
         </div>
 
         <v-btn
-          color="primary"
+          border
+          color="surface-light"
           :disabled="columns.length === 0"
           prepend-icon="mdi-plus"
           rounded="lg"
           size="small"
-          variant="text"
+          variant="flat"
           @click="addCondition"
         >Add condition</v-btn>
       </v-card-text>
@@ -114,7 +101,15 @@
       <v-divider />
 
       <v-card-actions class="px-3 py-2">
-        <v-btn rounded="lg" size="small" @click="clearFilters">Clear filters</v-btn>
+        <v-btn
+          border
+          color="surface-light"
+          rounded="lg"
+          size="small"
+          variant="flat"
+          @click="clearFilters"
+        >Clear filters</v-btn>
+
         <v-spacer />
 
         <v-btn
@@ -135,7 +130,7 @@
   import type { RecordColumn, RecordFilter } from '@/utils/AAS/RecordTableUtils'
   import { recordColumnKind, recordFilterError } from '@/utils/AAS/RecordTableUtils'
 
-  const props = defineProps<{ columns: RecordColumn[], filters: RecordFilter[], compact?: boolean }>()
+  const props = defineProps<{ columns: RecordColumn[], filters: RecordFilter[] }>()
   const emit = defineEmits<{ apply: [filters: RecordFilter[]] }>()
   const open = ref(false)
   const draft = ref<RecordFilter[]>([])

@@ -118,10 +118,7 @@ SPDX-License-Identifier: MIT
         <v-list class="px-4 pt-0 pb-5" nav>
           <!-- SubmodelELement Representation for different modelTypes -->
           <template v-if="invocationResult">
-            <v-alert class="mt-4" density="compact" type="info" variant="tonal">
-              Result of the last invocation ({{ invocationResult.completedAt }}).
-              Temporary, read-only result; the stored definition is unchanged. Cleared on browser reload.
-            </v-alert>
+            <OperationResultNotice class="mt-4" :completed-at="invocationResult.completedAt" read-only />
 
             <OperationResultValue :element="invocationResult.element" :operation-path="submodelElementData.persistence.operationPath" />
           </template>

@@ -119,14 +119,14 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
       global: {
         plugins: [pinia],
         stubs: {
-          'v-container': slotStub, 'v-card': slotStub, 'v-list': slotStub, 'v-alert': slotStub,
+          'v-container': slotStub, 'v-card': slotStub, 'v-list': slotStub, 'v-icon': true,
           'v-divider': true, 'IdentificationElement': true, 'LastSync': true,
           'OperationResultValue': true,
         },
       },
     })
     await flushPromises()
-    expect(wrapper.text()).toContain('Result of the last invocation')
+    expect(wrapper.text()).toContain('Last run')
     expect(wrapper.findComponent(OperationResultValue).props('element').value).toEqual([{ modelType: 'Property', idShort: 'Temperature', value: '20.5', valueType: 'xs:double' }])
     expect(mocks.selectedNode.value).toEqual([])
     expect(mocks.mutateOperation).not.toHaveBeenCalled()

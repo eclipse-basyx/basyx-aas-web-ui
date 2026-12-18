@@ -256,14 +256,17 @@ the Record semantic ID or `Record` as the metadata collection name.
 - **Columns** selects the visible columns; at least one stays visible. These
   settings are temporary and reset when the table is recreated or its schema changes.
 - Column headers support sorting (including keyboard Enter). Numeric values are
-  right-aligned, units appear below the name and types appear below the table.
-  Timestamp strings are preserved; the first date-time column is initially sorted ascending.
+  right-aligned. Units appear beside column names and field types appear below
+  the table. The first date-time column starts in ascending order. Timestamps
+  retain their original timezone offsets.
 - **Export CSV** offers all loaded rows, filtered rows or the current page, with
   visible or all columns and optional headers. Exports follow the current sort,
   use comma-separated UTF-8 with BOM and CRLF, and quote cell contents. Text that
   could be interpreted as a spreadsheet formula is prefixed with an apostrophe.
 - Search, filter and sort changes reset pagination to the first page. The title
-  badge counts all loaded records; the footer counts the matching rows.
+  badge shows the total number of loaded records. With a search or filter
+  active, the count above the table shows how many match. Pagination controls
+  appear when more than 10 records match.
 
 Check the service and actual synchronous/asynchronous AAS invocation with Node 24:
 

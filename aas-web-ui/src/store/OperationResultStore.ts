@@ -98,8 +98,9 @@ export const useOperationResultStore = defineStore('operationResults', () => {
     if (!previous) {
       return
     }
-    sessionGeneration.value += 1
+    // Mounted operations synchronously restore their definition when the generation changes.
     snapshots.value = {}
+    sessionGeneration.value += 1
   }, { flush: 'sync' })
 
   function remember (

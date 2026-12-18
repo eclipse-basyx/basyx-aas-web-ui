@@ -7,7 +7,19 @@ import { isElement, isSubmodel, routeBackend, useTestInfrastructure } from '../b
 import { openTimeSeriesElement, selectTreeNode } from '../treeNavigation'
 
 test.beforeEach(async ({ page }) => {
-  const operation = { modelType: 'Operation', idShort: 'ReadRecords', inputVariables: [], outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }], inoutputVariables: [] }
+  const operation = {
+    modelType: 'Operation',
+    idShort: 'ReadRecords',
+    inputVariables: [{ value: {
+      modelType: 'Range',
+      idShort: 'Timespan',
+      valueType: 'xs:dateTime',
+      min: '2026-11-24T09:00:00Z',
+      max: '2026-11-24T12:00:00+01:00',
+    } }],
+    outputVariables: [{ value: { modelType: 'SubmodelElementCollection', idShort: 'Records', value: [] } }],
+    inoutputVariables: [],
+  }
   await useTestInfrastructure(page)
   await routeBackend(page, isSubmodel, async route => {
     const response = await route.fetch()
@@ -43,10 +55,12 @@ test('ReadRecords results survive tree navigation and paginate without persisten
   }))
   await openTimeSeriesElement(page, 'ReadRecords')
   await expect(page).toHaveURL(/ReadRecords/)
+  await expect(page.getByText('2026-11-24T09:00:00Z', { exact: true })).toBeVisible()
+  await expect(page.getByText('2026-11-24T12:00:00+01:00', { exact: true })).toBeVisible()
   // Before the first invocation, show the compact definition summary instead of an empty result table.
   await expect(page.getByText('No records returned.', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await page.getByRole('button', { name: 'Execute', exact: true }).click()
 
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'Temperature', exact: true })).toBeVisible()
@@ -68,7 +82,8 @@ test('ReadRecords results survive tree navigation and paginate without persisten
 
   await page.getByRole('textbox', { name: 'Search records', exact: true }).fill('Record25')
   await expect(rows).toHaveCount(1)
-  await expect(page.getByText('1–1 of 1 records', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 of 25 records match.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Next page', exact: true })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Search records', exact: true }).fill('')
   await expect(rows).toHaveCount(10)
   await page.getByRole('textbox', { name: 'Search records', exact: true }).fill('not-a-record')
@@ -151,7 +166,7 @@ test('sparse metric records keep the column table and export empty cells for mis
   }))
   await openTimeSeriesElement(page, 'ReadRecords')
   await expect(page).toHaveURL(/ReadRecords/)
-  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect(page.getByLabel('Records (25)', { exact: true })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'node_load1', exact: true })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'node_network_transmit_bytes_rate5m', exact: true })).toBeVisible()
@@ -166,7 +181,7 @@ test('sparse metric records keep the column table and export empty cells for mis
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   await page.getByRole('radio', { name: 'Filtered records (1)', exact: true }).check()
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export 1 records', exact: true }).click()
+  await page.getByRole('button', { name: 'Export 1 record', exact: true }).click()
   const stream = await (await downloadPromise).createReadStream()
   const chunks: Buffer[] = []
   for await (const chunk of stream) {
@@ -178,17 +193,19 @@ test('sparse metric records keep the column table and export empty cells for mis
 })
 
 test('pagination keeps Previous and Next usable in narrow result panels', async ({ page }) => {
+  const title = 'Temperature and humidity measurements across all production lines'
   const field = { modelType: 'Property', idShort: 'Temperature', valueType: 'xs:double' }
   await routeBackend(page, isElement('Metadata'), route => route.fulfill({ status: 404, json: {} }))
   await routeBackend(page, isElement('ReadRecords', '/invoke'), route => route.fulfill({
     json: { executionState: 'Completed', success: true, outputArguments: [{ value: {
-      modelType: 'SubmodelElementCollection', idShort: 'Records',
+      modelType: 'SubmodelElementCollection', idShort: 'Records', displayName: [{ language: 'en', text: title }],
       value: Array.from({ length: 125 }, (_, index) => ({ modelType: 'SubmodelElementCollection', idShort: `Record${index + 1}`, value: [{ ...field, value: String(index) }] })),
     } }] },
   }))
   await openTimeSeriesElement(page, 'ReadRecords')
-  await page.getByRole('button', { name: 'execute', exact: true }).click()
-  await expect(page.getByLabel('Records (125)', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Execute', exact: true }).click()
+  const heading = page.getByLabel(`${title} (125)`, { exact: true })
+  await expect(heading).toBeVisible()
   const panel = page.locator('.operation-records')
   for (const width of [320, 328, 700]) {
     await panel.evaluate((element, value) => {
@@ -196,6 +213,8 @@ test('pagination keeps Previous and Next usable in narrow result panels', async 
     }, width)
     await expect(page.getByRole('button', { name: 'First page' })).toHaveCount(width < 480 ? 0 : 1)
     const bounds = (await panel.boundingBox())!
+    await heading.scrollIntoViewIfNeeded()
+    await expect(heading.getByText('125', { exact: true })).toBeInViewport({ ratio: 1 })
     for (const name of ['Previous page', 'Next page']) {
       const button = page.getByRole('button', { name, exact: true })
       await expect(button).toBeVisible()
@@ -250,15 +269,15 @@ test('Clear cancels a slow invocation so its late response does not reappear in 
   const url = new URL(page.url())
   url.pathname = url.pathname.replace('aasviewer', 'aaseditor')
   await page.goto(url.toString(), { waitUntil: 'networkidle' })
-  await expect(page.getByRole('button', { name: 'clear', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Clear', exact: true })).toBeVisible()
 
-  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await invokeStartedPromise
-  await page.getByRole('button', { name: 'clear', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
 
   releaseInvoke()
   await invokeFulfilledPromise
-  await expect(page.getByText(/Result of the last invocation/)).toHaveCount(0)
+  await expect(page.getByText(/Last run/)).toHaveCount(0)
   await expect(page.getByLabel('Records (1)', { exact: true })).toHaveCount(0)
 
   await page.getByText('[0] Records', { exact: true }).click()
@@ -286,7 +305,7 @@ test('toolbar actions stay grouped and filter actions stay visible with two cond
 
   await page.setViewportSize({ width: 1366, height: 768 })
   await openTimeSeriesElement(page, 'ReadRecords')
-  await page.getByRole('button', { name: 'execute', exact: true }).click()
+  await page.getByRole('button', { name: 'Execute', exact: true }).click()
   await expect(page.getByLabel('Records (1)', { exact: true })).toBeVisible()
 
   // Supporting typography uses text-body-small (12px) and header-props applies bg-surface-light + aria-label.
@@ -302,11 +321,13 @@ test('toolbar actions stay grouped and filter actions stay visible with two cond
     await panel.evaluate((el, value) => {
       (el as HTMLElement).style.width = `${value}px`
     }, width)
-    const filterBox = (await page.getByRole('button', { name: 'Filter', exact: true }).boundingBox())!
-    const columnsBox = (await page.getByRole('button', { name: 'Columns', exact: true }).boundingBox())!
-    const exportBox = (await page.getByRole('button', { name: 'Export CSV', exact: true }).boundingBox())!
-    expect(Math.abs(filterBox.y - columnsBox.y)).toBeLessThan(2)
-    expect(Math.abs(columnsBox.y - exportBox.y)).toBeLessThan(2)
+    await expect.poll(async () => {
+      const positions = await Promise.all(['Filter', 'Columns', 'Export CSV'].map(async name => {
+        const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+        return box?.y ?? Number.NaN
+      }))
+      return Math.max(...positions) - Math.min(...positions)
+    }).toBeLessThan(2)
   }
 
   // With two conditions and an impossible calendar date validation error, Clear & Apply remain inside the 768px viewport.
@@ -328,4 +349,11 @@ test('toolbar actions stay grouped and filter actions stay visible with two cond
     expect(box.y + box.height).toBeLessThanOrEqual(768)
   }
   await expect(page.getByRole('button', { name: 'Apply filters', exact: true })).toBeDisabled()
+
+  // Resizing the split view must not discard the open filter draft.
+  await panel.evaluate(el => {
+    (el as HTMLElement).style.width = '705px'
+  })
+  await expect(page.getByRole('textbox', { name: 'Value 1', exact: true })).toHaveValue('2026-02-29T00:00:00Z')
+  await expect(page.getByRole('textbox', { name: 'Value 2', exact: true })).toBeVisible()
 })

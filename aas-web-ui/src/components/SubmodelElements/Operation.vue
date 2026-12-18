@@ -7,16 +7,7 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-card v-if="localOperationObject" class="mt-4" color="elevatedCard">
-      <v-alert
-        v-if="lastInvocation"
-        class="ma-3"
-        density="compact"
-        type="info"
-        variant="tonal"
-      >
-        Result of the last invocation ({{ lastInvocation.completedAt }}).
-        Temporary result; the stored definition is unchanged. Cleared on browser reload.
-      </v-alert>
+      <OperationResultNotice v-if="lastInvocation" class="px-3 pt-3" :completed-at="lastInvocation.completedAt" />
 
       <!-- Operation with Variable(s) -->
       <v-list
@@ -75,6 +66,11 @@ SPDX-License-Identifier: MIT
                 "
               />
 
+              <Range
+                v-else-if="variable.value.modelType === 'Range' && variable.value.valueType === 'xs:dateTime'"
+                :range-object="variable.value"
+              />
+
               <OperationResultValue
                 v-else-if="
                   variableType.type !== 'inputVariables'
@@ -106,39 +102,40 @@ SPDX-License-Identifier: MIT
 
       <v-divider />
       <!-- Action Buttons for the Operation -->
-      <v-list v-if="invocationAvailable" class="bg-elevatedCard pa-0" nav>
-        <v-list-item>
-          <template #append>
-            <v-switch
-              v-model="invokeAsynchronously"
-              class="mr-3"
-              color="primary"
-              density="compact"
-              :disabled="loading"
-              hide-details
-              label="Run asynchronously"
-              title="Run in the background and poll for the result"
-            />
-            <!-- Clear-Button -->
-            <v-btn
-              v-if="isEditable"
-              class="mr-3"
-              color="primary"
-              size="small"
-              variant="outlined"
-              @click="clearFields()"
-            >clear</v-btn>
-            <!-- Execute-Button -->
-            <v-btn
-              class="text-buttonText"
-              color="primary"
-              :loading="loading"
-              size="small"
-              @click="executeOperation()"
-            >execute</v-btn>
-          </template>
-        </v-list-item>
-      </v-list>
+      <v-card-actions v-if="invocationAvailable" class="flex-wrap justify-end ga-2 pa-2">
+        <v-switch
+          v-model="invokeAsynchronously"
+          class="flex-grow-0"
+          color="primary"
+          density="compact"
+          :disabled="loading"
+          hide-details
+          label="Run asynchronously"
+          title="Run in the background and poll for the result"
+        />
+
+        <div class="d-flex ga-2">
+          <v-btn
+            v-if="isEditable"
+            border
+            color="surface-light"
+            rounded="lg"
+            size="small"
+            variant="flat"
+            @click="clearFields()"
+          >Clear</v-btn>
+
+          <v-btn
+            class="text-buttonText"
+            color="primary"
+            :loading="loading"
+            rounded="lg"
+            size="small"
+            variant="flat"
+            @click="executeOperation()"
+          >Execute</v-btn>
+        </div>
+      </v-card-actions>
 
       <v-alert
         v-else
@@ -259,21 +256,12 @@ SPDX-License-Identifier: MIT
   function clearFields (): void {
     cancelInvocation()
     operationResultStore.forget(props.operationObject.path)
-    if (localOperationObject.value.inputVariables) {
-      for (const variable of localOperationObject.value.inputVariables) {
-        variable.value.value = null
-      }
-    }
-
-    if (localOperationObject.value.inoutputVariables) {
-      for (const variable of localOperationObject.value.inoutputVariables) {
-        variable.value.value = null
-      }
-    }
-
-    if (localOperationObject.value.outputVariables) {
-      for (const variable of localOperationObject.value.outputVariables) {
-        variable.value.value = null
+    initOperation()
+    for (const { type } of variableTypes.value) {
+      for (const { value } of localOperationObject.value[type]) {
+        if (value.modelType === 'Property' || value.modelType === 'ReferenceElement') {
+          value.value = null
+        }
       }
     }
   }

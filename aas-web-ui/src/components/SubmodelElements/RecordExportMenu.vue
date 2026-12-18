@@ -2,37 +2,24 @@
 <!-- SPDX-License-Identifier: MIT -->
 
 <template>
-  <v-menu v-model="open" :close-on-content-click="false" location="bottom end" max-width="400">
+  <v-menu v-model="open" :close-on-content-click="false" location="bottom end" width="360">
     <template #activator="{ props: menuProps }">
-      <v-tooltip v-if="compact" text="Export CSV">
-        <template #activator="{ props: tooltipProps }">
-          <v-btn
-            v-bind="{ ...menuProps, ...tooltipProps }"
-            aria-label="Export CSV"
-            icon="mdi-download"
-            size="small"
-            variant="text"
-          />
-        </template>
-      </v-tooltip>
-
       <v-btn
-        v-else
         v-bind="menuProps"
-        border
-        color="surface-light"
-        prepend-icon="mdi-download"
-        rounded="lg"
+        aria-label="Export CSV"
+        icon
         size="small"
-        variant="flat"
-      >Export CSV</v-btn>
+        variant="text"
+      >
+        <v-icon icon="mdi-download" />
+        <v-tooltip activator="parent" text="Export CSV" />
+      </v-btn>
     </template>
 
     <v-sheet
       border
       class="d-flex flex-column"
       max-height="min(70vh, 520px)"
-      min-width="300"
       rounded="lg"
     >
       <div class="d-flex align-center justify-space-between px-4 py-2 bg-cardHeader">
@@ -83,25 +70,33 @@
         />
 
         <v-checkbox v-model="includeHeaders" density="compact" hide-details label="Include column headers" />
-        <p class="text-body-small text-medium-emphasis mt-2 mb-0" role="status">{{ selectedRows.length }} records · {{ selectedColumns.length }} columns · UTF-8 · Comma-separated</p>
+        <p class="text-body-small text-medium-emphasis mt-2 mb-0" role="status">{{ recordCount }} · {{ selectedColumns.length }} {{ selectedColumns.length === 1 ? 'column' : 'columns' }} · UTF-8 · Comma-separated</p>
       </v-card-text>
 
       <v-divider />
 
       <v-card-actions class="px-3 py-2">
-        <v-btn rounded="lg" size="small" @click="open = false">Cancel</v-btn>
+        <v-btn
+          border
+          color="surface-light"
+          rounded="lg"
+          size="small"
+          variant="flat"
+          @click="open = false"
+        >Cancel</v-btn>
+
         <v-spacer />
 
         <v-btn
           class="text-buttonText"
           color="primary"
-          :disabled="!filename.trim() || selectedColumns.length === 0"
+          :disabled="!filename.trim() || selectedColumns.length === 0 || selectedRows.length === 0"
           prepend-icon="mdi-download"
           rounded="lg"
           size="small"
           variant="flat"
           @click="download"
-        >Export {{ selectedRows.length }} records</v-btn>
+        >Export {{ recordCount }}</v-btn>
       </v-card-actions>
     </v-sheet>
   </v-menu>
@@ -118,7 +113,6 @@
     columns: RecordColumn[]
     visibleColumns: RecordColumn[]
     hasActiveFilter?: boolean
-    compact?: boolean
   }>()
   const open = ref(false)
   const filename = ref('records.csv')
@@ -127,6 +121,7 @@
   const columnScope = ref('visible')
   const includeHeaders = ref(true)
   const selectedRows = computed(() => scope.value === 'page' ? props.pageRows : (scope.value === 'filtered' ? props.filteredRows : props.allRows))
+  const recordCount = computed(() => selectedRows.value.length === 1 ? '1 record' : `${selectedRows.value.length} records`)
   const selectedColumns = computed(() => columnScope.value === 'visible' ? props.visibleColumns : props.columns)
 
   watch(open, isOpen => {
