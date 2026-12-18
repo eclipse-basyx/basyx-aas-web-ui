@@ -15,6 +15,7 @@ SPDX-License-Identifier: MIT
       item-value="value"
       :items="localeOptions"
       :label="t('settings.language.label')"
+      :menu-props="{ contentProps: { lang: locale } }"
       :model-value="locale"
       variant="outlined"
       @update:model-value="changeLocale"

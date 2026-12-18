@@ -8,6 +8,7 @@ import InfrastructureSelector from '@/components/AppNavigation/Settings/Infrastr
 import { i18n } from '@/i18n'
 
 const mocks = vi.hoisted(() => ({
+  endpointConfigAvailable: true,
   events: [] as string[],
   dispatchUrlQuery: vi.fn(),
   dispatchRouteTransition: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock('vue-router', () => ({
 
 vi.mock('@/store/EnvironmentStore', () => ({
   useEnvStore: () => ({
-    getEndpointConfigAvailable: false,
+    getEndpointConfigAvailable: mocks.endpointConfigAvailable,
   }),
 }))
 
@@ -83,16 +84,22 @@ describe('InfrastructureSelector', () => {
           'v-list-subheader': true,
           'v-select': {
             emits: ['update:modelValue'],
-            template: '<button data-testid="select-infrastructure" @click="$emit(\'update:modelValue\', \'infra-2\')"><slot /></button>',
+            props: ['menuProps'],
+            template: '<button data-testid="select-infrastructure" :data-menu-lang="menuProps.contentProps.lang" @click="$emit(\'update:modelValue\', \'infra-2\')"><slot name="append" /></button>',
           },
           'v-icon': true,
-          'v-btn': true,
-          'v-tooltip': true,
+          'v-btn': { template: '<button><slot /></button>' },
+          'v-tooltip': {
+            props: ['contentProps'],
+            template: '<span data-testid="infrastructure-tooltip" :data-lang="contentProps.lang" />',
+          },
         },
       },
     })
 
     expect(wrapper.attributes('lang')).toBe('en')
+    expect(wrapper.get('[data-testid="select-infrastructure"]').attributes('data-menu-lang')).toBe('en')
+    expect(wrapper.get('[data-testid="infrastructure-tooltip"]').attributes('data-lang')).toBe('en')
 
     await wrapper.get('[data-testid="select-infrastructure"]').trigger('click')
     await flushPromises()

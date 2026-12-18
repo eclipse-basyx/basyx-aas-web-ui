@@ -16,6 +16,7 @@ SPDX-License-Identifier: MIT
       item-value="id"
       :items="infrastructureItems"
       :label="t('navigation.infrastructure.select')"
+      :menu-props="{ contentProps: { lang: locale } }"
       variant="outlined"
       @update:model-value="onInfrastructureChange"
     >
@@ -35,6 +36,7 @@ SPDX-License-Identifier: MIT
 
           <v-tooltip
             activator="parent"
+            :content-props="{ lang: locale }"
             location="bottom"
             :text="t('navigation.infrastructure.manage')"
           />
