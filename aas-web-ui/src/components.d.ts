@@ -105,6 +105,7 @@ declare module 'vue' {
     JSONArrayProperty: typeof import('./components/Plugins/SubmodelElements/JSONArrayProperty.vue')['default']
     JsonInsert: typeof import('./components/EditorComponents/JsonInsert.vue')['default']
     JSONPreview: typeof import('./components/Plugins/JSONPreview.vue')['default']
+    LanguageSwitch: typeof import('./components/AppNavigation/Settings/LanguageSwitch.vue')['default']
     LastSync: typeof import('./components/UIComponents/LastSync.vue')['default']
     ListForm: typeof import('./components/EditorComponents/SubmodelElements/ListForm.vue')['default']
     MainMenu: typeof import('./components/AppNavigation/MainMenu.vue')['default']
