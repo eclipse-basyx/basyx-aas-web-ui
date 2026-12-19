@@ -968,6 +968,7 @@ SPDX-License-Identifier: MIT
   function resetEdcSessionState (): void {
     edcTransferProcessIds.value = {}
     edcSubmodels.value = {}
+    edcDtrAssetId.value = ''
   }
 
   function prepareEdcPartnerChange (): void {
@@ -980,7 +981,6 @@ SPDX-License-Identifier: MIT
     resetEdcSessionState()
     runtimePartnerLoaded.value = false
     edcPartnerReady.value = false
-    edcDtrAssetId.value = ''
     descriptors.value = []
     selectedDescriptorId.value = ''
     selectedDescriptorFallback.value = null

@@ -33,7 +33,8 @@ const descriptors = [
   },
 ]
 
-const mockState = vi.hoisted(() => ({
+// Reactive, so a test can switch the selected infrastructure of a mounted CatenaXplorer
+const mockState = await vi.hoisted(async () => (await import('vue')).reactive({
   allowEditing: true,
   failureDetails: undefined as string | undefined,
   failureStatus: undefined as number | undefined,
@@ -359,5 +360,20 @@ describe('CatenaXplorer business partner from the URL', () => {
       dtrAssetId: 'dtr-2',
     }))
     expect(mockDeps.routerReplace).toHaveBeenCalledWith({ query: { other: 'kept' } })
+  })
+
+  it('forgets the Digital Twin Registry of the linked partner when the infrastructure changes', async () => {
+    await createWrapper()
+    mockRouteState.route.query = {}
+    mockState.selectedInfrastructure = {
+      id: 'other-edc',
+      template: 'catena-x',
+      catenaX: { accessMode: 'edc', edc: { proxyId: 'other-proxy', defaultPartnerId: 'default', partners } },
+    }
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith('other-proxy', expect.not.objectContaining({
+      dtrAssetId: expect.anything(),
+    }))
   })
 })
