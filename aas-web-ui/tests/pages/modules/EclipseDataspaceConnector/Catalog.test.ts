@@ -35,6 +35,10 @@ vi.mock('@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute', 
   }),
 }))
 
+vi.mock('@/composables/ModuleHandling', () => ({
+  useModuleHandling: () => ({ getModuleRouteLocation: () => undefined }),
+}))
+
 vi.mock('@/composables/ClipboardUtil', () => ({
   useClipboardUtil: () => ({ copyToClipboard: vi.fn() }),
 }))

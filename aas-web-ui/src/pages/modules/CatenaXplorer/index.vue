@@ -234,6 +234,8 @@ SPDX-License-Identifier: MIT
 
   const descriptorEndpointQueryParam = 'descriptor'
   const legacyDescriptorIdQueryParam = 'descriptorId'
+  // Business partner and Digital Twin Registry to open, e.g. from the catalog of the EDC module
+  const partnerQueryParams = ['counterPartyId', 'counterPartyAddress', 'dtrAssetId']
   const descriptorPageLimit = 100
   const defaultAssetIdName = 'manufacturerPartId'
   const edcDtrAssetKey = 'DigitalTwinRegistry'
@@ -298,6 +300,7 @@ SPDX-License-Identifier: MIT
   const selectedEdcPartnerId = ref('')
   const edcCounterPartyId = ref('')
   const edcCounterPartyAddress = ref('')
+  const edcDtrAssetId = ref('') // Empty for the first Digital Twin Registry in the catalog of the partner
   const runtimePartnerLoaded = ref(false)
   const edcPartnerReady = ref(false)
   const savePartnerDialog = ref(false)
@@ -367,6 +370,7 @@ SPDX-License-Identifier: MIT
       assetIdValue.value,
       getEdcTransferProcessId(edcDtrAssetKey, edcCounterPartyAddress.value),
       curlAuthorizationHeader.value,
+      edcDtrAssetId.value,
     )
   })
   const descriptorCurlNote = computed(() => {
@@ -381,7 +385,7 @@ SPDX-License-Identifier: MIT
   onMounted(() => {
     selectedDescriptorId.value = getRouteDescriptorId()
     loadRecentEdcPartners()
-    selectDefaultEdcPartner()
+    selectRouteOrDefaultEdcPartner()
     reloadDescriptors()
   })
 
@@ -428,7 +432,7 @@ SPDX-License-Identifier: MIT
       edcPartnerReady.value = false
       runtimePartnerLoaded.value = false
       loadRecentEdcPartners()
-      selectDefaultEdcPartner()
+      selectRouteOrDefaultEdcPartner()
       selectedDescriptorId.value = getRouteDescriptorId()
       reloadDescriptors()
     },
@@ -909,6 +913,7 @@ SPDX-License-Identifier: MIT
   function buildEdcDescriptorRequest (): {
     counterPartyId: string
     counterPartyAddress: string
+    dtrAssetId?: string
   } | null {
     if (!isDescriptorSourceConfigured()) {
       return null
@@ -917,6 +922,7 @@ SPDX-License-Identifier: MIT
     return {
       counterPartyId: edcCounterPartyId.value.trim(),
       counterPartyAddress: edcCounterPartyAddress.value.trim(),
+      ...(edcDtrAssetId.value ? { dtrAssetId: edcDtrAssetId.value } : {}),
     }
   }
 
@@ -974,6 +980,7 @@ SPDX-License-Identifier: MIT
     resetEdcSessionState()
     runtimePartnerLoaded.value = false
     edcPartnerReady.value = false
+    edcDtrAssetId.value = ''
     descriptors.value = []
     selectedDescriptorId.value = ''
     selectedDescriptorFallback.value = null
@@ -1005,6 +1012,39 @@ SPDX-License-Identifier: MIT
       forgetRecentCatenaXPartner(proxyId, partner)
     }
     edcRecentPartners.value = getRecentCatenaXPartners(proxyId)
+  }
+
+  function selectRouteOrDefaultEdcPartner (): void {
+    if (!selectRouteEdcPartner()) {
+      selectDefaultEdcPartner()
+    }
+  }
+
+  // Selects the business partner and Digital Twin Registry given in the URL and removes them from it,
+  // so a later reload keeps the partner selected in the UI. Without EDC access the URL keeps them for later.
+  function selectRouteEdcPartner (): boolean {
+    const [counterPartyId, counterPartyAddress, dtrAssetId] = partnerQueryParams.map(param => getRouteQueryString(param))
+    if (!isEdcAccessMode.value || counterPartyId === '' || counterPartyAddress === '') {
+      return false
+    }
+
+    const partnerKey = getCatenaXPartnerKey({ counterPartyId, counterPartyAddress })
+    // An unknown partner is used like one entered by hand
+    selectedEdcPartnerId.value = edcPartnerOptions.value
+      .find(partner => getCatenaXPartnerKey(partner) === partnerKey)
+      ?.id ?? ''
+    edcCounterPartyId.value = counterPartyId
+    edcCounterPartyAddress.value = counterPartyAddress
+    edcDtrAssetId.value = dtrAssetId
+
+    const query = { ...route.query }
+    for (const param of partnerQueryParams) {
+      delete query[param]
+    }
+    router.replace({ query }).catch(error => {
+      console.warn(error)
+    })
+    return true
   }
 
   function selectDefaultEdcPartner (): void {

@@ -385,8 +385,12 @@ function buildAssetIdQuerySpec (assetId: string): Record<string, unknown> {
   }
 }
 
-export function extractDigitalTwinRegistryOffer (catalog: unknown): DigitalTwinRegistryOffer {
+/**
+ * Returns the offer of the Digital Twin Registry with the given asset ID, or without one of the first Digital Twin Registry.
+ */
+export function extractDigitalTwinRegistryOffer (catalog: unknown, assetId?: string): DigitalTwinRegistryOffer {
   return extractCatalogDatasetOffer(catalog, {
+    assetId,
     datasetTypeId: dtrTaxonomyId,
     missingDatasetMessage: 'Catalog did not contain a Digital Twin Registry dataset',
     missingAssetIdMessage: 'Digital Twin Registry dataset did not include an asset ID',
@@ -820,14 +824,16 @@ async function ensureDtrAccess (
     throw createHttpError('counterPartyAddress is required for EDC DTR access', 400)
   }
 
+  // The catalog request of an asset ID requests only its dataset
+  const dtrAssetId = trimString(request.dtrAssetId)
   return negotiateCatalogOffer(
     proxy,
     {
       counterPartyId,
       counterPartyAddress,
-      querySpec: buildDigitalTwinRegistryQuerySpec(),
+      ...(dtrAssetId ? { assetId: dtrAssetId } : { querySpec: buildDigitalTwinRegistryQuerySpec() }),
     },
-    extractDigitalTwinRegistryOffer,
+    catalog => extractDigitalTwinRegistryOffer(catalog, dtrAssetId),
     options,
   )
 }
