@@ -15,7 +15,9 @@ This way, you can create reusable components that can be used in multiple module
 ## Removing a Module
 
 To remove a module, delete its folder in this directory (e.g. `src/pages/modules/MyModule/`) and its test folder
-(e.g. `tests/pages/modules/MyModule/`). The router finds modules at build time, so no other file needs a change.
+(e.g. `tests/pages/modules/MyModule/`). For a single-file module, delete `MyModule.vue`, its `MyModule.routes.ts`
+if there is one, and its test `tests/pages/modules/MyModule.test.ts`. The router finds modules at build time, so no
+other file needs a change.
 
 To keep it that way, the ESLint rule `basyx/no-cross-module-imports` allows imports from a module only within that
 module and its test folder. Code shared by several modules or used by the core belongs outside `src/pages/modules/`,
