@@ -295,7 +295,11 @@ describe('EDC BFF request helpers', () => {
     })
   })
 
-  it('negotiates EDR access, polls until available, and fetches DTR descriptors', async () => {
+  // Without an asset ID the catalog is filtered by the DTR type and the first DTR is negotiated
+  it.each([
+    { dtrAssetId: undefined, catalogFilter: { operator: 'like', operandRight: '%https://w3id.org/catenax/taxonomy#DigitalTwinRegistry%' } },
+    { dtrAssetId: 'dtr-asset', catalogFilter: { operator: '=', operandRight: 'dtr-asset' } },
+  ])('negotiates EDR access, polls until available, and fetches DTR descriptors (dtrAssetId: $dtrAssetId)', async ({ dtrAssetId, catalogFilter }) => {
     const proxy = createProxyConfig()
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const urlString = String(url)
@@ -350,12 +354,17 @@ describe('EDC BFF request helpers', () => {
     const result = await fetchDtrShellDescriptors(proxy, {
       counterPartyId: 'TEST_PARTICIPANT_ID',
       counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      dtrAssetId,
       limit: 50,
     }, {
       fetchFn: fetchMock as typeof fetch,
       pollingIntervalMs: 0,
     })
 
+    const catalogCall = fetchMock.mock.calls.find(call => String(call[0]).endsWith('/management/v3/catalog/request'))
+    expect(JSON.parse(String(catalogCall?.[1]?.body)).querySpec.filterExpression).toEqual([
+      expect.objectContaining(catalogFilter),
+    ])
     expect(result.data).toEqual({ result: [{ id: 'aas-1' }] })
     expect(result.metadata).toMatchObject({
       transferProcessId: 'transfer-1',

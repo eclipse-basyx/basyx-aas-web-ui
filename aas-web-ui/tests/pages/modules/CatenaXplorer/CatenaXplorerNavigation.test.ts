@@ -56,8 +56,10 @@ const mockDeps = vi.hoisted(() => ({
   consumeFailureStatus: vi.fn(),
   dispatchSnackbar: vi.fn(),
   fetchAasDescriptorListPage: vi.fn(),
+  fetchDtrShellDescriptors: vi.fn(),
   fetchSm: vi.fn(),
   routerPush: vi.fn(),
+  routerReplace: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
@@ -65,6 +67,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({
     currentRoute: mockRouteState.currentRoute,
     push: mockDeps.routerPush,
+    replace: mockDeps.routerReplace,
   }),
 }))
 
@@ -89,7 +92,7 @@ vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
   useCatenaXEdcClient: () => ({
     consumeLastRequestFailureDetails: vi.fn(),
     fetchDtrShellDescriptorById: vi.fn(),
-    fetchDtrShellDescriptors: vi.fn(),
+    fetchDtrShellDescriptors: mockDeps.fetchDtrShellDescriptors,
     fetchSubmodel: vi.fn(),
   }),
 }))
@@ -321,5 +324,40 @@ describe('CatenaXplorer direct Submodel navigation', () => {
     await flushPromises()
 
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+})
+
+describe('CatenaXplorer business partner from the URL', () => {
+  const partners = [
+    { id: 'default', name: 'Default', counterPartyId: 'did:web:default', counterPartyAddress: 'https://default.test/api/v1/dsp' },
+    { id: 'linked', name: 'Linked', counterPartyId: 'did:web:linked', counterPartyAddress: 'https://linked.test/api/v1/dsp' },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockState.selectedInfrastructure = {
+      id: 'catena-x-edc',
+      template: 'catena-x',
+      catenaX: { accessMode: 'edc', edc: { proxyId: 'test-proxy', defaultPartnerId: 'default', partners } },
+    }
+    mockRouteState.route.query = {
+      counterPartyId: 'did:web:linked',
+      counterPartyAddress: 'https://linked.test/api/v1/dsp',
+      dtrAssetId: 'dtr-2',
+      other: 'kept',
+    }
+    mockDeps.fetchDtrShellDescriptors.mockResolvedValue({ data: { result: descriptors }, edc: {} })
+    mockDeps.routerReplace.mockResolvedValue(undefined)
+  })
+
+  it('loads the Digital Twin Registry of the linked partner and removes the partner from the URL', async () => {
+    await createWrapper()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('test-proxy', expect.objectContaining({
+      counterPartyId: 'did:web:linked',
+      counterPartyAddress: 'https://linked.test/api/v1/dsp',
+      dtrAssetId: 'dtr-2',
+    }))
+    expect(mockDeps.routerReplace).toHaveBeenCalledWith({ query: { other: 'kept' } })
   })
 })
