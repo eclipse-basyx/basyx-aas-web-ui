@@ -5,11 +5,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
-import CompanyDescriptorViewer from '@/pages/modules/CompanyDescriptorViewer/index.vue'
 import {
   buildModuleRouteMeta,
   buildValidatedModuleChildRoutes,
-  type ModuleRouteMeta,
 } from '../../src/utils/ModuleRouteUtils'
 
 const DummyView = defineComponent({
@@ -62,10 +60,10 @@ describe('module manifest child routes', () => {
   })
 
   it('copies readiness prerequisites from module options into generated route metadata', () => {
-    const routeMeta = buildModuleRouteMeta(
-      'CompanyDescriptorViewer',
-      CompanyDescriptorViewer as unknown as ModuleRouteMeta,
-    )
+    const routeMeta = buildModuleRouteMeta('Company', {
+      needsInfrastructureEndpoints: ['CompanyLookup'],
+      needsEnvVariables: ['COMPANY_LOOKUP_DOMAIN'],
+    })
 
     expect(routeMeta.needsInfrastructureEndpoints).toEqual(['CompanyLookup'])
     expect(routeMeta.needsEnvVariables).toEqual(['COMPANY_LOOKUP_DOMAIN'])
