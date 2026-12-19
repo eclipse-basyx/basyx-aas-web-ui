@@ -14,14 +14,16 @@ This way, you can create reusable components that can be used in multiple module
 
 ## Removing a Module
 
-To remove a module, delete its folder in this directory (e.g. `src/pages/modules/MyModule/`) and its test folder
-(e.g. `tests/pages/modules/MyModule/`). For a single-file module, delete `MyModule.vue`, its `MyModule.routes.ts`
-if there is one, and its test `tests/pages/modules/MyModule.test.ts`. The router finds modules at build time, so no
-other file needs a change.
+Delete the files for the module and rebuild the UI. For a module named `MyModule`, remove the following files if present.
 
-To keep it that way, the ESLint rule `basyx/no-cross-module-imports` allows imports from a module only within that
-module and its test folder. Code shared by several modules or used by the core belongs outside `src/pages/modules/`,
-e.g. in `src/components/` or `src/composables/`.
+- Delete `src/pages/modules/MyModule/` and `tests/pages/modules/MyModule/`. Keep module-specific Vitest
+  (`*.test.ts`) and Playwright (`*.pw.ts`) tests in that test directory.
+- For a top-level entry, also delete `src/pages/modules/MyModule.vue`, its optional sibling
+  `MyModule.routes.ts` and the matching flat test `tests/pages/modules/MyModule.test.ts`.
+
+The ESLint rule `basyx/no-cross-module-imports` checks static paths in alias (`@/`) and relative imports,
+dynamic imports and re-exports. Only the module and its tests may import its code. A flat test may import
+the matching top-level entry or manifest. Put shared code in `src/components/` or `src/composables/`.
 
 ## Module Visibility
 
@@ -36,9 +38,10 @@ defineOptions({
 });
 ```
 
-A module that relies on another module, e.g. to redirect to it, names that module in `needsModules`. It is then
-only available while the other module exists, so removing that module hides it as well. Only the existence counts,
-not whether the other module is available in the current state.
+List required modules by their case-sensitive route names in `needsModules`. Child routes inherit this list.
+The check only requires the routes to exist. Their current visibility and availability do not matter.
+If a required module is missing, the dependent module disappears from the menu. Opening its URL or
+configuring it as the start page falls back to the AAS Viewer.
 
 ```ts
 defineOptions({
@@ -72,8 +75,8 @@ const catenaXplorerLink = computed(() => getModuleRouteLocation('CatenaXplorer')
 <v-btn v-if="catenaXplorerLink" :to="catenaXplorerLink">Open CatenaXplorer</v-btn>
 ```
 
-The [Module Check](ModuleCheck.vue) module lists the availability and visibility of all `Test*` modules and their
-child routes; [TestChildRoutes](TestChildRoutes/routes.ts) shows a child route with its own requirements.
+The `ModuleCheck` module lists the availability and visibility of all `Test*` modules and their
+child routes; `TestChildRoutes` shows a child route with its own requirements.
 
 ## Optional Nested Module Routes
 

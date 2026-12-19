@@ -105,9 +105,11 @@ vi.mock('@/composables/Auth/OAuth2Auth', () => ({
   clearOAuth2AuthorizationCodeState: mockDeps.clearOAuth2AuthorizationCodeState,
 }))
 
-// A stand-in module, so the tests do not depend on the modules in src/pages/modules
+// Stand-in modules, so the tests do not depend on the modules in src/pages/modules
 vi.mock('@/utils/ModuleFiles', () => ({
   moduleFileRecords: {
+    '/src/pages/modules/Dependent.vue': async () => ({ default: { needsModules: ['AuthModule', 'Missing'] } }),
+    '/src/pages/modules/Installed.vue': async () => ({ default: { needsModules: ['AuthModule'] } }),
     '/src/pages/modules/AuthModule.vue': async () => ({ default: { needsAuthentication: true } }),
   },
   moduleFolderIndexFileRecords: {},
@@ -314,6 +316,21 @@ describe('OAuth2 callback routing', () => {
     await router.push('/')
 
     expect(router.currentRoute.value.name).toBe('AASViewer')
+  })
+
+  it.each([
+    ['/', 'Dependent', 'AASViewer'],
+    ['/modules/dependent', '', 'AASViewer'],
+    ['/', 'Installed', 'Installed'],
+  ])('checks module dependencies for %s with start page "%s"', async (path, startPage, expected) => {
+    mockDeps.envStore.getSingleAas = false
+    mockDeps.envStore.getStartPageRouteName = startPage
+    mockDeps.infrastructureStore.getHasAuthenticationCredentials = false
+    const router = await createAppRouter()
+
+    await router.push(path)
+
+    expect(router.currentRoute.value.name).toBe(expected)
   })
 
   it('rejects an issuer injected into the authorization response', async () => {

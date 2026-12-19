@@ -10,13 +10,17 @@ const sourceRoot = resolve(projectRoot, 'src')
 const sourceModuleRoot = resolve(sourceRoot, 'pages', 'modules')
 const testModuleRoot = resolve(projectRoot, 'tests', 'pages', 'modules')
 
+const flatModuleSuffix = /\.(?:vue|routes(?:\.ts)?)$/
+
 // Name of the module a path belongs to, e.g. QueryLanguage for QueryLanguage.routes.ts or QueryLanguage/index.vue
-function getModuleName (path, moduleRoot) {
-  const relativePath = relative(moduleRoot, path)
+function getModuleName (path) {
+  const relativePath = relative(sourceModuleRoot, path)
   if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) {
     return null
   }
-  return relativePath.split(sep, 1)[0].split('.', 1)[0]
+  return relativePath.includes(sep)
+    ? relativePath.split(sep, 1)[0]
+    : relativePath.replace(flatModuleSuffix, '')
 }
 
 function resolveImportPath (source, filename) {
@@ -41,17 +45,29 @@ const noCrossModuleImports = {
     },
   },
   create (context) {
-    const fileModule = getModuleName(context.filename, sourceModuleRoot) ?? getModuleName(context.filename, testModuleRoot)
+    const fileModule = getModuleName(context.filename)
+    const testPath = relative(testModuleRoot, context.filename)
 
     function checkSource (node) {
       const source = node.source
-      if (source?.type !== 'Literal' || typeof source.value !== 'string') {
+      const value = source?.type === 'TemplateLiteral' && source.expressions.length === 0
+        ? source.quasis[0].value.cooked
+        : source?.value
+      if (typeof value !== 'string') {
         return
       }
 
-      const importPath = resolveImportPath(source.value, context.filename)
-      const importModule = importPath && getModuleName(importPath, sourceModuleRoot)
-      if (importModule && importModule !== fileModule) {
+      const importPath = resolveImportPath(value.split('?', 1)[0], context.filename)
+      const importModule = importPath && getModuleName(importPath)
+      if (!importModule || importModule === fileModule || testPath.startsWith(importModule + sep)) {
+        return
+      }
+
+      // Only a single-file entry or its manifest can have a matching flat test.
+      const flatTest = testPath === `${importModule}.test.ts`
+        && dirname(importPath) === sourceModuleRoot
+        && flatModuleSuffix.test(importPath)
+      if (!flatTest) {
         context.report({ node: source, messageId: 'crossModuleImport', data: { module: importModule } })
       }
     }

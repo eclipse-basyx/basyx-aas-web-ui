@@ -963,6 +963,11 @@ export async function createAppRouter (): Promise<Router> {
       return { name: startRouteName, query: to.query, replace: true }
     }
 
+    // This also covers the configured start page after the Root redirect.
+    if (Array.isArray(to.meta.needsModules) && to.meta.needsModules.some(name => !findRouteByName(moduleRoutes, name))) {
+      return { name: 'AASViewer', query: to.query, replace: true }
+    }
+
     if (lacksRequiredAuthenticationCredentials(to.meta)) {
       showLoginRequiredSnackbar()
       return { name: 'AASViewer', replace: true }
