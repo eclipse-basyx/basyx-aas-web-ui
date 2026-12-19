@@ -183,7 +183,7 @@ SPDX-License-Identifier: MIT
 
           <Range
             v-else-if="submodelElementData.modelType === 'Range'"
-            :range-object="submodelElementData"
+            :range-object="rangeObjectForDisplay"
           />
 
           <Entity
@@ -257,6 +257,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { useRoute } from 'vue-router'
+  import { isDateTimeRange } from '@/components/SubmodelElements/DateTimeRange/timespan'
   import { useConceptDescriptionHandling } from '@/composables/AAS/ConceptDescriptionHandling'
   import { useOperationTreeMutation } from '@/composables/AAS/OperationTreeMutation'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
@@ -264,7 +265,9 @@ SPDX-License-Identifier: MIT
   import { useAASStore } from '@/store/AASDataStore'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
+  import { useOperationInputStore } from '@/store/OperationInputStore'
   import { useOperationResultStore } from '@/store/OperationResultStore'
+  import { canonicalTreeElementJson } from '@/utils/AAS/OperationTreeUtils'
 
   // Vue Router
   const route = useRoute()
@@ -273,6 +276,7 @@ SPDX-License-Identifier: MIT
   const navigationStore = useNavigationStore()
   const aasStore = useAASStore()
   const infrastructureStore = useInfrastructureStore()
+  const operationInputStore = useOperationInputStore()
   const operationResultStore = useOperationResultStore()
 
   // Composables
@@ -295,6 +299,19 @@ SPDX-License-Identifier: MIT
   const autoSync = computed(() => navigationStore.getAutoSync)
   const editorMode = computed(() => ['AASEditor', 'SMEditor'].includes(route.name as string))
   const operationOwned = computed(() => submodelElementData.value?.persistence?.kind === 'operation')
+  // Overlay a transient (session-only) date-time selection made in the range picker onto the
+  // read-only Range detail view, verifying the argument's definition fingerprint so reordered
+  // arguments never inherit another argument's draft.
+  const rangeObjectForDisplay = computed(() => {
+    const node = submodelElementData.value
+    if (!isDateTimeRange(node)) return node
+    const expectedDefinitionId = node.persistence?.expectedJson ?? canonicalTreeElementJson(node)
+    const storedRange = typeof node.path === 'string'
+      ? operationInputStore.draftFor(node.path, expectedDefinitionId)
+      : undefined
+    if (!storedRange) return node
+    return { ...node, min: storedRange.min, max: storedRange.max }
+  })
   const invocationResult = computed(() => operationOwned.value
     ? operationResultStore.forNode(submodelElementData.value.persistence, submodelElementData.value)
     : undefined)

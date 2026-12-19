@@ -259,6 +259,26 @@ jobs:
           cd aas-web-ui
           IT_TIMESERIES_URL=http://127.0.0.1:3000 pnpm test:integration:timeseries
 
+      - name: Run TimeSeries Integration Test With Editing Disabled
+        run: |
+          set -euo pipefail
+          cat > examples/TimeSeriesData/docker-compose.readonly.override.yaml <<'EOF'
+          services:
+            aas-web-ui:
+              environment:
+                ALLOW_EDITING: "false"
+          EOF
+          cd examples/TimeSeriesData
+          docker compose -f docker-compose.yaml -f docker-compose.ci.override.yaml -f docker-compose.readonly.override.yaml up -d --no-deps aas-web-ui
+          for i in {1..90}; do
+            if curl -fsS http://127.0.0.1:3000/ 2>/dev/null | grep -q '<div id="app"></div>'; then
+              break
+            fi
+            sleep 2
+          done
+          cd ../../aas-web-ui
+          IT_DISABLE_WEBSERVER=true IT_ALLOW_EDITING=false IT_TIMESERIES_URL=http://127.0.0.1:3000 pnpm exec playwright test --config playwright.config.ts --project=integration-timeseries tests/integration/plugins/readrecords-theme.pw.ts
+
       - name: Dump TimeSeries Stack Logs On Failure
         if: failure()
         run: |

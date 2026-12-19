@@ -210,7 +210,7 @@ export function toTimeAxisRange (range: ResolvedTimeRange | null): {
   return { min: range.startMs, max: range.stopMs }
 }
 
-function parseAbsoluteDate (value: string): Date | null {
+export function parseAbsoluteDate (value: string): Date | null {
   const localMatch = LOCAL_DATE_TIME_PATTERN.exec(value)
   if (localMatch) {
     const [, yearText, monthText, dayText, hourText, minuteText, secondText = '0', fractionText = '0'] = localMatch

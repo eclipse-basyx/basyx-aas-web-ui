@@ -53,7 +53,8 @@ SPDX-License-Identifier: MIT
 
               <v-btn
                 class="text-buttonText"
-                color="primary"
+                :color="actionColor"
+                :disabled="rangeIncomplete"
                 :loading="loading"
                 rounded="lg"
                 size="small"
@@ -103,8 +104,22 @@ SPDX-License-Identifier: MIT
             <v-divider v-if="variable.value && variable.value.description" class="mt-1" />
             <!-- Variable Value -->
             <!-- Value Representation depending on the ModelType -->
+            <DateTimeRangePicker
+              v-if="variableType.type === 'inputVariables' && isDateTimeRange(variable.value) && variablesEditable"
+              :key="rangePickerKey(Number(i))"
+              :disabled="loading"
+              :end-value="typeof variable.value.max === 'string' ? variable.value.max : ''"
+              :label="nameToDisplay(variable.value) || (isTimespanRange(variable.value) ? 'Timespan' : 'Date range')"
+              :saved-draft="rangeDraft(Number(i))"
+              :start-value="typeof variable.value.min === 'string' ? variable.value.min : ''"
+              :timespan="isTimespanRange(variable.value)"
+              @draft-change="updateDateTimeRangeDraft(Number(i), $event)"
+              @editing="updateDateTimeRangeDraftState(Number(i), variable.value, $event)"
+              @update-range="updateOperationRange({ min: $event.start, max: $event.end }, variable.value, Number(i))"
+            />
+
             <Property
-              v-if="variable.value.modelType === 'Property'"
+              v-else-if="variable.value.modelType === 'Property'"
               :is-editable="variablesEditable"
               :is-operation-variable="true"
               :property-object="variable.value"
@@ -147,18 +162,33 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
+  import type { PickerDraftEvent } from '@/components/SubmodelElements/DateTimeRange/DateTimeRangePicker.vue'
   import type { OperationResultArgument } from '@/types/OperationResult'
+  import { useTheme } from 'vuetify'
+  import { validDateTimeRange } from '@/components/SubmodelElements/DateTimeRange/dateTimeRange'
+  import { isDateTimeRange, isTimespanRange, readablePrimaryColor } from '@/components/SubmodelElements/DateTimeRange/timespan'
+  import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useNavigationStore } from '@/store/NavigationStore'
+  import { type DateTimeRangeDraft, useOperationInputStore } from '@/store/OperationInputStore'
   import { useOperationResultStore } from '@/store/OperationResultStore'
-  import { canonicalTreeElementJson } from '@/utils/AAS/OperationTreeUtils'
+  import { canonicalTreeElementJson, serializeOperationLocator } from '@/utils/AAS/OperationTreeUtils'
 
   // Stores
   const navigationStore = useNavigationStore()
+  const operationInputStore = useOperationInputStore()
   const operationResultStore = useOperationResultStore()
+
+  // Vuetify
+  const theme = useTheme()
+  const isDark = computed(() => Boolean(theme?.global?.current?.value?.dark))
+  const actionColor = computed(() => hasDateTimeInput.value
+    ? readablePrimaryColor(theme?.current?.value?.colors?.primary, isDark.value)
+    : 'primary')
 
   // Composables
   const { postRequest, getRequest, errorHandler } = useRequestHandling()
+  const { nameToDisplay } = useReferableUtils()
 
   const props = defineProps({
     operationObject: {
@@ -183,6 +213,13 @@ SPDX-License-Identifier: MIT
   ]
   const loading = ref(false)
   const invokeAsynchronously = ref(true)
+  // Drafts of Operations without a repository path stay local to this view.
+  const clearGeneration = ref(0)
+  const localDateTimeRangeDrafts = ref<Record<string, DateTimeRangeDraft>>({})
+  const hasDateTimeInput = computed(() => localOperationObject.value.inputVariables?.some((variable: any) => isDateTimeRange(variable.value)))
+  // Incomplete edits block invocation. Generic date-time ranges may be open-ended.
+  const rangeIncomplete = computed(() => (localOperationObject.value.inputVariables ?? []).some((variable: any, index: number) =>
+    isDateTimeRange(variable.value) && (rangeDraft(index)?.incomplete === true || !rangeValid(variable.value))))
   const variablesEditable = computed(() => props.isEditable && props.invocationAvailable)
   // In/out collections can also expand into tables. Keep editable scalar groups above the actions.
   const actionsBefore = computed(() => props.operationObject.inoutputVariables?.some((variable: OperationResultArgument) => isTableVariable(variable))
@@ -207,6 +244,7 @@ SPDX-License-Identifier: MIT
     () => operationResultStore.sessionGeneration,
     () => {
       cancelInvocation()
+      localDateTimeRangeDrafts.value = {}
       initOperation()
     },
     { flush: 'sync' },
@@ -237,6 +275,17 @@ SPDX-License-Identifier: MIT
     if (!localOperationObject.value.outputVariables) {
       localOperationObject.value.outputVariables = []
     }
+
+    // Restore transient date-time drafts made earlier this session (not persisted). Each draft is
+    // matched against the argument's definition fingerprint so reordered arguments cannot inherit
+    // another argument's selection, while cleared and partial edits survive Auto Sync intact.
+    for (const [i, variable] of localOperationObject.value.inputVariables.entries()) {
+      if (!isDateTimeRange(variable.value)) continue
+      const draft = rangeDraft(i)
+      if (!draft || draft.editState) continue
+      variable.value.min = draft.min
+      variable.value.max = draft.max
+    }
     const previous = operationResultStore.forOperation(props.operationObject.path, props.operationObject)
     if (previous) {
       applyResultArguments(previous.result)
@@ -257,12 +306,83 @@ SPDX-License-Identifier: MIT
     return Array.isArray(returned) && position >= 0 && position < returned.length && returned[position]?.value != null
   }
 
+  function rangePickerKey (index: number): string {
+    return JSON.stringify([operationResultStore.sessionGeneration, clearGeneration.value, rangeInputKey(index), rangeDefinitionId(index)])
+  }
+
+  function rangeInputKey (index: number): string | undefined {
+    const operationPath = props.operationObject?.path
+    if (typeof operationPath !== 'string' || operationPath === '') return undefined
+    return `${operationPath}#${serializeOperationLocator(['inputVariables', index, 'value'])}`
+  }
+
+  function rangeDefinitionId (index: number): string | undefined {
+    const defined = props.operationObject?.inputVariables?.[index]?.value
+    return defined ? canonicalTreeElementJson(defined) : undefined
+  }
+
+  function rangeDraft (index: number): DateTimeRangeDraft | undefined {
+    const definitionId = rangeDefinitionId(index)
+    const key = rangeInputKey(index)
+    if (key) return operationInputStore.draftFor(key, definitionId)
+    const local = localDateTimeRangeDrafts.value[String(index)]
+    if (!local) return undefined
+    if (definitionId !== undefined && local.definitionId !== undefined && local.definitionId !== definitionId) {
+      return undefined
+    }
+    return local
+  }
+
+  function saveDateTimeRangeDraft (index: number, draft: DateTimeRangeDraft): void {
+    const withIdentity: DateTimeRangeDraft = {
+      ...draft,
+      definitionId: draft.definitionId ?? rangeDefinitionId(index),
+    }
+    const key = rangeInputKey(index)
+    if (key) operationInputStore.setDraft(key, withIdentity)
+    else localDateTimeRangeDrafts.value = { ...localDateTimeRangeDrafts.value, [String(index)]: withIdentity }
+  }
+
+  function updateDateTimeRangeDraft (index: number, event: PickerDraftEvent): void {
+    saveDateTimeRangeDraft(index, {
+      min: event.min,
+      max: event.max,
+      incomplete: event.mode !== 'valid',
+      mode: event.mode,
+      editState: event.editState,
+    })
+  }
+
+  function updateDateTimeRangeDraftState (index: number, variable: any, incomplete: boolean): void {
+    const existing = rangeDraft(index)
+    // Preserve full editState when the picker already emitted a detailed draft-change event.
+    if (incomplete && !rangeValid(variable)) return
+    if (incomplete && existing?.mode === 'editing' && existing.editState) return
+    if (incomplete) {
+      saveDateTimeRangeDraft(index, { min: null, max: null, incomplete: true, mode: 'cleared' })
+    } else if (existing?.incomplete) {
+      saveDateTimeRangeDraft(index, { min: variable.min ?? null, max: variable.max ?? null, incomplete: false, mode: 'valid' })
+    }
+  }
+
   function clearFields (): void {
     cancelInvocation()
     operationResultStore.forget(props.operationObject.path)
+    clearGeneration.value++
     initOperation()
     for (const { type } of variableTypes) {
-      for (const { value } of localOperationObject.value[type]) {
+      for (const [index, { value }] of localOperationObject.value[type].entries()) {
+        if (type === 'inputVariables' && isDateTimeRange(value)) {
+          // Operation Clear restores ordinary ranges to their definition. Clear range opens both bounds.
+          const original = props.operationObject.inputVariables[index].value
+          const timespan = isTimespanRange(value)
+          value.min = timespan ? null : original.min
+          value.max = timespan ? null : original.max
+          const key = rangeInputKey(index)
+          if (timespan) saveDateTimeRangeDraft(index, { min: null, max: null, incomplete: true, mode: 'cleared' })
+          else if (key) operationInputStore.clearDraft(key)
+          else delete localDateTimeRangeDrafts.value[String(index)]
+        }
         if (value.modelType === 'Property' || value.modelType === 'ReferenceElement') {
           value.value = null
         }
@@ -272,6 +392,9 @@ SPDX-License-Identifier: MIT
 
   // Function to execute the Operation
   async function executeOperation (): Promise<void> {
+    if (rangeIncomplete.value) {
+      return
+    }
     cancelInvocation()
     operationResultStore.forget(props.operationObject.path)
     localOperationObject.value.outputVariables = JSON.parse(canonicalTreeElementJson(props.operationObject.outputVariables ?? []))
@@ -284,7 +407,14 @@ SPDX-License-Identifier: MIT
       path: localOperationObject.value.path,
       modelType: localOperationObject.value.modelType,
       idShort: localOperationObject.value.idShort,
-      inputArguments: localOperationObject.value.inputVariables,
+      inputArguments: localOperationObject.value.inputVariables.map((argument: any) => {
+        if (!isDateTimeRange(argument.value)) return argument
+        const value = { ...argument.value }
+        // Open bounds are represented by absent attributes in the AAS payload.
+        if (value.min == null || value.min === '') delete value.min
+        if (value.max == null || value.max === '') delete value.max
+        return { ...argument, value }
+      }),
       inoutputArguments: localOperationObject.value.inoutputVariables,
       invokeAsynchronously: invokeAsynchronously.value,
     }
@@ -660,6 +790,24 @@ SPDX-License-Identifier: MIT
     invocationController?.abort()
     invocationController = undefined
     loading.value = false
+  }
+
+  function rangeValid (value: any): boolean {
+    return validDateTimeRange(value.min ?? '', value.max ?? '', isTimespanRange(value))
+  }
+
+  function updateOperationRange (bounds: { min: string, max: string }, variable: any, index: number | string): void {
+    variable.min = bounds.min || null
+    variable.max = bounds.max || null
+    // Keep the chosen range for this session so the read-only Range detail view reflects it.
+    // Operation input parameters are transient controls and are intentionally not persisted.
+    const valid = rangeValid(variable)
+    saveDateTimeRangeDraft(Number(index), {
+      min: variable.min,
+      max: variable.max,
+      incomplete: !valid,
+      mode: valid ? 'valid' : 'editing',
+    })
   }
 
   function updateOperationVariable (e: any, variable: any): void {
