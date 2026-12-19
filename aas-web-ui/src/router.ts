@@ -34,6 +34,12 @@ import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { useNavigationStore } from '@/store/NavigationStore'
 import { supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
 import {
+  moduleFileRecords,
+  moduleFolderIndexFileRecords,
+  moduleFolderManifestFileRecords,
+  moduleManifestFileRecords,
+} from '@/utils/ModuleFiles'
+import {
   buildModuleRouteMeta,
   buildValidatedModuleChildRoutes,
   type ModuleRouteManifest,
@@ -192,11 +198,6 @@ const staticRoutes: Array<RouteRecordRaw> = [
 
 // Function to generate routes from modules
 async function generateModuleRoutes (): Promise<Array<RouteRecordRaw>> {
-  const moduleFileRecords = import.meta.glob('@/pages/modules/*.vue')
-  const moduleFolderIndexFileRecords = import.meta.glob('@/pages/modules/*/index.vue')
-  const moduleManifestFileRecords = import.meta.glob('@/pages/modules/*.routes.ts', { eager: true })
-  const moduleFolderManifestFileRecords = import.meta.glob('@/pages/modules/*/routes.ts', { eager: true })
-
   const moduleRoutes: Array<RouteRecordRaw> = []
   const moduleDefinitionsByName = new Map<string, ModuleDefinition>()
 
