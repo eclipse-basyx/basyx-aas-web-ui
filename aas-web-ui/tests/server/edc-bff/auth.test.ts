@@ -139,15 +139,19 @@ describe('EDC BFF auth', () => {
     }
     const signingKey = await createTestKeyPair('kid-1')
     const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    for (const [claims, message] of [
-      [{ iss: 'https://other.example.test', aud: authConfig.audience }, 'JWT issuer mismatch'],
-      [{ iss: authConfig.issuer, aud: 'other-app' }, 'JWT audience mismatch'],
+    for (const [claims, message, warning] of [
+      [{ iss: 'https://other.example.test', aud: authConfig.audience }, 'JWT issuer mismatch', 'expected https://issuer.example.test, got "https://other.example.test"'],
+      [{ iss: authConfig.issuer, aud: 'other-app' }, 'JWT audience mismatch', 'expected basyx-aas-web-ui, got "other-app"'],
     ] as const) {
       await expect(validateJwt(await createJwt(signingKey, claims), authConfig, fetchMock as typeof fetch))
         .rejects
         .toMatchObject({ status: 401, message })
+      // The UI asks to sign in again, so only the log tells the admin which setting to check
+      expect(warn).toHaveBeenLastCalledWith(`${message}: ${warning}`)
     }
+    warn.mockRestore()
   })
 
   it('fetches the JWKS again after 10 minutes, and keeps the cached keys while fetching fails', async () => {

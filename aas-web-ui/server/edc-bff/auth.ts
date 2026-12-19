@@ -201,11 +201,14 @@ function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): 
     throw createAuthError('JWT not active yet', 401)
   }
 
+  // The UI answers a 401 with a sign-in, so the log names the claim: a wrong setting of the BFF is the likely cause
   if (authConfig.issuer && payload.iss !== authConfig.issuer) {
+    console.warn(`JWT issuer mismatch: expected ${authConfig.issuer}, got ${JSON.stringify(payload.iss)}`)
     throw createAuthError('JWT issuer mismatch', 401)
   }
 
   if (authConfig.audience && !hasAudience(payload.aud, authConfig.audience)) {
+    console.warn(`JWT audience mismatch: expected ${authConfig.audience}, got ${JSON.stringify(payload.aud)}`)
     throw createAuthError('JWT audience mismatch', 401)
   }
 
