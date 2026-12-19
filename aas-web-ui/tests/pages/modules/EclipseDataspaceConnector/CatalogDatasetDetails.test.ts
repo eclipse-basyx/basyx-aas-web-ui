@@ -82,8 +82,8 @@ describe('CatalogDatasetDetails', () => {
     })
   })
 
-  it('links a Digital Twin Registry recognized by its name', () => {
-    expect(catenaXplorerButton(mountDetails({ '@id': 'dt-registry-1' }))).toBeDefined()
+  it('hides the link for a Digital Twin Registry recognized only by its name', () => {
+    expect(catenaXplorerButton(mountDetails({ '@id': 'dt-registry-1' }))).toBeUndefined()
   })
 
   it('hides the link if the CatenaXplorer is not available', () => {

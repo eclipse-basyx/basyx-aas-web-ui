@@ -426,14 +426,15 @@ function extractCatalogDatasetOffer (
   const datasets = asArray(getRecordValue(catalogRecord, catalogDatasetKeys))
   const normalizedAssetId = trimString(options.assetId)
   const normalizedDatasetTypeId = trimString(options.datasetTypeId)
+  // With both, the dataset needs the asset ID and the type, so a client can't negotiate e.g. a data asset as a DTR
   const dataset = datasets.find(candidate => {
-    if (normalizedAssetId) {
-      return getDatasetId(candidate) === normalizedAssetId
+    if (normalizedAssetId && getDatasetId(candidate) !== normalizedAssetId) {
+      return false
     }
     if (normalizedDatasetTypeId) {
       return getNestedId(candidate, datasetTypeKeys) === normalizedDatasetTypeId
     }
-    return false
+    return normalizedAssetId !== ''
   }) ?? (normalizedAssetId ? undefined : datasets[0])
 
   if (!dataset || typeof dataset !== 'object') {

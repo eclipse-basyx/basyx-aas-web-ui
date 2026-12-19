@@ -222,7 +222,11 @@ describe('EDC BFF request helpers', () => {
     })
     const catalog = {
       'dspace:participantId': 'TEST_PARTICIPANT_ID',
-      'dcat:dataset': [dtrDataset('dtr-1'), dtrDataset('dtr-2')],
+      'dcat:dataset': [
+        dtrDataset('dtr-1'),
+        dtrDataset('dtr-2'),
+        { '@id': 'battery-data', 'odrl:hasPolicy': { '@id': 'offer-battery-data', '@type': 'odrl:Offer', 'odrl:permission': [] } },
+      ],
     }
 
     expect(extractDigitalTwinRegistryOffer(catalog).assetId).toBe('dtr-1')
@@ -231,6 +235,9 @@ describe('EDC BFF request helpers', () => {
       policy: { '@id': 'offer-dtr-2' },
     })
     expect(() => extractDigitalTwinRegistryOffer(catalog, 'dtr-3'))
+      .toThrow('Catalog did not contain a Digital Twin Registry dataset')
+    // An asset that is no Digital Twin Registry is not negotiated as one
+    expect(() => extractDigitalTwinRegistryOffer(catalog, 'battery-data'))
       .toThrow('Catalog did not contain a Digital Twin Registry dataset')
   })
 

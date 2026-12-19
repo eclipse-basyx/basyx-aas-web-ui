@@ -124,9 +124,9 @@ function isSubmodel (asset: any): boolean {
   return hasSubmodelType(asset) || hasSubmodelName(asset)
 }
 const isAssetAdministrationShell = textMatcher('AAS', 'Asset Administration Shell')
-const hasDigitalTwinRegistryType = taxonomyTypeMatcher('DigitalTwinRegistry')
+export const hasDigitalTwinRegistryType = taxonomyTypeMatcher('DigitalTwinRegistry')
 const hasDigitalTwinRegistryName = textMatcher('dt-registry', /digital[ -]?twin[ -]?registry/i)
-export function isDigitalTwinRegistry (asset: any): boolean {
+function isDigitalTwinRegistry (asset: any): boolean {
   return hasDigitalTwinRegistryType(asset) || hasDigitalTwinRegistryName(asset)
 }
 // Push assets receive data, e.g. an AAS or Submodel posted to their data plane. Push is matched as a whole word only,

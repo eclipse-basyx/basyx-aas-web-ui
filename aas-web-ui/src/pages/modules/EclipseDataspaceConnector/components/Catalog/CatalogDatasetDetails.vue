@@ -163,7 +163,7 @@ SPDX-License-Identifier: MIT
   import { useModuleHandling } from '@/composables/ModuleHandling'
   import ImportSubmodelDialog from '@/pages/modules/EclipseDataspaceConnector/components/Catalog/Dialogs/ImportSubmodelDialog.vue'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
-  import { isDigitalTwinRegistry, isFetchAsset, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
+  import { hasDigitalTwinRegistryType, isFetchAsset, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { fetchedDataType } from '@/pages/modules/EclipseDataspaceConnector/data/fetchedDataType'
   import {
     EDC_JSON_PREVIEW_HEIGHT,
@@ -207,10 +207,11 @@ SPDX-License-Identifier: MIT
     + 'The EDC BFF allows it when allowDataPush is set for this proxy and, with JWT auth, you have one of its dataPushRoles.')
   // The CatenaXplorer opens the partner and its Digital Twin Registry from these query parameters.
   // It reaches partners through the EDC only in the EDC access mode, otherwise it shows the registry of the infrastructure.
+  // The EDC BFF negotiates only a dataset of the Digital Twin Registry type, a name alone is not enough.
   const catenaXplorerLink = computed<RouteLocationRaw | undefined>(() => {
     const location = getModuleRouteLocation('CatenaXplorer')
     const partner = props.businessPartner
-    if (typeof location !== 'object' || !partner || !isDigitalTwinRegistry(props.dataset)
+    if (typeof location !== 'object' || !partner || !hasDigitalTwinRegistryType(props.dataset)
       || getCatenaXAccessMode(infrastructureStore.getSelectedInfrastructure) !== 'edc') {
       return undefined
     }
