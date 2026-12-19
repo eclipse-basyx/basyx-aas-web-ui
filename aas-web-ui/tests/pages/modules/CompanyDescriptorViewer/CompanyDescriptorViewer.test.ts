@@ -34,6 +34,14 @@ describe('CompanyDescriptorViewer', () => {
     mockState.replace.mockReset()
   })
 
+  it('requires the lookup module, endpoint and company domain', () => {
+    expect(CompanyDescriptorViewer).toMatchObject({
+      needsModules: ['CompanyLookup'],
+      needsInfrastructureEndpoints: ['CompanyLookup'],
+      needsEnvVariables: ['COMPANY_LOOKUP_DOMAIN'],
+    })
+  })
+
   it('encodes the configured company domain before redirecting', () => {
     mockState.companyDomain = 'https://example.com/a%20b'
 
