@@ -17,6 +17,10 @@ This way, you can create reusable components that can be used in multiple module
 To remove a module, delete its folder in this directory (e.g. `src/pages/modules/MyModule/`) and its test folder
 (e.g. `tests/pages/modules/MyModule/`). The router finds modules at build time, so no other file needs a change.
 
+To keep it that way, the ESLint rule `basyx/no-cross-module-imports` allows imports from a module only within that
+module and its test folder. Code shared by several modules or used by the core belongs outside `src/pages/modules/`,
+e.g. in `src/components/` or `src/composables/`.
+
 ## Module Visibility
 
 Modules can limit themselves to specific infrastructure templates by adding
