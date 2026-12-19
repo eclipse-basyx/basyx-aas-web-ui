@@ -3,93 +3,45 @@
 
 <template>
   <v-sheet class="date-time-range" @keydown.esc.prevent="cancel">
-    <div class="range-summary-line px-3 py-2 bg-cardHeader">
-      <div class="d-flex flex-wrap align-center ga-1">
-        <div class="range-summary-label text-title-small text-break me-auto">{{ label }}</div>
+    <div class="range-summary-line d-flex align-center flex-wrap ga-1 px-3 py-2 bg-cardHeader">
+      <v-sheet class="flex-grow-1 text-break" color="transparent" width="160">
+        <div class="range-summary-label text-title-small">{{ label }}</div>
 
-        <div class="d-flex align-center ga-1 flex-wrap">
-          <v-select
-            aria-label="Time zone fixed offset"
-            bg-color="surface-light"
-            class="flex-grow-0"
-            density="compact"
-            :disabled="disabled"
-            flat
-            hide-details
-            :items="offsets"
-            :model-value="offset"
-            rounded="pill"
-            variant="solo"
-            width="140"
-            @update:model-value="changeOffset"
-          >
-            <template #selection="{ item }">
-              <span class="text-body-small font-weight-medium">{{ item.title }}</span>
-            </template>
-          </v-select>
-
-          <v-menu v-model="calendarOpen" :close-on-content-click="false" location="bottom end" @keydown.esc="cancel">
-            <template #activator="{ props: menuProps }">
-              <v-btn
-                v-bind="menuProps"
-                aria-label="Select dates"
-                :disabled="disabled"
-                icon
-                size="small"
-                variant="text"
-              >
-                <v-icon icon="mdi-calendar-range" />
-                <v-tooltip activator="parent" text="Select dates" />
-              </v-btn>
-            </template>
-
-            <v-sheet border rounded="lg" width="344">
-              <div class="d-flex align-center justify-space-between bg-cardHeader ps-3 pe-1 py-1">
-                <span class="text-title-small">{{ calendarStart && !calendarStop ? 'Select an end date' : 'Select a start date' }}</span>
-
-                <v-btn
-                  aria-label="Close calendar"
-                  icon="mdi-close"
-                  size="small"
-                  variant="text"
-                  @click="calendarOpen = false"
-                />
-              </div>
-
-              <v-divider />
-
-              <DateRangeCalendar
-                :default-date="currentDate"
-                :disabled="disabled"
-                :start="calendarStart"
-                :stop="calendarStop"
-                @select="selectCalendarRange"
-              />
-            </v-sheet>
-          </v-menu>
-
-          <v-btn
-            aria-label="Clear range"
-            :disabled="disabled"
-            icon
-            size="small"
-            variant="text"
-            @click="clearDraft"
-          >
-            <v-icon icon="mdi-calendar-remove" />
-            <v-tooltip activator="parent" text="Clear range" />
-          </v-btn>
+        <div
+          aria-live="polite"
+          class="range-summary-value text-body-small"
+          :class="summaryToneClass"
+          role="status"
+        >
+          {{ summaryText }}
         </div>
-      </div>
+      </v-sheet>
 
-      <div
-        aria-live="polite"
-        class="range-summary-value text-body-small"
-        :class="summaryToneClass"
-        role="status"
+      <v-select
+        v-model:focused="offsetFocused"
+        aria-label="Time zone fixed offset"
+        class="flex-grow-0"
+        density="compact"
+        :disabled="disabled"
+        hide-details
+        :items="offsets"
+        menu-icon=""
+        :model-value="offset"
+        variant="plain"
+        width="auto"
+        @update:model-value="changeOffset"
       >
-        {{ summaryText }}
-      </div>
+        <template #selection="{ item }">
+          <v-chip
+            append-icon="mdi-menu-down"
+            border
+            class="mb-2 text-body-small font-weight-medium cursor-pointer"
+            :class="offsetFocused ? 'border-opacity-100' : 'border-opacity-0'"
+            label
+            size="small"
+          >{{ item.title }}</v-chip>
+        </template>
+      </v-select>
     </div>
 
     <v-divider />
@@ -101,15 +53,75 @@
     >
       <DateTimeRangeForm
         ref="form"
+        :can-subtract-hour="Boolean(hourBeforeEnd)"
+        :can-use-now="offset !== 'mixed'"
         :disabled="disabled"
         :error="error"
         :points="points"
         :preset="preset"
         :timespan="timespan"
         @confirm="confirm"
-        @edit="edit"
+        @edit="editTime"
         @preset="selectPreset"
-      />
+        @shortcut="applyShortcut"
+      >
+        <v-menu
+          v-model="calendarOpen"
+          :close-on-content-click="false"
+          :disabled="disabled"
+          location="bottom start"
+          width="344"
+          @keydown.esc="cancel"
+        >
+          <template #activator="{ props: menuProps }">
+            <v-text-field
+              v-bind="menuProps"
+              aria-label="Date range"
+              class="range-date-field"
+              clearable
+              density="compact"
+              :disabled="disabled"
+              :error-messages="dateError"
+              :hide-details="!dateError && !dateHint"
+              :hint="dateHint"
+              label="Date range"
+              :model-value="typedDates ?? dateText"
+              persistent-clear
+              persistent-hint
+              placeholder="YYYY-MM-DD / YYYY-MM-DD"
+              prepend-inner-icon="mdi-calendar-range"
+              variant="outlined"
+              @blur="typedDates = null"
+              @keydown.enter.prevent.stop="confirm"
+              @update:model-value="editDates"
+            />
+          </template>
+
+          <v-sheet border rounded="lg" width="344">
+            <div class="d-flex align-center justify-space-between bg-cardHeader ps-3 pe-1 py-1">
+              <span class="text-title-small">{{ calendarStart && !calendarStop ? 'Select an end date' : 'Select a start date' }}</span>
+
+              <v-btn
+                aria-label="Close calendar"
+                icon="mdi-close"
+                size="small"
+                variant="text"
+                @click="calendarOpen = false"
+              />
+            </div>
+
+            <v-divider />
+
+            <DateRangeCalendar
+              :default-date="parseDateInput(points.end.date) || currentDate"
+              :disabled="disabled"
+              :start="calendarStart"
+              :stop="calendarStop"
+              @select="selectCalendarRange"
+            />
+          </v-sheet>
+        </v-menu>
+      </DateTimeRangeForm>
     </div>
   </v-sheet>
 </template>
@@ -122,7 +134,7 @@
   } from './dateTimeRange'
   import {
     formatRangeDate, isUnselectedTime, offsetLabel, parseDateInput, type QuickRange,
-    quickRecordRange, type RecordRange,
+    quickRecordRange, type RecordRange, subMillisecondDigits,
   } from './fixedOffsetRange'
 
   export type PickerDraftEvent = Pick<DateTimeRangeDraft, 'min' | 'max' | 'mode' | 'editState'>
@@ -144,6 +156,8 @@
   }>()
 
   const calendarOpen = ref(false)
+  const offsetFocused = ref(false)
+  const typedDates = ref<string | null>(null)
   const form = ref<{ focusEnd: () => void } | null>(null)
   const fallback = props.initialOffset ?? -new Date().getTimezoneOffset()
   const offset = ref<DisplayOffset>(displayOffset(props.startValue, props.endValue, fallback, props.timespan))
@@ -166,12 +180,38 @@
     return calendarStart.value && end && calendarStart.value <= end ? end : ''
   })
 
+  const dateText = computed(() => {
+    const { start, end } = points
+    if (start.date === '/' && !end.date) return '/'
+    return start.date || end.date ? (start.date + ' / ' + end.date).trim() : ''
+  })
+  const dateError = computed(() => Object.values(points).some(point => point.date && !parseDateInput(point.date))
+    ? 'Enter a valid date range, e.g. 2026-11-19 / 2026-11-25.'
+    : '')
+  const dateHint = computed(() => {
+    if (!props.timespan || dateError.value) return ''
+    if (points.start.date && !points.end.date) return 'Select an end date'
+    if (points.end.date && !points.start.date) return 'Select a start date'
+    return ''
+  })
   const incompleteField = computed(() => Object.values(points).some(point =>
-    point.date && (!parseDateInput(point.date) || !validTime(point.time))))
+    point.date && !validTime(point.time)) || Boolean(dateError.value))
   const draft = computed(() => ({
     start: serializePoint(points.start, offset.value),
     end: serializePoint(points.end, offset.value),
   }))
+  const hourBeforeEnd = computed(() => {
+    if (offset.value === 'mixed' || !validTime(points.end.time)) return null
+    const end = parseBound(draft.value.end)
+    if (!end) return null
+    const tail = subMillisecondDigits(draft.value.end)
+    const suffix = offset.value === 'none' ? '' : 'Z'
+    const instant = new Date(end.getTime() - 3_600_000).toISOString().slice(0, -1) + tail + suffix
+    if (!validDateTimeRange(instant, draft.value.end, props.timespan)) return null
+    const point = displayPoint(instant, 'start', offset.value)
+    return parseDateInput(point.date) && validTime(point.time) ? point : null
+  })
+
   const error = computed(() => {
     if (incompleteField.value) return ''
     if (offset.value === 'mixed' && Object.values(points).some(point => point.date && !point.original)) {
@@ -221,6 +261,7 @@
   })
 
   function restore (start: string, end: string): void {
+    typedDates.value = null
     if (props.timespan && (isUnselectedTime(start, 'start') || isUnselectedTime(end, 'end'))) {
       start = end = ''
     }
@@ -245,12 +286,46 @@
     emit('update-range', range)
   }
 
-  function edit (endpoint: Endpoint, field: 'date' | 'time', value: string): void {
-    if (props.disabled || points[endpoint][field] === value) return
+  function editDates (text: string | null): void {
+    if (props.disabled) return
+    calendarOpen.value = false
+    if (!text?.trim()) {
+      clearDraft()
+      return
+    }
     beginEdit()
     preset.value = 'Custom range'
-    const point = points[endpoint]
-    points[endpoint] = field === 'date' && !value ? blankPoint(endpoint) : { date: point.date, time: point.time, [field]: value }
+    // Keep the text untouched while typing. Update both bounds in one operation.
+    typedDates.value = text
+    const slash = text.indexOf('/')
+    const start = slash === -1 || text.trim() === '/' ? text : text.slice(0, slash)
+    const end = slash === -1 ? '' : text.slice(slash + 1)
+    function setDate (endpoint: Endpoint, value: string): void {
+      const date = parseDateInput(value) ?? value.trim()
+      if (points[endpoint].date === date) return
+      points[endpoint] = { date, time: points[endpoint].time }
+    }
+    setDate('start', start)
+    setDate('end', end)
+    publish()
+  }
+
+  function editTime (endpoint: Endpoint, time: string): void {
+    if (props.disabled || points[endpoint].time === time) return
+    beginEdit()
+    preset.value = 'Custom range'
+    points[endpoint] = { date: points[endpoint].date, time }
+    publish()
+  }
+
+  function applyShortcut (endpoint: Endpoint): void {
+    if (props.disabled || offset.value === 'mixed') return
+    const point = endpoint === 'start' ? hourBeforeEnd.value : displayPoint(new Date().toISOString(), 'end', minutes.value)
+    if (!point) return
+    beginEdit()
+    typedDates.value = null
+    preset.value = 'Custom range'
+    points[endpoint] = endpoint === 'start' ? point : { date: point.date, time: point.time }
     publish()
   }
 
@@ -258,10 +333,13 @@
     if (props.disabled) return
     beginEdit()
     preset.value = 'Custom range'
+    typedDates.value = null
+    // When Now supplied only the end, the next calendar click fills the missing start.
+    const keepEnd = !points.start.date && parseDateInput(points.end.date) && !secondDate
     points.start = { ...blankPoint('start'), date: firstDate }
-    points.end = { ...blankPoint('end'), date: secondDate }
+    if (!keepEnd) points.end = { ...blankPoint('end'), date: secondDate }
     publish()
-    if (!secondDate) return
+    if (!points.end.date) return
     calendarOpen.value = false
     await nextTick()
     form.value?.focusEnd()
@@ -270,6 +348,7 @@
   function selectPreset (value: QuickRange): void {
     if (props.disabled) return
     beginEdit()
+    typedDates.value = null
     preset.value = value
     const range = quickRecordRange(value, minutes.value)
     if (!range) return
@@ -300,10 +379,13 @@
   }
 
   function confirm (): void {
+    typedDates.value = null
+    calendarOpen.value = false
     if (!incomplete.value) rollback = null
   }
 
   function cancel (): void {
+    calendarOpen.value = false
     if (!rollback) return
     const { start, end, offset: previousOffset, preset: previousPreset } = rollback
     rollback = null

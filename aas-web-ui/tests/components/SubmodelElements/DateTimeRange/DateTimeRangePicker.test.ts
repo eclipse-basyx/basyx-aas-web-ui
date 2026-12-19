@@ -86,7 +86,7 @@ async function commit (wrapper: Awaited<ReturnType<typeof picker>>) {
 
 describe('Date-time range picker', () => {
   async function openCalendar (wrapper: Awaited<ReturnType<typeof picker>>) {
-    await wrapper.get('button[aria-label="Select dates"]').trigger('click')
+    await wrapper.get('.range-date-field input').trigger('click')
     await vi.waitFor(() => expect(document.querySelector('.date-range-calendar')).toBeTruthy())
   }
 
@@ -95,7 +95,7 @@ describe('Date-time range picker', () => {
     expect(wrapper.find('.bg-cardHeader').exists()).toBe(true)
     expect(wrapper.get('.range-summary-value').text()).toContain('Nov 19, 2026, 12:00:43.815 → Nov 25, 2026, 12:00:43.815')
     expect(wrapper.get('.range-summary-line').text()).toContain('UTC+01:00')
-    expect(wrapper.find('button[aria-label="Clear range"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="Clear Date range"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('Apply range')
     expect(wrapper.text()).not.toContain('Cancel')
     expect(wrapper.findComponent({ name: 'VDatePicker' }).exists()).toBe(false)
@@ -155,7 +155,7 @@ describe('Date-time range picker', () => {
 
   it('shows "No timespan selected" after Clear range, neutral hint on first click, and blocks invalid inputs', async () => {
     const wrapper = await picker()
-    await wrapper.get('button[aria-label="Clear range"]').trigger('click')
+    await wrapper.get('[aria-label="Clear Date range"]').trigger('click')
     await nextTick()
     expect(wrapper.get('.range-summary-value').text()).toBe('No timespan selected')
     expect(document.querySelectorAll('.v-date-picker-month__day--selected')).toHaveLength(0)
@@ -174,8 +174,8 @@ describe('Date-time range picker', () => {
     expect(wrapper.emitted('update-range')).toBeUndefined()
 
     // Typing only Start date while End date is empty and untouched also stays neutral (no red End error).
-    await inputByLabel('Start date').setValue('2026-11-20')
-    await inputByLabel('Start date').trigger('blur')
+    await inputByLabel('Date range').setValue('2026-11-20')
+    await inputByLabel('Date range').trigger('blur')
     await nextTick()
     expect(wrapper.find('.range-general-error').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('End: Enter a valid date')
@@ -213,8 +213,8 @@ describe('Date-time range picker', () => {
   it('shows a range error and blocks execution when typed dates are reversed instead of silently swapping', async () => {
     const wrapper = await picker()
     const before = wrapper.props().startValue
-    await inputByLabel('Start date').setValue('2026-11-29')
-    await inputByLabel('Start date').trigger('blur')
+    await inputByLabel('Date range').setValue('2026-11-29 / 2026-11-25')
+    await inputByLabel('Date range').trigger('blur')
     await nextTick()
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
     expect(wrapper.text()).toContain('Start must be on or before end.')
@@ -229,7 +229,7 @@ describe('Date-time range picker', () => {
     await button('Today').trigger('click')
     await nextTick()
     expect(wrapper.props().startValue).not.toBe(preciseStart)
-    await inputByLabel('Start date').trigger('keydown', { key: 'Escape' })
+    await inputByLabel('Date range').trigger('keydown', { key: 'Escape' })
     await nextTick()
     expect(wrapper.props().startValue).toBe(preciseStart)
     expect(wrapper.props().endValue).toBe(preciseEnd)
@@ -238,15 +238,14 @@ describe('Date-time range picker', () => {
   it('surfaces an invalid stored calendar date like 2026-02-29 as an error and blocks execution', async () => {
     const wrapper = await picker(false, { startValue: '2026-02-29T00:00:00Z', endValue: '2026-03-03T00:00:00Z' })
     await nextTick()
-    expect(inputByLabel('Start date').element.value).toBe('2026-02-29')
-    expect(inputByLabel('End date').element.value).toContain('Mar 3, 2026')
+    expect(inputByLabel('Date range').element.value).toBe('2026-02-29 / 2026-03-03')
     expect(wrapper.text()).toContain('Enter a valid date')
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
   })
 
   it('preserves a partial typed edit and its Escape rollback across an Operation refresh', async () => {
     const wrapper = await picker()
-    await inputByLabel('Start date').setValue('2026-03')
+    await inputByLabel('Date range').setValue('2026-03 / 2026-11-25')
     await nextTick()
     const lastDraft = wrapper.emitted('draft-change')!.at(-1)![0] as any
     expect(lastDraft.mode).toBe('editing')
@@ -258,10 +257,9 @@ describe('Date-time range picker', () => {
     wrapper.unmount()
     const refreshed = await picker(false, { savedDraft: { min: null, max: null, incomplete: true, ...lastDraft } })
     await nextTick()
-    expect(inputByLabel('Start date').element.value).toBe('2026-03')
-    expect(inputByLabel('End date').element.value).toContain('Nov 25, 2026')
+    expect(inputByLabel('Date range').element.value).toBe('2026-03 / 2026-11-25')
     expect(refreshed.emitted('editing')!.at(-1)).toEqual([true])
-    await inputByLabel('Start date').trigger('keydown', { key: 'Escape' })
+    await inputByLabel('Date range').trigger('keydown', { key: 'Escape' })
     await nextTick()
     expect(refreshed.props().startValue).toBe(start)
     expect(refreshed.props().endValue).toBe(end)
@@ -350,21 +348,73 @@ describe('Date-time range picker', () => {
     expect(wrapper.text()).toContain('No offset')
     expect(wrapper.text()).toContain('Unbounded')
     expect(wrapper.emitted('update-range')).toBeUndefined()
-    await inputByLabel('End date').setValue('2026-11-25')
+    await inputByLabel('Date range').setValue('2026-11-19 / 2026-11-25')
     expect(wrapper.props('startValue')).toBe('2026-11-19T10:00:00.123400')
     expect(wrapper.props('endValue')).toBe('2026-11-25T23:59:59.999')
-    await inputByLabel('Start date').setValue('')
+    await inputByLabel('Date range').setValue('/ 2026-11-25')
     expect(wrapper.props('startValue')).toBe('')
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
-    await wrapper.get('button[aria-label="Clear range"]').trigger('click')
+    await wrapper.get('[aria-label="Clear Date range"]').trigger('click')
     expect(wrapper.props('endValue')).toBe('')
     expect(wrapper.text()).toContain('Unbounded range')
   })
 
+  it('sets the end to now and starts one hour earlier across midnight in the selected offset', async () => {
+    vi.setSystemTime(new Date('2026-11-24T23:15:12.123Z'))
+    const wrapper = await picker(true)
+    expect(button('−1 h').element.disabled).toBe(true)
+    await button('Now').trigger('click')
+    expect(inputByLabel('Date range').element.value).toBe('/ 2026-11-25')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
+    await button('−1 h').trigger('click')
+    expect(inputByLabel('Date range').element.value).toBe('2026-11-24 / 2026-11-25')
+    const { startValue, endValue } = wrapper.props()
+    expect(endValue).toMatch(/^2026-11-24T23:15:12\.\d{3}Z$/)
+    expect(Date.parse(endValue) - Date.parse(startValue)).toBe(3_600_000)
+    await button('−1 h').trigger('click')
+    expect(wrapper.props('startValue')).toBe(startValue)
+  })
+
+  it('keeps the end set by Now when picking the missing start date', async () => {
+    const wrapper = await picker(true)
+    await button('Now').trigger('click')
+    const time = inputByLabel('End time').element.value
+    await openCalendar(wrapper)
+    await dayButton('2026-11-24').trigger('click')
+    await nextTick()
+    expect(inputByLabel('Date range').element.value).toBe('2026-11-24 / 2026-11-25')
+    expect(inputByLabel('End time').element.value).toBe(time)
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
+  })
+
+  it('preserves the floating end when subtracting an hour and blocks malformed input', async () => {
+    const endValue = '2026-01-01T00:15:00.123400'
+    const wrapper = await picker(false, { timespan: false, startValue: '', endValue })
+    await button('−1 h').trigger('click')
+    expect(wrapper.props('startValue')).toBe('2025-12-31T23:15:00.123400')
+    expect(wrapper.props('endValue')).toBe(endValue)
+    await inputByLabel('Date range').setValue('/')
+    await inputByLabel('Date range').trigger('blur')
+    expect(inputByLabel('Date range').element.value).toBe('/')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
+    await inputByLabel('Date range').setValue('2025-12-31 / 2026-01-01 / extra')
+    expect(wrapper.emitted('editing')!.at(-1)).toEqual([true])
+    expect(button('−1 h').element.disabled).toBe(true)
+  })
+
+  it('does not use a Timespan placeholder for the one-hour shortcut', async () => {
+    await picker(true, { initialOffset: 0 })
+    await inputByLabel('Date range').setValue('2026-01-01 / 9999-12-31')
+    expect(button('−1 h').element.disabled).toBe(true)
+    await inputByLabel('Date range').setValue('/ 0001-01-01')
+    await inputByLabel('End time').setValue('01:00:00.000')
+    expect(button('−1 h').element.disabled).toBe(true)
+  })
+
   it('preserves actual extreme bounds without Timespan semantics', async () => {
     const wrapper = await picker(true, { timespan: false })
-    expect(inputByLabel('Start date').element.value).toBe('0001-01-01')
-    expect(inputByLabel('End date').element.value).toContain('9999')
+    expect(inputByLabel('Date range').element.value).toContain('0001-01-01')
+    expect(inputByLabel('Date range').element.value).toContain('9999')
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
   })
 
@@ -414,14 +464,14 @@ describe('Date-time range picker', () => {
 
   it('falls back to UTC when the local offset would overflow a real Timespan', async () => {
     const wrapper = await picker(false, { initialOffset: 60, endValue: '9999-12-31T23:00:00Z' })
-    expect(inputByLabel('End date').element.value).toBe('Dec 31, 9999')
+    expect(inputByLabel('Date range').element.value).toContain('9999-12-31')
     expect(inputByLabel('End time').element.value).toBe('23:00:00.000')
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
   })
 
   it('keeps the original wall time when conversion to UTC would exceed year 9999', async () => {
     const wrapper = await picker(false, { timespan: false, startValue: '', endValue: '9999-12-31T23:59:59-05:00' })
-    expect(inputByLabel('End date').element.value).toBe('Dec 31, 9999')
+    expect(inputByLabel('Date range').element.value).toContain('9999-12-31')
     expect(inputByLabel('End time').element.value).toBe('23:59:59.000')
     expect(wrapper.emitted('editing')!.at(-1)).toEqual([false])
   })

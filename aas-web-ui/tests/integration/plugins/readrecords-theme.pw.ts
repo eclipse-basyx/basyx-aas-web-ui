@@ -82,6 +82,24 @@ async function contrast (locator: Locator): Promise<number> {
   })
 }
 
+async function checkHeaderAlignment (picker: Locator): Promise<void> {
+  const header = picker.locator('.range-summary-line')
+  const box = (locator: Locator) => locator.evaluate(el => {
+    const { top, bottom, left, right, height } = el.getBoundingClientRect()
+    return { top, bottom, left, right, center: top + height / 2 }
+  })
+  const title = await box(header.locator('.range-summary-label'))
+  const subtitle = await box(header.getByRole('status'))
+  const chip = await box(header.locator('.v-chip'))
+  expect(Math.abs(title.bottom - subtitle.top)).toBeLessThan(1)
+  // Narrow panels move the entire action group below the text.
+  if (await picker.evaluate(el => el.clientWidth) >= 420) {
+    expect(title.right).toBeLessThanOrEqual(chip.left)
+    expect(Math.abs((title.top + subtitle.bottom) / 2 - chip.center)).toBeLessThan(1)
+  }
+  await expect(header.getByRole('button')).toHaveCount(0)
+}
+
 async function selectPreset (page: Page, name: string): Promise<void> {
   const button = page.getByRole('group', { name: 'Quick ranges' }).getByRole('button', { name, exact: true })
   await button.click()
@@ -94,7 +112,7 @@ test('Editing-disabled runtime keeps Timespan read-only and omits editing instru
   const bounds = page.locator('time[datetime]')
   await expect(bounds).toHaveText([timespan.min, timespan.max])
   await expect(page.getByRole('region', { name: 'Select Timespan', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Clear range', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Clear Date range', exact: true })).toHaveCount(0)
   // Invocation is governed separately from input editing; the stored range remains executable.
   await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeEnabled()
 
@@ -143,7 +161,7 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
 
   // Escape in the calendar must undo the partial range, including the original precision and offset.
   const dayButtons = page.locator('.v-date-picker-month__day:not(.v-date-picker-month__day--adjacent) .v-date-picker-month__day-btn')
-  await page.getByRole('button', { name: 'Select dates' }).click()
+  await page.getByRole('textbox', { name: 'Date range', exact: true }).click()
   await dayButtons.nth(14).click()
   await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
@@ -166,10 +184,10 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   expect(Date.parse(presetArg.max) - Date.parse(presetArg.min)).toBe(86_400_000)
 
   // Reversed calendar clicks (later day then earlier day) produce the full two-day span, never 1 ms.
-  await page.getByRole('button', { name: 'Clear range', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear Date range', exact: true }).click()
   await expect(page.locator('.range-summary-value')).toHaveText('No timespan selected')
   await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Select dates' }).click()
+  await page.getByRole('textbox', { name: 'Date range', exact: true }).click()
   await dayButtons.nth(14).click()
   await expect(page.locator('.range-date-field').getByText('Select an end date', { exact: true })).toBeVisible()
   await dayButtons.nth(13).click()
@@ -182,19 +200,19 @@ test('Timespan picker submits exact bounds, handles reversed clicks, typed valid
   expect(Date.parse(reversedArg.max) - Date.parse(reversedArg.min)).toBe(2 * 86_400_000 - 1)
 
   // Typed reversed dates show a range error and block Execute instead of silently swapping.
-  const startDateInput = page.locator('.range-date-field input').first()
-  const endDateInput = page.locator('.range-date-field input').nth(1)
-  await startDateInput.fill('2026-12-29')
-  await startDateInput.press('Tab')
+  const dates = page.getByRole('textbox', { name: 'Date range', exact: true })
+  await page.getByRole('textbox', { name: 'End time' }).fill('151423456')
+  await dates.selectText()
+  await dates.pressSequentially('2026-12-29 / 2026-12-15')
+  await expect(page.getByRole('textbox', { name: 'End time' })).toHaveValue('15:14:23.456')
+  await dates.press('Tab')
   await expect(page.getByText('Start must be on or before end.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
 
-  // Invalid date error keeps Start and End date inputs top-aligned.
-  await startDateInput.fill('2026-02-30')
-  await startDateInput.press('Tab')
-  const startBox = (await startDateInput.boundingBox())!
-  const endBox = (await endDateInput.boundingBox())!
-  expect(Math.abs(startBox.y - endBox.y)).toBeLessThan(2)
+  await dates.fill('2026-02-30 / 2026-03-01')
+  await dates.press('Tab')
+  await expect(page.getByText(/Enter a valid date range/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
 
   // The mask supplies separators. A short time gets seconds and milliseconds on blur.
   await selectPreset(page, 'Yesterday')
@@ -238,26 +256,29 @@ test('generic date ranges support floating timestamps, open bounds and an explic
   await openOperation(page)
   await enterEditMode(page)
   const execute = page.getByRole('button', { name: 'Execute', exact: true })
-  const start = page.getByRole('textbox', { name: 'Start date', exact: true })
+  const dates = page.getByRole('textbox', { name: 'Date range', exact: true })
   await expect(page.getByRole('region', { name: 'Select MaintenanceWindow', exact: true })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Run asynchronously' }).uncheck()
   await execute.click()
   await expect.poll(() => inputs[0]).toEqual(range)
-  await page.getByRole('textbox', { name: 'End date', exact: true }).fill('2026-11-25')
+  await dates.fill('2026-11-24 / 2026-11-25')
   await page.getByRole('textbox', { name: 'End time', exact: true }).fill('151423456')
-  await start.fill('')
+  await dates.fill('/ 2026-11-25')
   await execute.click()
   await expect.poll(() => inputs[1]).toEqual({ modelType: 'Range', valueType: 'xs:dateTime', idShort: 'MaintenanceWindow', max: '2026-11-25T15:14:23.456' })
-  await page.getByRole('button', { name: 'Clear range', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear Date range', exact: true }).click()
   await expect(execute).toBeEnabled()
-  await start.fill('2026-03')
+  await page.getByRole('button', { name: 'Set end to now' }).press('Enter')
+  await page.getByRole('button', { name: 'Set start one hour before end' }).press('Enter')
+  await expect(dates).toHaveValue(/^\d{4}-\d{2}-\d{2} \/ \d{4}-\d{2}-\d{2}$/)
+  await dates.fill('2026-03')
   await expect(execute).toBeDisabled()
   await selectPreset(page, 'Yesterday')
   await expect(execute).toBeEnabled()
   await expect(page.getByRole('textbox', { name: 'Start time' })).toHaveValue('00:00:00.000')
   await expect(page.getByRole('textbox', { name: 'End time' })).toHaveValue('23:59:59.999')
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
-  await expect(start).toHaveValue('Nov 24, 2026')
+  await expect(dates).toHaveValue('2026-11-24 /')
   await expect(execute).toBeEnabled()
 })
 
@@ -273,7 +294,7 @@ for (const theme of ['light', 'dark']) {
     const picker = page.locator('.date-time-range')
     await expect(page.locator('.date-range-calendar')).toHaveCount(0)
     await selectPreset(page, 'Last 24 hours')
-    await page.getByRole('button', { name: 'Select dates' }).click()
+    await page.getByRole('textbox', { name: 'Date range', exact: true }).click()
 
     // Shipped palette: no colour overrides. Picker controls AND Clear/Execute must reach WCAG AA (4.5:1).
     // Vuetify transitions the preset foreground and background together. Measure the settled state.
@@ -285,7 +306,8 @@ for (const theme of ['light', 'dark']) {
     for (const [name, locator] of [
       ['time digits', page.locator('input[aria-label="Start time"]')],
       ['selected day', selectedDay],
-      ['Clear range', page.getByRole('button', { name: 'Clear range', exact: true })],
+      ['start shortcut', page.getByRole('button', { name: 'Set start one hour before end' })],
+      ['end shortcut', page.getByRole('button', { name: 'Set end to now' })],
       ['selected preset', selectedPreset],
       ['operation clear', page.getByRole('button', { name: 'Clear', exact: true })],
       ['operation execute', page.getByRole('button', { name: 'Execute', exact: true })],
@@ -312,6 +334,7 @@ for (const theme of ['light', 'dark']) {
       }, width)
       await expect.poll(async () => picker.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect.poll(async () => (await picker.boundingBox())!.height).toBeLessThan(width < 450 ? 540 : 320)
+      await checkHeaderAlignment(picker)
       if (width >= 590) {
         const presets = picker.getByRole('group', { name: 'Quick ranges' }).getByRole('button')
         await expect.poll(() => presets.evaluateAll(buttons => new Set(buttons.map(b => b.getBoundingClientRect().top)).size)).toBe(1)
@@ -323,7 +346,9 @@ for (const theme of ['light', 'dark']) {
       }
     }
 
-    await page.getByRole('button', { name: 'Clear range', exact: true }).click()
+    await picker.evaluate(el => (el as HTMLElement).style.removeProperty('width'))
+    await page.getByRole('button', { name: 'Clear Date range', exact: true }).click()
+    await checkHeaderAlignment(picker)
     await expect(page.locator('.v-date-picker-month__day--selected')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Execute', exact: true })).toBeDisabled()
   })

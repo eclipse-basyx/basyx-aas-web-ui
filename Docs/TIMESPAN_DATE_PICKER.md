@@ -10,14 +10,18 @@ The Viewer, standalone ranges, and output variables remain read-only.
 
 ## Choosing a range
 
-- Select a shortcut such as **Today** or **Last 24 h** above the date fields.
+- Select a shortcut such as **Today** or **Last 24 h** above the dates.
   Select it again to refresh the interval. Editing a date or time clears
   the highlight and keeps the entered values.
-- Use the rounded selector in the header to change the UTC offset. The
-  calendar icon with an × clears the range.
-- Type the dates or open **Select dates** with the calendar icon. Choose
-  the dates in either order. Clicking the same day twice selects that day
-  from 00:00:00.000 through 23:59:59.999.
+- Select the time zone chip in the header to change the UTC offset.
+- Click **Date range** to open the calendar. Choose the dates in either
+  order. Clicking the same day twice selects that day from 00:00:00.000
+  through 23:59:59.999. The × in the field clears the range.
+- You can also type `2026-11-19 / 2026-11-25`. For an ordinary range,
+  leave either side of the slash empty to omit that bound.
+- **Now** sets the end date and time. **−1 h** sets the start to one hour
+  before the selected end, even across midnight. Use **Now** followed by
+  **−1 h** for the past hour.
 - Type the time in a single 24-hour field per endpoint. The mask inserts
   separators as you type. For example, enter `0915` and press Tab to get
   `09:15:00.000`. Enter `091502125` to include seconds and milliseconds.
