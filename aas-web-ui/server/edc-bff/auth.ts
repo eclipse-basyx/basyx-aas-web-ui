@@ -147,14 +147,15 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
     return cached
   }
 
-  // Within the interval, keep the cached keys, or share the last fetch: in flight, or failed with its error
+  // Within the interval, wait for the last fetch, which may still be in flight. If it failed, keep the cached keys,
+  // or answer with its error. performance.now() measures the interval, as it doesn't jump when the clock is set.
   const lastFetch = lastJwksFetch.get(jwksUrl)
-  if (lastFetch && Date.now() - lastFetch.at < JWKS_REFRESH_INTERVAL_MS) {
-    return cached ?? lastFetch.jwks
+  if (lastFetch && performance.now() - lastFetch.at < JWKS_REFRESH_INTERVAL_MS) {
+    return cached ? lastFetch.jwks.catch(() => cached) : lastFetch.jwks
   }
 
   const jwks = fetchJwks(jwksUrl, fetchFn)
-  lastJwksFetch.set(jwksUrl, { at: Date.now(), jwks })
+  lastJwksFetch.set(jwksUrl, { at: performance.now(), jwks })
   const result = await jwks
   jwksCache.set(jwksUrl, result)
   return result

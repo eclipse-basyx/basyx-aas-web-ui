@@ -9,16 +9,16 @@ import { authorizeRequest, hasAnyRole, validateJwt } from '../../../server/edc-b
 import { createJwt, createTestKeyPair } from '../../helpers/jwt'
 
 describe('EDC BFF auth', () => {
-  // Fake only the clock, so that tests can move past the JWKS refresh interval
+  // Fake only the clocks, so that tests can move past the JWKS refresh interval
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] })
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('refreshes JWKS when a token references a new signing key ID', async () => {
+  it('refreshes JWKS when a token references a new signing key ID, also for concurrent requests', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',
       jwksUrl: 'https://issuer.example.test/jwks-rotation',
@@ -38,8 +38,9 @@ describe('EDC BFF auth', () => {
     }))
 
     await validateJwt(firstToken, authConfig, fetchMock as typeof fetch)
-    vi.setSystemTime(Date.now() + 30_000)
-    await validateJwt(secondToken, authConfig, fetchMock as typeof fetch)
+    vi.advanceTimersByTime(30_000)
+    // The second request waits for the refetch the first one started, instead of using the old keys
+    await Promise.all([secondToken, secondToken].map(token => validateJwt(token, authConfig, fetchMock as typeof fetch)))
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -64,7 +65,9 @@ describe('EDC BFF auth', () => {
     }
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    vi.setSystemTime(Date.now() + 30_000)
+    // Setting the clock back doesn't delay the next fetch
+    vi.setSystemTime(Date.now() - 3_600_000)
+    vi.advanceTimersByTime(30_000)
     await expect(validateJwt(unknownToken, authConfig, fetchMock as typeof fetch)).rejects.toThrow()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -88,7 +91,7 @@ describe('EDC BFF auth', () => {
     }
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    vi.setSystemTime(Date.now() + 30_000)
+    vi.advanceTimersByTime(30_000)
     await validateJwt(token, authConfig, fetchMock as typeof fetch)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
