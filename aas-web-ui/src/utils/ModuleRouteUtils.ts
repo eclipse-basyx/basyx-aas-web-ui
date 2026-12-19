@@ -21,6 +21,7 @@ export type ModuleRouteMeta = {
   preserveRouteQuery?: boolean
   needsInfrastructureEndpoints?: Array<BaSyxComponentKey>
   needsEnvVariables?: Array<string>
+  needsModules?: Array<string>
   needsAuthentication?: boolean
 }
 
@@ -60,6 +61,7 @@ export function buildModuleRouteMeta (
     supportedInfrastructureTemplates: moduleOptions?.supportedInfrastructureTemplates ?? [],
     needsInfrastructureEndpoints: moduleOptions?.needsInfrastructureEndpoints ?? [],
     needsEnvVariables: moduleOptions?.needsEnvVariables ?? [],
+    needsModules: moduleOptions?.needsModules ?? [],
     needsAuthentication: moduleOptions?.needsAuthentication ?? false,
     preserveRouteQuery,
   }
@@ -146,6 +148,7 @@ export function buildValidatedModuleChildRoutes (moduleName: string,
                       : parentMeta.preserveRouteQuery,
         needsInfrastructureEndpoints: parentMeta.needsInfrastructureEndpoints,
         needsEnvVariables: parentMeta.needsEnvVariables,
+        needsModules: parentMeta.needsModules,
         needsAuthentication: parentMeta.needsAuthentication,
       },
       component: childRouteDefinition.component,

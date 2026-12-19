@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   startAuthorizationTransaction,
   startLogoutTransaction,
@@ -105,16 +105,19 @@ vi.mock('@/composables/Auth/OAuth2Auth', () => ({
   clearOAuth2AuthorizationCodeState: mockDeps.clearOAuth2AuthorizationCodeState,
 }))
 
-describe('OAuth2 callback routing', () => {
-  // createAppRouter() loads every module page; preload them once so the first test does not pay for the cold imports.
-  beforeAll(async () => {
-    const modulePageLoaders = {
-      ...import.meta.glob('@/pages/modules/*.vue'),
-      ...import.meta.glob('@/pages/modules/*/index.vue'),
-    }
-    await Promise.all(Object.values(modulePageLoaders).map(loadModulePage => loadModulePage()))
-  }, 120_000)
+// Stand-in modules, so the tests do not depend on the modules in src/pages/modules
+vi.mock('@/utils/ModuleFiles', () => ({
+  moduleFileRecords: {
+    '/src/pages/modules/Dependent.vue': async () => ({ default: { needsModules: ['AuthModule', 'Missing'] } }),
+    '/src/pages/modules/Installed.vue': async () => ({ default: { needsModules: ['AuthModule'] } }),
+    '/src/pages/modules/AuthModule.vue': async () => ({ default: { needsAuthentication: true } }),
+  },
+  moduleFolderIndexFileRecords: {},
+  moduleManifestFileRecords: {},
+  moduleFolderManifestFileRecords: {},
+}))
 
+describe('OAuth2 callback routing', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     sessionStorage.clear()
@@ -284,7 +287,7 @@ describe('OAuth2 callback routing', () => {
     mockDeps.envStore.getSingleAas = false
     const router = await createAppRouter()
 
-    await router.push('/modules/testvisibleonauthentication')
+    await router.push('/modules/authmodule')
 
     expect(router.currentRoute.value.name).toBe('AASViewer')
     expect(mockDeps.navigationStore.dispatchSnackbar).toHaveBeenCalledWith(
@@ -298,21 +301,36 @@ describe('OAuth2 callback routing', () => {
   it('allows direct navigation to an authentication-required module with credentials', async () => {
     const router = await createAppRouter()
 
-    await router.push('/modules/testvisibleonauthentication')
+    await router.push('/modules/authmodule')
 
-    expect(router.currentRoute.value.name).toBe('TestVisibleOnAuthentication')
+    expect(router.currentRoute.value.name).toBe('AuthModule')
   })
 
   it('does not use an authentication-required module as the unauthenticated start route', async () => {
     mockDeps.infrastructureStore.getHasAuthenticationCredentials = false
     mockDeps.envStore.getSingleAas = false
-    mockDeps.envStore.getStartPageRouteName = 'TestVisibleOnAuthentication'
+    mockDeps.envStore.getStartPageRouteName = 'AuthModule'
     window.history.replaceState({}, '', '/')
     const router = await createAppRouter()
 
     await router.push('/')
 
     expect(router.currentRoute.value.name).toBe('AASViewer')
+  })
+
+  it.each([
+    ['/', 'Dependent', 'AASViewer'],
+    ['/modules/dependent', '', 'AASViewer'],
+    ['/', 'Installed', 'Installed'],
+  ])('checks module dependencies for %s with start page "%s"', async (path, startPage, expected) => {
+    mockDeps.envStore.getSingleAas = false
+    mockDeps.envStore.getStartPageRouteName = startPage
+    mockDeps.infrastructureStore.getHasAuthenticationCredentials = false
+    const router = await createAppRouter()
+
+    await router.push(path)
+
+    expect(router.currentRoute.value.name).toBe(expected)
   })
 
   it('rejects an issuer injected into the authorization response', async () => {

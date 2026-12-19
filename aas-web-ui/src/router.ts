@@ -34,6 +34,12 @@ import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { useNavigationStore } from '@/store/NavigationStore'
 import { supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
 import {
+  moduleFileRecords,
+  moduleFolderIndexFileRecords,
+  moduleFolderManifestFileRecords,
+  moduleManifestFileRecords,
+} from '@/utils/ModuleFiles'
+import {
   buildModuleRouteMeta,
   buildValidatedModuleChildRoutes,
   type ModuleRouteManifest,
@@ -192,11 +198,6 @@ const staticRoutes: Array<RouteRecordRaw> = [
 
 // Function to generate routes from modules
 async function generateModuleRoutes (): Promise<Array<RouteRecordRaw>> {
-  const moduleFileRecords = import.meta.glob('@/pages/modules/*.vue')
-  const moduleFolderIndexFileRecords = import.meta.glob('@/pages/modules/*/index.vue')
-  const moduleManifestFileRecords = import.meta.glob('@/pages/modules/*.routes.ts', { eager: true })
-  const moduleFolderManifestFileRecords = import.meta.glob('@/pages/modules/*/routes.ts', { eager: true })
-
   const moduleRoutes: Array<RouteRecordRaw> = []
   const moduleDefinitionsByName = new Map<string, ModuleDefinition>()
 
@@ -960,6 +961,11 @@ export async function createAppRouter (): Promise<Router> {
     if (to.path === '/' && from.matched.length === 0) {
       const startRouteName = resolveStartRouteName(to.query as Record<string, unknown>)
       return { name: startRouteName, query: to.query, replace: true }
+    }
+
+    // This also covers the configured start page after the Root redirect.
+    if (Array.isArray(to.meta.needsModules) && to.meta.needsModules.some(name => !findRouteByName(moduleRoutes, name))) {
+      return { name: 'AASViewer', query: to.query, replace: true }
     }
 
     if (lacksRequiredAuthenticationCredentials(to.meta)) {

@@ -5,11 +5,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
-import CompanyDescriptorViewer from '@/pages/modules/CompanyDescriptorViewer/index.vue'
 import {
   buildModuleRouteMeta,
   buildValidatedModuleChildRoutes,
-  type ModuleRouteMeta,
 } from '../../src/utils/ModuleRouteUtils'
 
 const DummyView = defineComponent({
@@ -34,6 +32,7 @@ describe('module manifest child routes', () => {
         isOnlyVisibleWithSelectedNode: false,
         needsInfrastructureEndpoints: ['CompanyLookup'],
         needsEnvVariables: ['COMPANY_LOOKUP_DOMAIN'],
+        needsModules: ['CompanyLookup'],
         needsAuthentication: true,
         supportedInfrastructureTemplates: ['full', 'mono-all'],
         preserveRouteQuery: true,
@@ -56,19 +55,22 @@ describe('module manifest child routes', () => {
     expect(children[0].meta?.isOnlyVisibleWithSelectedAas).toBe(true)
     expect(children[0].meta?.needsInfrastructureEndpoints).toEqual(['CompanyLookup'])
     expect(children[0].meta?.needsEnvVariables).toEqual(['COMPANY_LOOKUP_DOMAIN'])
+    expect(children[0].meta?.needsModules).toEqual(['CompanyLookup'])
     expect(children[0].meta?.needsAuthentication).toBe(true)
     expect(children[0].meta?.supportedInfrastructureTemplates).toEqual(['full', 'mono-all'])
     expect(children[0].meta?.preserveRouteQuery).toBe(true)
   })
 
   it('copies readiness prerequisites from module options into generated route metadata', () => {
-    const routeMeta = buildModuleRouteMeta(
-      'CompanyDescriptorViewer',
-      CompanyDescriptorViewer as unknown as ModuleRouteMeta,
-    )
+    const routeMeta = buildModuleRouteMeta('Company', {
+      needsInfrastructureEndpoints: ['CompanyLookup'],
+      needsEnvVariables: ['COMPANY_LOOKUP_DOMAIN'],
+      needsModules: ['CompanyLookup'],
+    })
 
     expect(routeMeta.needsInfrastructureEndpoints).toEqual(['CompanyLookup'])
     expect(routeMeta.needsEnvVariables).toEqual(['COMPANY_LOOKUP_DOMAIN'])
+    expect(routeMeta.needsModules).toEqual(['CompanyLookup'])
   })
 
   it('keeps child-specific preserveRouteQuery override', () => {

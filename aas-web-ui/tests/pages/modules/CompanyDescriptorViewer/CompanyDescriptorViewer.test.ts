@@ -8,12 +8,14 @@ import CompanyDescriptorViewer from '@/pages/modules/CompanyDescriptorViewer/ind
 
 const mockState = vi.hoisted(() => ({
   companyDomain: '',
+  hasCompanyLookup: true,
   replace: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     replace: mockState.replace,
+    hasRoute: (name: string) => name === 'CompanyLookup' && mockState.hasCompanyLookup,
   }),
 }))
 
@@ -28,7 +30,16 @@ vi.mock('@/store/EnvironmentStore', () => ({
 describe('CompanyDescriptorViewer', () => {
   beforeEach(() => {
     mockState.companyDomain = ''
+    mockState.hasCompanyLookup = true
     mockState.replace.mockReset()
+  })
+
+  it('requires the lookup module, endpoint and company domain', () => {
+    expect(CompanyDescriptorViewer).toMatchObject({
+      needsModules: ['CompanyLookup'],
+      needsInfrastructureEndpoints: ['CompanyLookup'],
+      needsEnvVariables: ['COMPANY_LOOKUP_DOMAIN'],
+    })
   })
 
   it('encodes the configured company domain before redirecting', () => {
@@ -43,7 +54,7 @@ describe('CompanyDescriptorViewer', () => {
     })
 
     expect(mockState.replace).toHaveBeenCalledWith({
-      path: '/modules/companylookup',
+      name: 'CompanyLookup',
       query: {
         id: 'https%3A%2F%2Fexample.com%2Fa%2520b',
         view: 'detailsOnly',
@@ -52,6 +63,21 @@ describe('CompanyDescriptorViewer', () => {
   })
 
   it('does not redirect without a configured company domain', () => {
+    mount(CompanyDescriptorViewer, {
+      global: {
+        stubs: {
+          VContainer: true,
+        },
+      },
+    })
+
+    expect(mockState.replace).not.toHaveBeenCalled()
+  })
+
+  it('does not redirect when the CompanyLookup module was removed', () => {
+    mockState.companyDomain = 'https://example.com'
+    mockState.hasCompanyLookup = false
+
     mount(CompanyDescriptorViewer, {
       global: {
         stubs: {

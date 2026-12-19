@@ -17,7 +17,7 @@ const normalizedBasePath = normalizeBasePath(basePathInput)
 const coreBaseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
-  testDir: './tests/integration',
+  testDir: './tests',
   testMatch: '**/*.pw.ts',
   timeout: 120_000,
   expect: {

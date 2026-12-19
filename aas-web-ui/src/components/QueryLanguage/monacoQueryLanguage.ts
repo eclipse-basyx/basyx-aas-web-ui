@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { mergeQueryLanguageSchemaRegistration } from '@/pages/modules/queryLanguage/queryLanguageDiagnostics'
+import { mergeQueryLanguageSchemaRegistration } from '@/components/QueryLanguage/queryLanguageDiagnostics'
 
 export const queryLanguageSchemas = mergeQueryLanguageSchemaRegistration()
 

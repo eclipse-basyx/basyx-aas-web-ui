@@ -5,7 +5,7 @@
 /* eslint-disable antfu/no-import-node-modules-by-path -- Test Monaco's bundled service without a second language-service dependency. */
 import { describe, expect, it } from 'vitest'
 import { mergeCodeSchemas } from '@/components/Code/codeSchema'
-import { mergeQueryLanguageSchemaRegistration } from '@/pages/modules/queryLanguage/queryLanguageDiagnostics'
+import { mergeQueryLanguageSchemaRegistration } from '@/components/QueryLanguage/queryLanguageDiagnostics'
 import source from '@/schemas/aas/aas-3.1.schema.json'
 import { type AasEditorRoot, createAasEditorSchema, getAasEditorNamespace } from '@/schemas/aas/aasEditorSchema'
 // Monaco ships its JSON language service without declarations for these internal test entry points.

@@ -27,7 +27,7 @@ records the separate Query Language schema differences.
 
 ## Query Language schema differences
 
-`../../pages/modules/queryLanguage/query-language.schema.json` remains independent. It is not identical to this snapshot. The summary below describes the compared snapshot. Regenerate the exact comparison
+`../../components/QueryLanguage/query-language.schema.json` remains independent. It is not identical to this snapshot. The summary below describes the compared snapshot. Regenerate the exact comparison
 against the current files when deciding how to align the schemas.
 
 Compared Query Language file SHA-256: `86beb6610e57143b14d41cb1b80c4064c6432fbcbd0512c06f5cf16b8b5c57f4`.

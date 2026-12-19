@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { validateQueryLanguageSchema } from '@/pages/modules/queryLanguage/queryLanguageSchemaValidation'
+import { validateQueryLanguageSchema } from '@/components/QueryLanguage/queryLanguageSchemaValidation'
 
 describe('validateQueryLanguageSchema', () => {
   it('accepts a valid Query Language query', async () => {

@@ -108,7 +108,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script setup lang="ts">
-  import type { QueryLanguageValidation } from '@/pages/modules/queryLanguage/queryLanguageValidation'
+  import type { QueryLanguageValidation } from '@/components/QueryLanguage/queryLanguageValidation'
   import type { InfrastructureTemplate } from '@/types/Infrastructure'
   import type { QueryLanguageQuery, QueryTarget } from '@/types/QueryLanguage'
   import { buildQueryEndpoint, validateQueryForTarget } from '@/utils/QueryLanguageUtils'
