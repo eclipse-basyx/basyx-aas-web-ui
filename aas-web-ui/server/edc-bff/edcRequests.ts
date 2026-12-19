@@ -427,15 +427,10 @@ function extractCatalogDatasetOffer (
   const normalizedAssetId = trimString(options.assetId)
   const normalizedDatasetTypeId = trimString(options.datasetTypeId)
   // With both, the dataset needs the asset ID and the type, so a client can't negotiate e.g. a data asset as a DTR
-  const dataset = datasets.find(candidate => {
-    if (normalizedAssetId && getDatasetId(candidate) !== normalizedAssetId) {
-      return false
-    }
-    if (normalizedDatasetTypeId) {
-      return getNestedId(candidate, datasetTypeKeys) === normalizedDatasetTypeId
-    }
-    return normalizedAssetId !== ''
-  }) ?? (normalizedAssetId ? undefined : datasets[0])
+  const dataset = datasets.find(candidate =>
+    (!normalizedAssetId || getDatasetId(candidate) === normalizedAssetId)
+    && (!normalizedDatasetTypeId || getDatasetTypeId(candidate) === normalizedDatasetTypeId),
+  ) ?? (normalizedAssetId ? undefined : datasets[0])
 
   if (!dataset || typeof dataset !== 'object') {
     throw createHttpError(options.missingDatasetMessage, 502)
@@ -1374,9 +1369,14 @@ function asArray<T = unknown> (value: unknown): T[] {
   return []
 }
 
-function getNestedId (value: unknown, keys: string[]): string {
-  const nestedValue = getRecordValue(value as Record<string, unknown> | undefined, keys)
-  return trimString((nestedValue as Record<string, unknown> | undefined)?.['@id'])
+/**
+ * Returns the expanded `dct:type` of a dataset. Catalogs write it as an `@id` or a string, expanded or compacted, e.g.
+ * `cx-taxo:DigitalTwinRegistry`, the same forms the catalog page accepts.
+ */
+function getDatasetTypeId (dataset: unknown): string {
+  const type = getRecordValue(dataset as Record<string, unknown> | undefined, datasetTypeKeys)
+  const typeId = trimString((type as Record<string, unknown> | undefined)?.['@id'] ?? type)
+  return typeId.startsWith('cx-taxo:') ? contractContext['cx-taxo'] + typeId.slice('cx-taxo:'.length) : typeId
 }
 
 function getRecordValue (record: Record<string, unknown> | undefined, keys: string[]): unknown {

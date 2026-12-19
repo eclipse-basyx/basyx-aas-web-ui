@@ -241,6 +241,22 @@ describe('EDC BFF request helpers', () => {
       .toThrow('Catalog did not contain a Digital Twin Registry dataset')
   })
 
+  it.each([
+    ['a compacted @id', { '@id': 'cx-taxo:DigitalTwinRegistry' }],
+    ['a string', 'https://w3id.org/catenax/taxonomy#DigitalTwinRegistry'],
+  ])('finds a DTR by its asset ID with the type as %s', (_, type) => {
+    const catalog = {
+      'dspace:participantId': 'TEST_PARTICIPANT_ID',
+      'dcat:dataset': {
+        '@id': 'dtr-1',
+        'dct:type': type,
+        'odrl:hasPolicy': { '@id': 'offer-dtr-1', '@type': 'odrl:Offer', 'odrl:permission': [] },
+      },
+    }
+
+    expect(extractDigitalTwinRegistryOffer(catalog, 'dtr-1').assetId).toBe('dtr-1')
+  })
+
   it('extracts compacted DTR catalog data without JSON-LD prefixes', () => {
     const catalog = {
       participantId: 'TEST_PARTICIPANT_ID',
