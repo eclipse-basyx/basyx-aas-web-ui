@@ -171,6 +171,7 @@ describe('EDC BFF auth', () => {
     jwksResponse = signal => new Promise((_resolve, reject) => {
       signal?.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')))
     })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.advanceTimersByTime(600_000)
     await validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch)
     const newKeyValidation = expect(validateJwt(await createJwt(newKey, {}), authConfig, fetchMock as typeof fetch))
@@ -179,6 +180,9 @@ describe('EDC BFF auth', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     await newKeyValidation
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    // No request waited for the refresh the first token started, so only the log tells that it failed
+    expect(warn).toHaveBeenCalledWith('JWKS refresh from https://issuer.example.test/jwks-max-age failed: Could not fetch JWKS: timeout')
+    warn.mockRestore()
 
     // The identity provider removed the old key, e.g. after it leaked: refused once the fetch it starts is done
     jwksResponse = async () => Response.json({ keys: [newKey.jwk] })

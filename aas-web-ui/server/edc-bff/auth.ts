@@ -153,7 +153,11 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
   const useCached = cached && !forceRefresh
   if (!lastFetch || age >= (useCached ? JWKS_MAX_AGE_MS : JWKS_REFRESH_INTERVAL_MS)) {
     const jwks = fetchJwks(jwksUrl, fetchFn)
-    jwks.then(result => jwksCache.set(jwksUrl, result), () => {})
+    // A refresh that no request waits for fails silently otherwise, and the cached keys hide it until the next key rotation
+    jwks.then(
+      result => jwksCache.set(jwksUrl, result),
+      error => console.warn(`JWKS refresh from ${jwksUrl} failed: ${(error as Error).message}`),
+    )
     lastFetch = { at: performance.now(), jwks }
     lastJwksFetch.set(jwksUrl, lastFetch)
   }
