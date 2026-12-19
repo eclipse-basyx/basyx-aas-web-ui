@@ -168,6 +168,84 @@ Switching between forms and JSON preserves changes already made in the draft.
 
 The module uses the pinned IDTA access-rules schema. See the
 [access-rules README](../../../schemas/access-rules/README.md) for the schema
-source, generated types, and schema-update checklist, and the
+source, generated types, and the checklist for the schema itself, and the
 [compatibility notes](../../../schemas/access-rules/compatibility-differences.md)
 for differences between schema constraints and backend behavior.
+
+### Update flow
+
+Rules and definitions expose one Update action. `useUpdateRule` and
+`useUpdateDefinition` select the existing backend PUT or PATCH operation.
+
+The detectors in [utils/update.ts](utils/update.ts) resolve recognized alternative
+switches and build the replacement or patch payload. Their alternative groups are
+selected explicitly to account for backend-supported coexistence.
+
+- For JSON merge input, omitted fields preserve existing values; explicit null
+  deletes a field; arrays replace in full. Nested objects merge only when both old
+  and new values are objects, matching the backend's merge implementation.
+- Guided-form input is a complete desired document. Omitted fields become deletion
+  markers in a minimal PATCH, including references cleared in the form.
+- Recognized exclusive-alternative switches remove an omitted old alternative while
+  preserving other fields. Coexisting properties remain intact.
+- For JSON merge input, complete submitted documents and inferred alternative
+  switches use PUT with the effective merged document. Other changes use PATCH
+  with a minimal change payload.
+- An unchanged effective document sends no request, but the dialog still shows the
+  normal update success message. Failed requests never fall back to the other method.
+- Definition name and category remain fixed during updates; changing either requires
+  a separate resource operation. An explicitly supplied name that differs from the
+  existing name blocks submission with an identity error; omitting the name or
+  supplying the existing name remains allowed.
+
+Ajv validates the effective merged document while the dialogs retain the submitted
+JSON object for the update hooks. Schema failures remain advisory; backend rejection
+details appear beneath the editor with a localized failure snackbar.
+
+See [schema differences](../../../schemas/access-rules/compatibility-differences.md)
+for backend acceptance differences and merge semantics.
+
+### When the pinned schema changes
+
+Review these module files in addition to the checklist in the
+[access-rules README](../../../schemas/access-rules/README.md#when-updating-the-pinned-schema):
+
+- [constants/formula.ts](constants/formula.ts): operator keys
+  are derived automatically, but schema changes may affect their consumers.
+- [utils/forms/operandChoices.ts](utils/forms/operandChoices.ts):
+  supported operand type pairs follow schema alternatives. Its tests compare choices
+  directly against the pinned schema using valid representative values; lexical
+  errors in unfinished drafts remain ordinary advisories. Backend discrepancies
+  belong in the compatibility notes rather than overriding these choices.
+- [utils/update.ts](utils/update.ts): expression keys, selected exclusive alternatives,
+  and recognized nested contexts. Compare these with backend merge behavior before
+  changing them; they intentionally preserve some combinations rejected by the schema.
+- [types/forms.ts](types/forms.ts) and
+  [constants/forms.ts](constants/forms.ts): UI draft states
+  and the supported operator/literal lists. Schema additions do not automatically
+  become supported guided-form constructs. Review the codecs in
+  [utils/forms/attributes.ts](utils/forms/attributes.ts),
+  [utils/forms/definitions.ts](utils/forms/definitions.ts),
+  [utils/forms/rule.ts](utils/forms/rule.ts),
+  [utils/forms/expression.ts](utils/forms/expression.ts), and
+  [utils/forms/policy.ts](utils/forms/policy.ts) for managed fields,
+  supported alternatives/operands, round-trip preservation, and deletion markers.
+  Update their colocated tests when behavior changes; passing type-checks alone do
+  not establish that a new construct is supported by the forms.
+- [utils/definitionUsage.ts](utils/definitionUsage.ts) and
+  [hooks/forms/useDefinitionNames.ts](hooks/forms/useDefinitionNames.ts):
+  reference locations used by deletion guards and saved/draft reference suggestions.
+  Review these when reference fields or definition categories change.
+- [components](components) and
+  [i18n/locales.ts](i18n/locales.ts): controls, choices, labels,
+  and helper text for affected form sections. New schema constructs may initially
+  remain JSON-only, but must not be silently lost when switching modes.
+- [constants/help.ts](constants/help.ts): specification help
+  links. Verify the documentation version and section anchors when updating the schema.
+- [constants/json.ts](constants/json.ts): default editor templates
+  may need changes when required fields or allowed values change.
+- ABAC's [type re-exports](types/definitions.ts) usually remain
+  unchanged. Review its validation hooks when validation interfaces, identity rules,
+  or update behavior change; schema constraints themselves belong in the shared schema.
+- Regression coverage in [hooks/validations/validation.test.ts](hooks/validations/validation.test.ts)
+  and [utils/update.test.ts](utils/update.test.ts).
