@@ -27,7 +27,11 @@ interface JwtPayload {
   roles?: unknown
 }
 
+// An unknown `kid` refetches the JWKS at most this often, as tokens with random key IDs could flood the identity provider
+const JWKS_REFRESH_INTERVAL_MS = 30_000
+
 const jwksCache = new Map<string, JsonWebKeySet>()
+const jwksRefreshedAt = new Map<string, number>()
 
 /** Checks the bearer token and returns the user's roles, for the checks per proxy. Auth mode `none` returns no principal. */
 export async function authorizeRequest (
@@ -109,7 +113,10 @@ async function verifyJwtSignature (
   const [encodedHeader, encodedPayload, encodedSignature] = token.split('.')
   const jwks = await getJwks(authConfig.jwksUrl, fetchFn)
   let jwk = jwks.keys?.find(key => key.kid === header.kid)
-  if (!jwk) {
+  const lastRefresh = jwksRefreshedAt.get(authConfig.jwksUrl)
+  if (!jwk && (lastRefresh === undefined || Date.now() - lastRefresh >= JWKS_REFRESH_INTERVAL_MS)) {
+    // Set before the fetch, so that concurrent requests don't refetch as well
+    jwksRefreshedAt.set(authConfig.jwksUrl, Date.now())
     const refreshedJwks = await getJwks(authConfig.jwksUrl, fetchFn, true)
     jwk = refreshedJwks.keys?.find(key => key.kid === header.kid)
   }
@@ -160,7 +167,11 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
 
 function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): void {
   const now = Math.floor(Date.now() / 1000)
-  if (payload.exp !== undefined && payload.exp <= now) {
+  if (payload.exp === undefined) {
+    throw createAuthError('JWT expiration missing', 401)
+  }
+
+  if (payload.exp <= now) {
     throw createAuthError('JWT expired', 401)
   }
 
@@ -169,11 +180,11 @@ function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): 
   }
 
   if (authConfig.issuer && payload.iss !== authConfig.issuer) {
-    throw createAuthError('JWT issuer mismatch', 403)
+    throw createAuthError('JWT issuer mismatch', 401)
   }
 
   if (authConfig.audience && !hasAudience(payload.aud, authConfig.audience)) {
-    throw createAuthError('JWT audience mismatch', 403)
+    throw createAuthError('JWT audience mismatch', 401)
   }
 
   if (authConfig.requiredRoles.length > 0 && !hasRequiredRole(payload, authConfig)) {

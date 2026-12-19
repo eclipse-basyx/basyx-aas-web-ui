@@ -34,6 +34,70 @@ describe('EDC BFF auth', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('refetches the JWKS for unknown signing key IDs at most every 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const authConfig: EdcBffAuthConfig = {
+        mode: 'jwt',
+        jwksUrl: 'https://issuer.example.test/jwks-unknown-kid',
+        requiredRoles: [],
+      }
+      const knownKey = await createTestKeyPair('kid-1')
+      const fetchMock = vi.fn(async () => Response.json({ keys: [knownKey.jwk] }))
+      const unknownKidToken = async () => createJwt(await createTestKeyPair(crypto.randomUUID()), {})
+
+      await validateJwt(await createJwt(knownKey, {}), authConfig, fetchMock as typeof fetch)
+      for (let i = 0; i < 3; i++) {
+        await expect(validateJwt(await unknownKidToken(), authConfig, fetchMock as typeof fetch))
+          .rejects
+          .toMatchObject({ status: 401, message: 'JWT signing key not found' })
+      }
+      // The first fetch and one refetch; the other unknown key IDs are answered from the cache
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      vi.setSystemTime(Date.now() + 30_000)
+      await expect(validateJwt(await unknownKidToken(), authConfig, fetchMock as typeof fetch)).rejects.toThrow()
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rejects a token without exp', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, { exp: undefined })
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    await expect(validateJwt(
+      token,
+      { mode: 'jwt', jwksUrl: 'https://issuer.example.test/jwks-no-exp', requiredRoles: [] },
+      fetchMock as typeof fetch,
+    ))
+      .rejects
+      .toMatchObject({ status: 401, message: 'JWT expiration missing' })
+  })
+
+  it('rejects a token of another issuer or for another audience as not authenticated', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-iss-aud',
+      issuer: 'https://issuer.example.test',
+      audience: 'basyx-aas-web-ui',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
+
+    for (const [claims, message] of [
+      [{ iss: 'https://other.example.test', aud: authConfig.audience }, 'JWT issuer mismatch'],
+      [{ iss: authConfig.issuer, aud: 'other-app' }, 'JWT audience mismatch'],
+    ] as const) {
+      await expect(validateJwt(await createJwt(signingKey, claims), authConfig, fetchMock as typeof fetch))
+        .rejects
+        .toMatchObject({ status: 401, message })
+    }
+  })
+
   it('rejects a token whose header or payload is not JSON as an invalid JWT', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',

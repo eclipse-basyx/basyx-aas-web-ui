@@ -552,8 +552,8 @@ The BFF starts, but warns about a configuration that can't work:
 | Status | `code` or `error` | Cause | Fix |
 | --- | --- | --- | --- |
 | 401 | `MISSING_BEARER_TOKEN` | Auth mode `jwt`, but the UI sends no token. | Set the `security` of the infrastructure to `oauth2`, see [Auth modes](#auth-modes). |
-| 401 | `JWT_EXPIRED`, `JWT_NOT_ACTIVE_YET`, `INVALID_JWT_FORMAT`, `UNSUPPORTED_JWT_HEADER`, `JWT_SIGNING_KEY_NOT_FOUND`, `INVALID_JWT_SIGNATURE` | The token is not accepted. | Sign in again. Check that `CX_EDC_BFF_AUTH_JWKS_URL` belongs to the identity provider of the UI and that it signs with RS256. |
-| 403 | `JWT_ISSUER_MISMATCH`, `JWT_AUDIENCE_MISMATCH` | `iss` or `aud` of the token differ. | Check `CX_EDC_BFF_AUTH_ISSUER` and `CX_EDC_BFF_AUTH_AUDIENCE`. |
+| 401 | `JWT_EXPIRED`, `JWT_EXPIRATION_MISSING`, `JWT_NOT_ACTIVE_YET`, `INVALID_JWT_FORMAT`, `UNSUPPORTED_JWT_HEADER`, `JWT_SIGNING_KEY_NOT_FOUND`, `INVALID_JWT_SIGNATURE` | The token is not accepted. A token without `exp` is never accepted. A new signing key is looked up in the JWKS at most every 30 s. | Sign in again. Check that `CX_EDC_BFF_AUTH_JWKS_URL` belongs to the identity provider of the UI and that it signs with RS256. |
+| 401 | `JWT_ISSUER_MISMATCH`, `JWT_AUDIENCE_MISMATCH` | `iss` or `aud` of the token differ. | Check `CX_EDC_BFF_AUTH_ISSUER` and `CX_EDC_BFF_AUTH_AUDIENCE`. |
 | 403 | `JWT_ROLE_MISSING` | The token has none of `CX_EDC_BFF_REQUIRED_ROLES`. | Assign one of them to the user, as a realm role or a role of `CX_EDC_BFF_AUTH_CLIENT_ID`: roles of other clients and scopes don't count, see [Auth modes](#auth-modes). |
 | 403 | `EDC_PROXY_READ_ROLE_MISSING` | The proxy has `readRoles`, and the user has none of them. With `jwt`, also a proxy that doesn't exist, so users can't find out which proxy IDs do. | Assign one of the proxy's `readRoles` to the user, or select the infrastructure of another proxy. Check that `catenaX.edc.proxyId` in `basyx-infra.yml` names a proxy of the BFF. |
 | 403 | `EDC_MANAGEMENT_WRITES_DISABLED`, `EDC_DATA_PUSH_DISABLED` | The write is not allowed for this proxy. | Set `allowManagementWrites` or `allowDataPush`, see [Writes](#writes). |
@@ -642,3 +642,15 @@ The BFF also refuses more than before. Callers other than the UI may notice:
 
 The module's writes and data pushes are off by default and need no change when upgrading. To use them, see
 [Writes](#writes).
+
+### From v2-261215
+
+With `CX_EDC_BFF_AUTH_MODE=jwt`, the BFF checks tokens more strictly
+([#1697](https://github.com/eclipse-basyx/basyx-aas-web-ui/issues/1697)). The UI needs no change, as the tokens of
+common identity providers, e.g. Keycloak, carry `exp`. Callers other than the UI may notice:
+
+| Change | Answer |
+| --- | --- |
+| A token without `exp` is refused. Before, it never expired. | `401 JWT_EXPIRATION_MISSING` |
+| A token of another issuer or for another audience is not authenticated. Before, it got `403`. | `401 JWT_ISSUER_MISMATCH`, `401 JWT_AUDIENCE_MISMATCH` |
+| A token with a signing key ID that isn't in the cached JWKS reloads the JWKS at most every 30 s. Before, every such token reloaded it. After a key rotation, tokens with the new key can get `401` for up to 30 s. | `401 JWT_SIGNING_KEY_NOT_FOUND` |
