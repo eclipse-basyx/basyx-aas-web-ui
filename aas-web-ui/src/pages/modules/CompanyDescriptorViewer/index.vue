@@ -25,9 +25,10 @@ SPDX-License-Identifier: MIT
   const companyId = computed(() => envStore.getCompanyLookupDomain)
 
   onMounted(() => {
-    if (companyId.value) {
+    // CompanyLookup is a separate module and may have been removed
+    if (companyId.value && router.hasRoute('CompanyLookup')) {
       router.replace({
-        path: '/modules/companylookup',
+        name: 'CompanyLookup',
         query: {
           id: encodeURIComponent(companyId.value),
           view: 'detailsOnly',
