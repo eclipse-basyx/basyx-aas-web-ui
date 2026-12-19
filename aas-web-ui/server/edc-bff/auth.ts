@@ -31,6 +31,8 @@ interface JwtPayload {
 const JWKS_REFRESH_INTERVAL_MS = 30_000
 // Shorter than the refresh interval, so that an identity provider that doesn't answer holds at most one fetch
 const JWKS_FETCH_TIMEOUT_MS = 10_000
+// The cached JWKS is fetched again after this age, so that a key the identity provider removed is no longer accepted
+const JWKS_MAX_AGE_MS = 600_000
 
 const jwksCache = new Map<string, JsonWebKeySet>()
 const lastJwksFetch = new Map<string, { at: number, jwks: Promise<JsonWebKeySet> }>()
@@ -144,23 +146,24 @@ async function verifyJwtSignature (
 }
 
 async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = false): Promise<JsonWebKeySet> {
+  // performance.now() measures the age, as it doesn't jump when the clock is set
   const cached = jwksCache.get(jwksUrl)
-  if (cached && !forceRefresh) {
+  let lastFetch = lastJwksFetch.get(jwksUrl)
+  const age = lastFetch ? performance.now() - lastFetch.at : Infinity
+  if (cached && !forceRefresh && age < JWKS_MAX_AGE_MS) {
     return cached
   }
 
-  // Within the interval, wait for the last fetch, which may still be in flight. If it failed, keep the cached keys,
-  // or answer with its error. performance.now() measures the interval, as it doesn't jump when the clock is set.
-  const lastFetch = lastJwksFetch.get(jwksUrl)
-  if (lastFetch && performance.now() - lastFetch.at < JWKS_REFRESH_INTERVAL_MS) {
-    return cached ? lastFetch.jwks.catch(() => cached) : lastFetch.jwks
+  // Within the interval, wait for the last fetch, which may still be in flight
+  if (!lastFetch || age >= JWKS_REFRESH_INTERVAL_MS) {
+    const jwks = fetchJwks(jwksUrl, fetchFn)
+    jwks.then(result => jwksCache.set(jwksUrl, result), () => {})
+    lastFetch = { at: performance.now(), jwks }
+    lastJwksFetch.set(jwksUrl, lastFetch)
   }
 
-  const jwks = fetchJwks(jwksUrl, fetchFn)
-  lastJwksFetch.set(jwksUrl, { at: performance.now(), jwks })
-  const result = await jwks
-  jwksCache.set(jwksUrl, result)
-  return result
+  // If the fetch failed, keep the cached keys, or answer with its error
+  return cached ? lastFetch.jwks.catch(() => cached) : lastFetch.jwks
 }
 
 async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonWebKeySet> {

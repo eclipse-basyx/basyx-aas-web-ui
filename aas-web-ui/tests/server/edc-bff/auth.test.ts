@@ -150,6 +150,37 @@ describe('EDC BFF auth', () => {
     }
   })
 
+  it('fetches the JWKS again after 10 minutes, and keeps the cached keys while fetching fails', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-max-age',
+      requiredRoles: [],
+    }
+    const oldKey = await createTestKeyPair('kid-old')
+    const newKey = await createTestKeyPair('kid-new')
+    let jwksResponse = (): Response => Response.json({ keys: [oldKey.jwk] })
+    const fetchMock = vi.fn(async () => jwksResponse())
+
+    await validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch)
+
+    // The identity provider is down: tokens with a cached key pass, and a new key ID gets the same answer for every request
+    jwksResponse = () => new Response('Service Unavailable', { status: 503 })
+    vi.advanceTimersByTime(600_000)
+    await validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch)
+    await expect(validateJwt(await createJwt(newKey, {}), authConfig, fetchMock as typeof fetch))
+      .rejects
+      .toMatchObject({ status: 401, message: 'JWT signing key not found' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    // The identity provider removed the old key, e.g. after it leaked
+    jwksResponse = () => Response.json({ keys: [newKey.jwk] })
+    vi.advanceTimersByTime(600_000)
+    await expect(validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch))
+      .rejects
+      .toMatchObject({ status: 401, message: 'JWT signing key not found' })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
   it('rejects a token whose header or payload is not JSON as an invalid JWT', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',
