@@ -150,19 +150,22 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
   const cached = jwksCache.get(jwksUrl)
   let lastFetch = lastJwksFetch.get(jwksUrl)
   const age = lastFetch ? performance.now() - lastFetch.at : Infinity
-  if (cached && !forceRefresh && age < JWKS_MAX_AGE_MS) {
-    return cached
-  }
-
-  // Within the interval, wait for the last fetch, which may still be in flight
-  if (!lastFetch || age >= JWKS_REFRESH_INTERVAL_MS) {
+  const useCached = cached && !forceRefresh
+  if (!lastFetch || age >= (useCached ? JWKS_MAX_AGE_MS : JWKS_REFRESH_INTERVAL_MS)) {
     const jwks = fetchJwks(jwksUrl, fetchFn)
     jwks.then(result => jwksCache.set(jwksUrl, result), () => {})
     lastFetch = { at: performance.now(), jwks }
     lastJwksFetch.set(jwksUrl, lastFetch)
   }
 
-  // If the fetch failed, keep the cached keys, or answer with its error
+  // A token with a cached key doesn't wait for the fetch, so an identity provider that doesn't answer holds no request.
+  // A key it removed is refused once the fetch is done.
+  if (useCached) {
+    return cached
+  }
+
+  // Within the interval, wait for the last fetch, which may still be in flight. If it failed, keep the cached keys,
+  // or answer with its error.
   return cached ? lastFetch.jwks.catch(() => cached) : lastFetch.jwks
 }
 

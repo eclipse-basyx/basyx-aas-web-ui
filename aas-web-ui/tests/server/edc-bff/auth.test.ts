@@ -154,7 +154,7 @@ describe('EDC BFF auth', () => {
     warn.mockRestore()
   })
 
-  it('fetches the JWKS again after 10 minutes, and keeps the cached keys while fetching fails', async () => {
+  it('fetches the JWKS again after 10 minutes, without making tokens with a cached key wait', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',
       jwksUrl: 'https://issuer.example.test/jwks-max-age',
@@ -162,23 +162,29 @@ describe('EDC BFF auth', () => {
     }
     const oldKey = await createTestKeyPair('kid-old')
     const newKey = await createTestKeyPair('kid-new')
-    let jwksResponse = (): Response => Response.json({ keys: [oldKey.jwk] })
-    const fetchMock = vi.fn(async () => jwksResponse())
+    let jwksResponse = async (_signal?: AbortSignal | null): Promise<Response> => Response.json({ keys: [oldKey.jwk] })
+    const fetchMock = vi.fn((_input: string | URL | Request, init?: RequestInit) => jwksResponse(init?.signal))
 
     await validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch)
 
-    // The identity provider is down: tokens with a cached key pass, and a new key ID gets the same answer for every request
-    jwksResponse = () => new Response('Service Unavailable', { status: 503 })
+    // The identity provider doesn't answer: a token with a cached key passes at once, a new key ID gets 401 after the timeout
+    jwksResponse = signal => new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')))
+    })
     vi.advanceTimersByTime(600_000)
     await validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch)
-    await expect(validateJwt(await createJwt(newKey, {}), authConfig, fetchMock as typeof fetch))
+    const newKeyValidation = expect(validateJwt(await createJwt(newKey, {}), authConfig, fetchMock as typeof fetch))
       .rejects
       .toMatchObject({ status: 401, message: 'JWT signing key not found' })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await newKeyValidation
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
-    // The identity provider removed the old key, e.g. after it leaked
-    jwksResponse = () => Response.json({ keys: [newKey.jwk] })
+    // The identity provider removed the old key, e.g. after it leaked: refused once the fetch it starts is done
+    jwksResponse = async () => Response.json({ keys: [newKey.jwk] })
     vi.advanceTimersByTime(600_000)
+    await validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch)
+    await new Promise(resolve => setImmediate(resolve))
     await expect(validateJwt(await createJwt(oldKey, {}), authConfig, fetchMock as typeof fetch))
       .rejects
       .toMatchObject({ status: 401, message: 'JWT signing key not found' })
