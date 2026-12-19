@@ -2,16 +2,14 @@
 //
 // SPDX-License-Identifier: MIT
 
-import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import QueryLanguageEditor from '@/components/QueryLanguage/QueryLanguageEditor.vue'
-import { shortcuts } from '@/pages/modules/QueryLanguage.vue'
+import { querySuggestionsShortcut } from '@/pages/modules/queryLanguage/queryLanguageShortcuts'
 import { hotkeyStub } from '../../helpers/vuetifyStubs'
 
 vi.mock('@/components/QueryLanguage/monacoQueryLanguage', () => ({ queryLanguageSchemas: [] }))
-vi.mock('@/composables/RequestHandling', () => ({ useRequestHandling: vi.fn() }))
 
 const suggest = vi.fn()
 const editor = defineComponent({
@@ -40,7 +38,7 @@ describe('Query Language command palette shortcuts', () => {
 
   it('registers the displayed shortcut and opens suggestions after the palette can close', async () => {
     const wrapper = await mountEditor()
-    const [command] = shortcuts({ route: { name: 'QueryLanguage' } as RouteLocationNormalizedLoaded })
+    const command = querySuggestionsShortcut
     expect(command.title).toBe('Show Query Suggestions')
     expect(wrapper.getComponent(hotkeyStub).props('keys')).toBe(command.keys)
     command.handler(new KeyboardEvent('keydown'))
@@ -52,7 +50,7 @@ describe('Query Language command palette shortcuts', () => {
 
   it('does not act on an editor that unmounts while the command is queued', async () => {
     const wrapper = await mountEditor()
-    const [command] = shortcuts({ route: { name: 'QueryLanguage' } as RouteLocationNormalizedLoaded })
+    const command = querySuggestionsShortcut
     command.handler(new KeyboardEvent('keydown'))
     wrapper.unmount()
     await nextTick()
