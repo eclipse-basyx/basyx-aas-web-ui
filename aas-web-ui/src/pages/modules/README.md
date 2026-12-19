@@ -12,6 +12,11 @@ Vue components added here will be automatically registered with the AAS Web UI a
 Modules can reference/use vue components that are located in the [components](../../components/) directory.  
 This way, you can create reusable components that can be used in multiple modules.
 
+## Removing a Module
+
+To remove a module, delete its folder in this directory (e.g. `src/pages/modules/MyModule/`) and its test folder
+(e.g. `tests/pages/modules/MyModule/`). The router finds modules at build time, so no other file needs a change.
+
 ## Module Visibility
 
 Modules can limit themselves to specific infrastructure templates by adding
