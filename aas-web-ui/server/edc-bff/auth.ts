@@ -29,6 +29,8 @@ interface JwtPayload {
 
 // The JWKS is fetched at most this often, as tokens with random key IDs could flood the identity provider
 const JWKS_REFRESH_INTERVAL_MS = 30_000
+// Shorter than the refresh interval, so that an identity provider that doesn't answer holds at most one fetch
+const JWKS_FETCH_TIMEOUT_MS = 10_000
 
 const jwksCache = new Map<string, JsonWebKeySet>()
 const lastJwksFetch = new Map<string, { at: number, jwks: Promise<JsonWebKeySet> }>()
@@ -162,18 +164,24 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
 }
 
 async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonWebKeySet> {
-  const response = await fetchFn(jwksUrl)
-  if (!response.ok) {
-    throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
-  }
-
-  let jwks: JsonWebKeySet
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), JWKS_FETCH_TIMEOUT_MS)
   try {
-    jwks = await response.json() as JsonWebKeySet
-  } catch {
-    throw createAuthError('Could not parse JWKS', 500)
+    const response = await fetchFn(jwksUrl, { signal: controller.signal })
+    if (!response.ok) {
+      throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
+    }
+
+    try {
+      return await response.json() as JsonWebKeySet
+    } catch {
+      throw createAuthError('Could not parse JWKS', 500)
+    }
+  } catch (error) {
+    throw controller.signal.aborted ? createAuthError('Could not fetch JWKS: timeout', 500) : error
+  } finally {
+    clearTimeout(timeout)
   }
-  return jwks
 }
 
 function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): void {

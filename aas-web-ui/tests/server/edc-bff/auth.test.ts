@@ -9,9 +9,9 @@ import { authorizeRequest, hasAnyRole, validateJwt } from '../../../server/edc-b
 import { createJwt, createTestKeyPair } from '../../helpers/jwt'
 
 describe('EDC BFF auth', () => {
-  // Fake only the clocks, so that tests can move past the JWKS refresh interval
+  // Fake only the clocks and timeouts, so that tests can move past the JWKS refresh interval and fetch timeout
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'performance'] })
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] })
   })
 
   afterEach(() => {
@@ -94,6 +94,24 @@ describe('EDC BFF auth', () => {
     vi.advanceTimersByTime(30_000)
     await validateJwt(token, authConfig, fetchMock as typeof fetch)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up fetching the JWKS after 10 seconds', async () => {
+    const token = await createJwt(await createTestKeyPair('kid-1'), {})
+    // An identity provider that doesn't answer
+    const fetchMock = vi.fn((_input: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')))
+    }))
+
+    const validation = expect(validateJwt(
+      token,
+      { mode: 'jwt', jwksUrl: 'https://issuer.example.test/jwks-hanging', requiredRoles: [] },
+      fetchMock as typeof fetch,
+    ))
+      .rejects
+      .toMatchObject({ status: 500, message: 'Could not fetch JWKS: timeout' })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await validation
   })
 
   it('rejects a token without exp, or with an exp that is no number', async () => {
