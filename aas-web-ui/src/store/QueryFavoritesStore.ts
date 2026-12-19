@@ -5,7 +5,7 @@
 import type { QueryFavorite, QueryFavoritesStorage, QueryLanguageQuery } from '@/types/QueryLanguage'
 import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
-import { validateQueryLanguageSchema } from '@/pages/modules/queryLanguage/queryLanguageSchemaValidation'
+import { validateQueryLanguageSchema } from '@/components/QueryLanguage/queryLanguageSchemaValidation'
 import { validateQueryForTarget } from '@/utils/QueryLanguageUtils'
 import { getLocalStorageItem, setLocalStorageItem } from '@/utils/storage'
 
