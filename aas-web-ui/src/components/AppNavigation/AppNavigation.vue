@@ -116,6 +116,9 @@ SPDX-License-Identifier: MIT
                 <ThemeSwitch />
                 <v-divider class="mt-2" />
 
+                <LanguageSwitch />
+                <v-divider class="mt-2" />
+
                 <InfrastructureSelector
                   v-if="endpointConfigAvailable"
                   @open-manage="openInfrastructureManagement"

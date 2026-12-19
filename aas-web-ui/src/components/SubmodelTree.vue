@@ -470,6 +470,7 @@ SPDX-License-Identifier: MIT
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import {
+    canonicalTreeElementJson,
     createOperationPersistenceBoundary,
     getOperationChildCollectionKey,
     isOperationOwnedNode,
@@ -1014,6 +1015,10 @@ SPDX-License-Identifier: MIT
       }
     }
 
+    const operationJson = operation?.persistence?.kind === 'operation'
+      ? operation.persistence.operationJson
+      : canonicalTreeElementJson(operation)
+
     for (const direction of directions) {
       const variables = Array.isArray(operation[direction]) ? operation[direction] : []
       for (const [index, variable] of variables.entries()) {
@@ -1022,7 +1027,7 @@ SPDX-License-Identifier: MIT
         const child = prepareOperationOwnedElement(variable.value, operation, operationPath, locator, {
           direction,
           index,
-        }, validationErrors)
+        }, validationErrors, operationJson)
         if (variable.value.idShort && (idShortCounts.get(variable.value.idShort) || 0) > 1) {
           const duplicateMessage = `Duplicate Operation variable idShort: ${variable.value.idShort}`
           child.validationError = child.validationError
@@ -1043,12 +1048,18 @@ SPDX-License-Identifier: MIT
     locator: OperationNodeLocator,
     directVariable?: { direction: OperationVariableDirection, index: number },
     validationErrors: Map<string, string[]> = new Map(),
+    operationJson?: string,
   ): any {
     const fragment = serializeOperationLocator(locator)
     element.parent = parent
     element.path = `${operationPath}#${fragment}`
     element.selectionKey = element.path
-    element.persistence = createOperationPersistenceBoundary(operationPath, locator, element)
+    element.persistence = createOperationPersistenceBoundary(
+      operationPath,
+      locator,
+      element,
+      operationJson ?? (parent?.persistence?.kind === 'operation' ? parent.persistence.operationJson : canonicalTreeElementJson(parent)),
+    )
 
     if (directVariable) {
       element.operationVariableDirection = directVariable.direction

@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  canonicalTreeElementJson,
   createOperationPersistenceBoundary,
   decorateResolvedOperationNode,
   parseOperationLocator,
@@ -135,5 +136,22 @@ describe('OperationTreeUtils', () => {
     expect(updatedTreeNode.value).toBe('true')
     expect(updatedTreeNode.persistence).toEqual(updated.persistence)
     expect(updatedSibling).toBe(sibling)
+  })
+
+  it('shares one precomputed owner fingerprint across 1,000 direct operation variables', () => {
+    const bigOperation = {
+      modelType: 'Operation',
+      idShort: 'LargeOp',
+      outputVariables: Array.from({ length: 1000 }, (_, index) => ({
+        value: { modelType: 'Property', idShort: `out${index}`, valueType: 'xs:integer', value: String(index) },
+      })),
+    }
+    const ownerJson = canonicalTreeElementJson(bigOperation)
+    const boundaries = bigOperation.outputVariables.map((variable, index) =>
+      createOperationPersistenceBoundary('/operations/large', ['outputVariables', index, 'value'], variable.value, ownerJson),
+    )
+    expect(boundaries).toHaveLength(1000)
+    expect(new Set(boundaries.map(boundary => boundary.operationJson)).size).toBe(1)
+    expect(boundaries[0].operationJson).toBe(ownerJson)
   })
 })

@@ -16,6 +16,7 @@ import { createPinia } from 'pinia'
 // Composables
 import App from '@/App.vue'
 import { restoreInvitation } from '@/composables/ShareInvitation'
+import { registerI18n } from '@/i18n'
 // Plugins
 import { registerVuetify } from '@/plugins'
 import { createAppRouter } from '@/router'
@@ -31,6 +32,9 @@ async function initialize (): Promise<void> {
   // Pinia
   const pinia = createPinia()
   app.use(pinia)
+
+  // Internationalization
+  registerI18n(app)
 
   // Stores
   const navigationStore = useNavigationStore()

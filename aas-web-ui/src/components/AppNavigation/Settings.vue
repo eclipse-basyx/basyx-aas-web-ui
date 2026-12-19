@@ -30,6 +30,9 @@ SPDX-License-Identifier: MIT
         <!-- Switch to change the app theme -->
         <ThemeSwitch />
         <v-divider class="mt-3" />
+        <!-- Switch the user interface language -->
+        <LanguageSwitch />
+        <v-divider class="mt-3" />
         <!-- Backend Configuration (infrastructure selection) -->
         <InfrastructureSelector @open-manage="openInfrastructureManagement" />
         <v-divider class="mt-3" />
