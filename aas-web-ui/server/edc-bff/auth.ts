@@ -153,10 +153,11 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
   const useCached = cached && !forceRefresh
   if (!lastFetch || age >= (useCached ? JWKS_MAX_AGE_MS : JWKS_REFRESH_INTERVAL_MS)) {
     const jwks = fetchJwks(jwksUrl, fetchFn)
-    // A refresh that no request waits for fails silently otherwise, and the cached keys hide it until the next key rotation
+    // A refresh that no request waits for fails silently otherwise, and the cached keys hide it until the next key rotation.
+    // The error itself is logged, so that Node shows its cause, e.g. ECONNREFUSED behind "fetch failed".
     jwks.then(
       result => jwksCache.set(jwksUrl, result),
-      error => console.warn(`JWKS refresh from ${jwksUrl} failed: ${(error as Error).message}`),
+      error => console.warn(`JWKS refresh from ${jwksUrl} failed:`, error),
     )
     lastFetch = { at: performance.now(), jwks }
     lastJwksFetch.set(jwksUrl, lastFetch)

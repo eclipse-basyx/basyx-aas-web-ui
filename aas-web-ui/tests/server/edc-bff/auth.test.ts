@@ -181,7 +181,10 @@ describe('EDC BFF auth', () => {
     await newKeyValidation
     expect(fetchMock).toHaveBeenCalledTimes(2)
     // No request waited for the refresh the first token started, so only the log tells that it failed
-    expect(warn).toHaveBeenCalledWith('JWKS refresh from https://issuer.example.test/jwks-max-age failed: Could not fetch JWKS: timeout')
+    expect(warn).toHaveBeenCalledWith(
+      'JWKS refresh from https://issuer.example.test/jwks-max-age failed:',
+      expect.objectContaining({ message: 'Could not fetch JWKS: timeout' }),
+    )
     warn.mockRestore()
 
     // The identity provider removed the old key, e.g. after it leaked: refused once the fetch it starts is done
