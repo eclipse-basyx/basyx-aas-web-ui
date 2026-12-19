@@ -2,10 +2,8 @@
 //
 // SPDX-License-Identifier: MIT
 
-import type { EdcCatalogRequest, EdcProxyConfig } from '../../../server/edc-bff/types'
+import type { EdcCatalogRequest } from '../../../server/edc-bff/types'
 import { describe, expect, it, vi } from 'vitest'
-import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
-import { assetTypeFilterPreset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import {
   buildCachedEdrQueryBody,
   buildCatalogRequestBody,
@@ -23,28 +21,9 @@ import {
   parseSubprotocolBody,
   pushData,
 } from '../../../server/edc-bff/edcRequests'
+import { createProxyConfig } from '../../helpers/edcBff'
 
 const odrlNamespace = 'http' + '://www.w3.org/ns/odrl/2/'
-
-function createProxyConfig (): EdcProxyConfig {
-  return {
-    id: 'default',
-    managementUrl: 'https://consumer-edc.test/management',
-    apiKey: 'TEST_API_KEY',
-    apiKeyHeader: 'X-Api-Key',
-    allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
-    allowedDataPlaneAddresses: ['https://counterparty-data.test', 'https://fresh-data-plane.test', 'https://data-plane.test'],
-    allowInsecureCounterPartyAddresses: false,
-    readRoles: [],
-    allowManagementWrites: false,
-    managementWriteRoles: [],
-    allowDataPush: false,
-    dataPushRoles: [],
-    requestTimeoutMs: 30_000,
-    edrPollingAttempts: 30,
-    edrPollingIntervalMs: 2000,
-  }
-}
 
 /** True for the lookup of a cached EDR of an asset, false for the polling of the EDR of a contract negotiation */
 function isCachedEdrLookup (init?: RequestInit): boolean {
@@ -1319,7 +1298,6 @@ describe('EDC BFF request helpers', () => {
 describe('EDC BFF query specs of management queries', () => {
   const edcVocab = { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/' }
   const authCodeOperand = 'dataAddress.\'https://w3id.org/edc/v0.0.1/ns/authCode\''
-  const assetTypeFilter = assetTypeFilterPreset('digitalTwinRegistry')?.querySpec
 
   it('builds a query sorted by ID without a query spec', () => {
     expect(buildQuerySpecRequestBody('assets', {})).toEqual({
@@ -1329,15 +1307,6 @@ describe('EDC BFF query specs of management queries', () => {
       'sortOrder': 'ASC',
       'sortField': 'id',
     })
-  })
-
-  it.each([
-    ['assets', edcQuerySpec({ filter: assetTypeFilter, search: 'dtr', idOperand: EDC_ASSET_ID_OPERAND }, 50, 25)],
-    ['assets', edcQuerySpec({ filter: assetTypeFilter, idOperand: EDC_ASSET_ID_OPERAND }, 0, 500)],
-    ['contractdefinitions', edcQuerySpec({ search: 'contract' }, 0, 25)],
-    ['policydefinitions', edcQuerySpec({ search: 'policy' }, 0, 25)],
-  ] as const)('passes the %s query specs of the UI on unchanged', (resource, querySpec) => {
-    expect(buildQuerySpecRequestBody(resource, { querySpec })).toEqual(querySpec)
   })
 
   it.each([
@@ -1368,17 +1337,6 @@ describe('EDC BFF query specs of management queries', () => {
     }))
   })
 
-  it('passes the catalog query specs of the UI on, without @context and sorting', () => {
-    const { '@context': _context, sortField: _sortField, sortOrder: _sortOrder, ...catalogQuerySpec }
-      = edcQuerySpec({ filter: assetTypeFilter, search: 'dtr' }, 50, 25)
-
-    expect(buildCatalogRequestBody(createProxyConfig(), {
-      counterPartyId: 'TEST_COUNTERPARTY_ID',
-      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
-      querySpec: catalogQuerySpec,
-    }).querySpec).toEqual(catalogQuerySpec)
-  })
-
   it('rejects a catalog query spec that filters by a secret, as the own EDC can be asked as partner', () => {
     const catalogRequest = (filterExpression: unknown) => buildCatalogRequestBody(createProxyConfig(), {
       counterPartyId: 'TEST_COUNTERPARTY_ID',
@@ -1390,15 +1348,5 @@ describe('EDC BFF query specs of management queries', () => {
       .toThrow(expect.objectContaining({ status: 400, code: 'EDC_QUERY_SPEC_UNSUPPORTED' }))
     expect(() => catalogRequest([{ '@context': { ol: 'https://w3id.org/edc/v0.0.1/ns/operandLeft' }, 'ol': authCodeOperand, 'operator': 'like', 'operandRight': 'a%' }]))
       .toThrow(expect.objectContaining({ status: 400, code: 'EDC_QUERY_SPEC_UNSUPPORTED' }))
-  })
-
-  it('only accepts the operands of the queried resource', () => {
-    const contractSearch = edcQuerySpec({ search: 'a' }, 0, 25)
-    const assetSearch = edcQuerySpec({ search: 'a', idOperand: EDC_ASSET_ID_OPERAND }, 0, 25)
-
-    expect(() => buildQuerySpecRequestBody('assets', { querySpec: contractSearch })).toThrow('Unsupported criterion: id ilike')
-    expect(() => buildQuerySpecRequestBody('policydefinitions', { querySpec: assetSearch })).toThrow('Unsupported criterion')
-    expect(() => buildQuerySpecRequestBody('contractdefinitions', { querySpec: edcQuerySpec({ filter: assetTypeFilter }, 0, 25) }))
-      .toThrow('Unsupported criterion')
   })
 })
