@@ -78,6 +78,19 @@ describe('catenaXplorerUtils.ts', () => {
     )
   })
 
+  it('names the Digital Twin Registry asset in the EDC BFF cURL command', () => {
+    expect(buildEdcShellDescriptorsCurlCommand(
+      'https://ui.example/api/catena-x/edc/default/dtr/shell-descriptors',
+      'BPNL0001',
+      'https://partner.example/api/v1/dsp',
+      'manufacturerPartId',
+      '',
+      undefined,
+      undefined,
+      'dtr-asset',
+    )).toContain('"limit":100,"dtrAssetId":"dtr-asset"}')
+  })
+
   it('adds safe authorization placeholders to cURL commands', () => {
     expect(buildShellDescriptorsCurlCommand(
       'https://registry.example/api/v3',
