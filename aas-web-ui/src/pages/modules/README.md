@@ -30,15 +30,26 @@ defineOptions({
 });
 ```
 
+A module that relies on another module, e.g. to redirect to it, names that module in `needsModules`. It is then
+only available while the other module exists, so removing that module hides it as well. Only the existence counts,
+not whether the other module is available in the current state.
+
+```ts
+defineOptions({
+    moduleTitle: 'Company Data',
+    needsModules: ['CompanyLookup'],
+});
+```
+
 ## Linking to Other Modules
 
 Before a module offers a link to another module, it can check that module with `useModuleHandling()`:
 
 - `isModuleAvailable(moduleName)`: the module exists and all its requirements are met in the current state
-  (device, infrastructure template, selected AAS or node, env variables, infrastructure endpoints, resource access,
-  authentication). The router does not enforce all of these requirements, so a module that is not available may still
-  be reachable by its URL. Hidden modules (`isVisibleModule: false`) and modules restricted by `visibleOnRoutes` count
-  as available, because their route can be opened.
+  (device, infrastructure template, selected AAS or node, env variables, required modules, infrastructure endpoints,
+  resource access, authentication). The router does not enforce all of these requirements, so a module that is not
+  available may still be reachable by its URL. Hidden modules (`isVisibleModule: false`) and modules restricted by
+  `visibleOnRoutes` count as available, because their route can be opened.
 - `isModuleVisible(moduleName)`: the module is available and listed in the module navigation on the current route.
 - `getModuleRouteLocation(moduleName)`: the route location for a link to the module, or `undefined` if the module is
   not available. For modules with `preserveRouteQuery`, it carries the current URL query, like the module navigation.

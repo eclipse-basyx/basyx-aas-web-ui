@@ -76,6 +76,7 @@ export interface ModuleNavigationRouteMeta {
   isOnlyVisibleWithSelectedNode?: boolean
   visibleOnRoutes?: Array<string>
   needsEnvVariables?: Array<string>
+  needsModules?: Array<string>
   needsInfrastructureEndpoints?: Array<BaSyxComponentKey>
   supportedInfrastructureTemplates?: InfrastructureTemplate[]
   needsAuthentication?: boolean

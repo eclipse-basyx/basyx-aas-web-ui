@@ -251,6 +251,58 @@ describe('ModuleHandling.ts', () => {
     expect(filteredRoutes).toHaveLength(0)
   })
 
+  it('excludes a module when a required module does not exist', async () => {
+    mockState.moduleRoutes.value = [
+      createModuleRoute({
+        path: '/modules/dependent',
+        name: 'DependentModule',
+        meta: {
+          isDesktopModule: true,
+          isMobileModule: true,
+          isVisibleModule: true,
+          needsModules: ['RequiredModule'],
+        },
+      }),
+    ]
+
+    const { useModuleHandling } = await importUseModuleHandling()
+    const { determineFilteredAndOrderedModuleRoutes } = useModuleHandling()
+    const filteredRoutes = determineFilteredAndOrderedModuleRoutes()
+
+    expect(filteredRoutes).toHaveLength(0)
+  })
+
+  it('includes a module when a required module exists, even if it is not available', async () => {
+    mockState.moduleRoutes.value = [
+      createModuleRoute({
+        path: '/modules/dependent',
+        name: 'DependentModule',
+        meta: {
+          isDesktopModule: true,
+          isMobileModule: true,
+          isVisibleModule: true,
+          needsModules: ['RequiredModule'],
+        },
+      }),
+      createModuleRoute({
+        path: '/modules/required',
+        name: 'RequiredModule',
+        meta: {
+          isDesktopModule: true,
+          isMobileModule: true,
+          isVisibleModule: true,
+          supportedInfrastructureTemplates: ['catena-x'],
+        },
+      }),
+    ]
+
+    const { useModuleHandling } = await importUseModuleHandling()
+    const { determineFilteredAndOrderedModuleRoutes } = useModuleHandling()
+    const filteredRoutes = determineFilteredAndOrderedModuleRoutes()
+
+    expect(filteredRoutes.map(route => route.name)).toEqual(['DependentModule'])
+  })
+
   it('includes a module when all required env variables are set', async () => {
     mockState.setEnvVariables.value = ['ENV_VARIABLE_NAME']
     mockState.moduleRoutes.value = [
@@ -488,6 +540,7 @@ describe('ModuleHandling.ts', () => {
       ['selected AAS', { isOnlyVisibleWithSelectedAas: true }],
       ['selected node', { isOnlyVisibleWithSelectedNode: true }],
       ['env variable', { needsEnvVariables: ['ENV_VARIABLE_NAME'] }],
+      ['required module', { needsModules: ['MissingModule'] }],
       ['infrastructure endpoint', { needsInfrastructureEndpoints: ['AASRepo'] }],
       ['authentication', { needsAuthentication: true }],
     ])('returns false for both checks when the %s requirement is not met', async (_requirement, meta) => {

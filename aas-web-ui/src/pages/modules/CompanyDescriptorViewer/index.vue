@@ -20,6 +20,7 @@ SPDX-License-Identifier: MIT
     moduleTitle: 'Company Data',
     needsInfrastructureEndpoints: ['CompanyLookup'],
     needsEnvVariables: ['COMPANY_LOOKUP_DOMAIN'],
+    needsModules: ['CompanyLookup'],
   })
 
   const companyId = computed(() => envStore.getCompanyLookupDomain)
