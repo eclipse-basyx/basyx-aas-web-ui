@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 import type { VueWrapper } from '@vue/test-utils'
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import CatenaXplorer from '@/pages/modules/CatenaXplorer/index.vue'
+
+// Pages left mounted would react to the reactive mock state of later tests
+enableAutoUnmount(afterEach)
 
 const descriptors = [
   {
