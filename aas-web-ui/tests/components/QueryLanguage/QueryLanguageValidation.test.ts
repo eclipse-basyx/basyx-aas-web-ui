@@ -7,7 +7,7 @@ import {
   createQueryLanguageValidationScheduler,
   getQueryLanguageValidationErrorMessage,
   isQueryLanguageValidationStartupError,
-} from '@/pages/modules/queryLanguage/queryLanguageValidation'
+} from '@/components/QueryLanguage/queryLanguageValidation'
 
 interface Deferred<Result> {
   promise: Promise<Result>

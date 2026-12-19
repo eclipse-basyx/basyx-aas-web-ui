@@ -7,11 +7,11 @@ import {
   hasQueryLanguageSchemaRegistration,
   mergeQueryLanguageSchemaRegistration,
   QUERY_LANGUAGE_MODEL_PATTERN,
-} from '@/pages/modules/queryLanguage/queryLanguageDiagnostics'
+} from '@/components/QueryLanguage/queryLanguageDiagnostics'
 import {
   QUERY_LANGUAGE_SCHEMA_URI,
   queryLanguageSchema,
-} from '@/pages/modules/queryLanguage/queryLanguageSchema'
+} from '@/components/QueryLanguage/queryLanguageSchema'
 
 describe('query language Monaco schema registration', () => {
   it('uses one shared pattern for every query editor model', () => {

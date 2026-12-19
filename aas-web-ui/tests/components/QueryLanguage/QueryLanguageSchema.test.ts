@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import sourceSchema from '@/pages/modules/queryLanguage/query-language.schema.json'
+import sourceSchema from '@/components/QueryLanguage/query-language.schema.json'
 import {
   createQueryLanguageSchema,
   queryLanguageSchema,
-} from '@/pages/modules/queryLanguage/queryLanguageSchema'
+} from '@/components/QueryLanguage/queryLanguageSchema'
 
 describe('query language JSON Schema', () => {
   it('keeps the supplied schema definitions as the source of truth', () => {

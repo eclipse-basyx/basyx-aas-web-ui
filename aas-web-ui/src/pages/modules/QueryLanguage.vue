@@ -68,11 +68,11 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts">
+  import type { QueryLanguageValidation } from '@/components/QueryLanguage/queryLanguageValidation'
   import type { PageShortcutDefinitions } from '@/composables/Shortcuts/useRouteShortcuts'
-  import type { QueryLanguageValidation } from '@/pages/modules/queryLanguage/queryLanguageValidation'
   import type { QueryTarget } from '@/types/QueryLanguage'
+  import { querySuggestionsShortcut } from '@/components/QueryLanguage/queryLanguageShortcuts'
   import { useRequestHandling } from '@/composables/RequestHandling'
-  import { querySuggestionsShortcut } from '@/pages/modules/queryLanguage/queryLanguageShortcuts'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { buildQueryEndpoint } from '@/utils/QueryLanguageUtils'
 

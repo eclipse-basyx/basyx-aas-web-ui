@@ -6,7 +6,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import QueryLanguageEditor from '@/components/QueryLanguage/QueryLanguageEditor.vue'
-import { querySuggestionsShortcut } from '@/pages/modules/queryLanguage/queryLanguageShortcuts'
+import { querySuggestionsShortcut } from '@/components/QueryLanguage/queryLanguageShortcuts'
 import { hotkeyStub } from '../../helpers/vuetifyStubs'
 
 vi.mock('@/components/QueryLanguage/monacoQueryLanguage', () => ({ queryLanguageSchemas: [] }))
