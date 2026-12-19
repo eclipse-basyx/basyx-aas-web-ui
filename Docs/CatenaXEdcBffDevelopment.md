@@ -552,7 +552,7 @@ The BFF starts, but warns about a configuration that can't work:
 | Status | `code` or `error` | Cause | Fix |
 | --- | --- | --- | --- |
 | 401 | `MISSING_BEARER_TOKEN` | Auth mode `jwt`, but the UI sends no token. | Set the `security` of the infrastructure to `oauth2`, see [Auth modes](#auth-modes). |
-| 401 | `JWT_EXPIRED`, `JWT_EXPIRATION_MISSING`, `JWT_NOT_ACTIVE_YET`, `INVALID_JWT_FORMAT`, `UNSUPPORTED_JWT_HEADER`, `JWT_SIGNING_KEY_NOT_FOUND`, `INVALID_JWT_SIGNATURE` | The token is not accepted. A token without `exp` is never accepted. A new signing key is looked up in the JWKS at most every 30 s. | Sign in again. Check that `CX_EDC_BFF_AUTH_JWKS_URL` belongs to the identity provider of the UI and that it signs with RS256. |
+| 401 | `JWT_EXPIRED`, `JWT_EXPIRATION_MISSING`, `JWT_NOT_ACTIVE_YET`, `INVALID_JWT_FORMAT`, `UNSUPPORTED_JWT_HEADER`, `JWT_SIGNING_KEY_NOT_FOUND`, `INVALID_JWT_SIGNATURE` | The token is not accepted. A token without `exp` is never accepted. The BFF fetches the JWKS at most every 30 s, so a new signing key can take up to 30 s to be accepted. | Sign in again. Check that `CX_EDC_BFF_AUTH_JWKS_URL` belongs to the identity provider of the UI and that it signs with RS256. |
 | 401 | `JWT_ISSUER_MISMATCH`, `JWT_AUDIENCE_MISMATCH` | `iss` or `aud` of the token differ. | Check `CX_EDC_BFF_AUTH_ISSUER` and `CX_EDC_BFF_AUTH_AUDIENCE`. |
 | 403 | `JWT_ROLE_MISSING` | The token has none of `CX_EDC_BFF_REQUIRED_ROLES`. | Assign one of them to the user, as a realm role or a role of `CX_EDC_BFF_AUTH_CLIENT_ID`: roles of other clients and scopes don't count, see [Auth modes](#auth-modes). |
 | 403 | `EDC_PROXY_READ_ROLE_MISSING` | The proxy has `readRoles`, and the user has none of them. With `jwt`, also a proxy that doesn't exist, so users can't find out which proxy IDs do. | Assign one of the proxy's `readRoles` to the user, or select the infrastructure of another proxy. Check that `catenaX.edc.proxyId` in `basyx-infra.yml` names a proxy of the BFF. |
@@ -560,7 +560,7 @@ The BFF starts, but warns about a configuration that can't work:
 | 403 | `EDC_MANAGEMENT_WRITE_ROLE_MISSING`, `EDC_DATA_PUSH_ROLE_MISSING` | The write is allowed, but the user has none of the proxy's roles for it. | Assign one of `managementWriteRoles` or `dataPushRoles` to the user. |
 | 400 | `EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED` | The partner's DSP endpoint is not on the allowlist. | Add its prefix to `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. |
 | 404 | Body with `"configured": false` | Auth mode `none`: no proxy with the `proxyId` of the infrastructure. | Match `catenaX.edc.proxyId` in `basyx-infra.yml` to a proxy of the BFF. |
-| 500 | `Could not fetch JWKS: …`, `Could not parse JWKS` | The BFF can't load the signing keys. | Check `CX_EDC_BFF_AUTH_JWKS_URL` and that the BFF can reach it. |
+| 500 | `Could not fetch JWKS: …`, `Could not parse JWKS` | The BFF can't load the signing keys. It tries again at most every 30 s, and answers with the same error until then. | Check `CX_EDC_BFF_AUTH_JWKS_URL` and that the BFF can reach it. |
 | 502 | `EDC_MANAGEMENT_API_UNAUTHORIZED` | The EDC answered the Management API request with 401 or 403. The BFF doesn't pass these on, as the UI would ask the user to sign in again. | Check the API key of the proxy and its header (`CX_EDC_DEFAULT_API_KEY`, `CX_EDC_DEFAULT_API_KEY_HEADER`). |
 | 502 | `DATA_PLANE_ADDRESS_NOT_ALLOWED` | The partner's data plane is not on the allowlist. | Add the origin named in `details` to `CX_EDC_ALLOWED_DATA_PLANE_ADDRESSES`. |
 | 502 | `DATA_PLANE_REDIRECT_REFUSED` | The partner's data plane redirected. | Ask the partner for the final data plane address. |
@@ -651,6 +651,6 @@ common identity providers, e.g. Keycloak, carry `exp`. Callers other than the UI
 
 | Change | Answer |
 | --- | --- |
-| A token without `exp` is refused. Before, it never expired. | `401 JWT_EXPIRATION_MISSING` |
+| A token without `exp`, or with an `exp` that is no number, is refused. Before, it never expired. | `401 JWT_EXPIRATION_MISSING` |
 | A token of another issuer or for another audience is not authenticated. Before, it got `403`. | `401 JWT_ISSUER_MISMATCH`, `401 JWT_AUDIENCE_MISMATCH` |
-| A token with a signing key ID that isn't in the cached JWKS reloads the JWKS at most every 30 s. Before, every such token reloaded it. After a key rotation, tokens with the new key can get `401` for up to 30 s. | `401 JWT_SIGNING_KEY_NOT_FOUND` |
+| The BFF fetches the JWKS at most every 30 s. Before, every token with a signing key ID that wasn't in the cached JWKS fetched it again, and so did every request while the JWKS couldn't be fetched. After a key rotation, tokens with the new key can get `401` for up to 30 s. | `401 JWT_SIGNING_KEY_NOT_FOUND`, `500 Could not fetch JWKS: …` |

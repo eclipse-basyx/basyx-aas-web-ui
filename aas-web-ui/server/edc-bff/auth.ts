@@ -27,11 +27,11 @@ interface JwtPayload {
   roles?: unknown
 }
 
-// An unknown `kid` refetches the JWKS at most this often, as tokens with random key IDs could flood the identity provider
+// The JWKS is fetched at most this often, as tokens with random key IDs could flood the identity provider
 const JWKS_REFRESH_INTERVAL_MS = 30_000
 
 const jwksCache = new Map<string, JsonWebKeySet>()
-const jwksRefreshedAt = new Map<string, number>()
+const lastJwksFetch = new Map<string, { at: number, jwks: Promise<JsonWebKeySet> }>()
 
 /** Checks the bearer token and returns the user's roles, for the checks per proxy. Auth mode `none` returns no principal. */
 export async function authorizeRequest (
@@ -113,10 +113,7 @@ async function verifyJwtSignature (
   const [encodedHeader, encodedPayload, encodedSignature] = token.split('.')
   const jwks = await getJwks(authConfig.jwksUrl, fetchFn)
   let jwk = jwks.keys?.find(key => key.kid === header.kid)
-  const lastRefresh = jwksRefreshedAt.get(authConfig.jwksUrl)
-  if (!jwk && (lastRefresh === undefined || Date.now() - lastRefresh >= JWKS_REFRESH_INTERVAL_MS)) {
-    // Set before the fetch, so that concurrent requests don't refetch as well
-    jwksRefreshedAt.set(authConfig.jwksUrl, Date.now())
+  if (!jwk) {
     const refreshedJwks = await getJwks(authConfig.jwksUrl, fetchFn, true)
     jwk = refreshedJwks.keys?.find(key => key.kid === header.kid)
   }
@@ -150,6 +147,20 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
     return cached
   }
 
+  // Within the interval, keep the cached keys, or share the last fetch: in flight, or failed with its error
+  const lastFetch = lastJwksFetch.get(jwksUrl)
+  if (lastFetch && Date.now() - lastFetch.at < JWKS_REFRESH_INTERVAL_MS) {
+    return cached ?? lastFetch.jwks
+  }
+
+  const jwks = fetchJwks(jwksUrl, fetchFn)
+  lastJwksFetch.set(jwksUrl, { at: Date.now(), jwks })
+  const result = await jwks
+  jwksCache.set(jwksUrl, result)
+  return result
+}
+
+async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonWebKeySet> {
   const response = await fetchFn(jwksUrl)
   if (!response.ok) {
     throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
@@ -161,13 +172,12 @@ async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = f
   } catch {
     throw createAuthError('Could not parse JWKS', 500)
   }
-  jwksCache.set(jwksUrl, jwks)
   return jwks
 }
 
 function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): void {
   const now = Math.floor(Date.now() / 1000)
-  if (payload.exp === undefined) {
+  if (typeof payload.exp !== 'number') {
     throw createAuthError('JWT expiration missing', 401)
   }
 

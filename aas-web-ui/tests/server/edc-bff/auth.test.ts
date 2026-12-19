@@ -4,11 +4,20 @@
 
 import type { EdcBffAuthConfig } from '../../../server/edc-bff/types'
 import type { IncomingMessage } from 'node:http'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authorizeRequest, hasAnyRole, validateJwt } from '../../../server/edc-bff/auth'
 import { createJwt, createTestKeyPair } from '../../helpers/jwt'
 
 describe('EDC BFF auth', () => {
+  // Fake only the clock, so that tests can move past the JWKS refresh interval
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('refreshes JWKS when a token references a new signing key ID', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',
@@ -29,52 +38,74 @@ describe('EDC BFF auth', () => {
     }))
 
     await validateJwt(firstToken, authConfig, fetchMock as typeof fetch)
+    vi.setSystemTime(Date.now() + 30_000)
     await validateJwt(secondToken, authConfig, fetchMock as typeof fetch)
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('refetches the JWKS for unknown signing key IDs at most every 30 seconds', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    try {
-      const authConfig: EdcBffAuthConfig = {
-        mode: 'jwt',
-        jwksUrl: 'https://issuer.example.test/jwks-unknown-kid',
-        requiredRoles: [],
-      }
-      const knownKey = await createTestKeyPair('kid-1')
-      const fetchMock = vi.fn(async () => Response.json({ keys: [knownKey.jwk] }))
-      const unknownKidToken = async () => createJwt(await createTestKeyPair(crypto.randomUUID()), {})
-
-      await validateJwt(await createJwt(knownKey, {}), authConfig, fetchMock as typeof fetch)
-      for (let i = 0; i < 3; i++) {
-        await expect(validateJwt(await unknownKidToken(), authConfig, fetchMock as typeof fetch))
-          .rejects
-          .toMatchObject({ status: 401, message: 'JWT signing key not found' })
-      }
-      // The first fetch and one refetch; the other unknown key IDs are answered from the cache
-      expect(fetchMock).toHaveBeenCalledTimes(2)
-
-      vi.setSystemTime(Date.now() + 30_000)
-      await expect(validateJwt(await unknownKidToken(), authConfig, fetchMock as typeof fetch)).rejects.toThrow()
-      expect(fetchMock).toHaveBeenCalledTimes(3)
-    } finally {
-      vi.useRealTimers()
+  it('fetches the JWKS at most every 30 seconds, also for unknown signing key IDs', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-unknown-kid',
+      requiredRoles: [],
     }
+    const knownKey = await createTestKeyPair('kid-1')
+    const knownToken = await createJwt(knownKey, {})
+    const unknownToken = await createJwt(await createTestKeyPair('kid-unknown'), {})
+    const fetchMock = vi.fn(async () => Response.json({ keys: [knownKey.jwk] }))
+
+    // Concurrent requests share the first fetch
+    await Promise.all([knownToken, knownToken].map(token => validateJwt(token, authConfig, fetchMock as typeof fetch)))
+    for (let i = 0; i < 3; i++) {
+      await expect(validateJwt(unknownToken, authConfig, fetchMock as typeof fetch))
+        .rejects
+        .toMatchObject({ status: 401, message: 'JWT signing key not found' })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(Date.now() + 30_000)
+    await expect(validateJwt(unknownToken, authConfig, fetchMock as typeof fetch)).rejects.toThrow()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('rejects a token without exp', async () => {
+  it('fetches the JWKS again only after 30 seconds when fetching it failed', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-unavailable',
+      requiredRoles: [],
+    }
     const signingKey = await createTestKeyPair('kid-1')
-    const token = await createJwt(signingKey, { exp: undefined })
+    const token = await createJwt(signingKey, {})
+    const fetchMock = vi.fn(async () => fetchMock.mock.calls.length <= 1
+      ? new Response('Service Unavailable', { status: 503 })
+      : Response.json({ keys: [signingKey.jwk] }))
+
+    for (let i = 0; i < 2; i++) {
+      await expect(validateJwt(token, authConfig, fetchMock as typeof fetch))
+        .rejects
+        .toMatchObject({ status: 500, message: 'Could not fetch JWKS: 503' })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(Date.now() + 30_000)
+    await validateJwt(token, authConfig, fetchMock as typeof fetch)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a token without exp, or with an exp that is no number', async () => {
+    const signingKey = await createTestKeyPair('kid-1')
     const fetchMock = vi.fn(async () => Response.json({ keys: [signingKey.jwk] }))
 
-    await expect(validateJwt(
-      token,
-      { mode: 'jwt', jwksUrl: 'https://issuer.example.test/jwks-no-exp', requiredRoles: [] },
-      fetchMock as typeof fetch,
-    ))
-      .rejects
-      .toMatchObject({ status: 401, message: 'JWT expiration missing' })
+    for (const exp of [undefined, 'never']) {
+      await expect(validateJwt(
+        await createJwt(signingKey, { exp }),
+        { mode: 'jwt', jwksUrl: 'https://issuer.example.test/jwks-no-exp', requiredRoles: [] },
+        fetchMock as typeof fetch,
+      ))
+        .rejects
+        .toMatchObject({ status: 401, message: 'JWT expiration missing' })
+    }
   })
 
   it('rejects a token of another issuer or for another audience as not authenticated', async () => {
