@@ -75,9 +75,9 @@ function textMatcher (...searchTerms: Array<string | RegExp>): (asset: any) => b
   const patterns = searchTerms.map(searchTerm => typeof searchTerm === 'string'
     ? new RegExp(searchTerm.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`), 'i')
     : searchTerm)
-  // Catalog datasets have their texts on top level, assets of the management API in `properties`
+  // Catalog datasets have their texts on top level, assets of the management API in `properties`; compacted catalogs name the ID `id`
   return asset => Object.entries({ ...asset, ...asset?.properties })
-    .filter(([key]) => key === '@id' || ['description', 'displayName'].includes(key.split(/[#/:]/).pop() ?? ''))
+    .filter(([key]) => ['@id', 'id'].includes(key) || ['description', 'displayName'].includes(key.split(/[#/:]/).pop() ?? ''))
     .flatMap(([, value]) => textValues(value))
     .some(text => patterns.some(pattern => pattern.test(text)))
 }

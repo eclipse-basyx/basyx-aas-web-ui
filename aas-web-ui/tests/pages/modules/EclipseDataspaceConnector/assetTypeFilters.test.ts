@@ -82,6 +82,7 @@ describe('assetTypeFilters', () => {
 
     expect(querySpec).toBeUndefined()
     expect(matches?.({ '@id': 'asset-PUSH-1' })).toBe(true)
+    expect(matches?.({ id: 'asset-PUSH-1' })).toBe(true) // Compacted catalog dataset
     expect(matches?.({ '@id': 'asset-1', 'displayName': 'Push data' })).toBe(true)
     expect(matches?.({ '@id': 'asset-1', 'edc:description': 'Data to push' })).toBe(true)
     expect(matches?.({
