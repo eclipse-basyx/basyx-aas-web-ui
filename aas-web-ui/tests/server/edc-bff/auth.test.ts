@@ -248,6 +248,59 @@ describe('EDC BFF auth', () => {
       .toMatchObject({ status: 500, message: 'Could not parse JWKS' })
   })
 
+  it('keeps the cached keys when a refreshed JWKS holds no list of keys', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-no-keys',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, {})
+    let jwks: unknown = { keys: [signingKey.jwk] }
+    const fetchMock = vi.fn(async () => Response.json(jwks))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await validateJwt(token, authConfig, fetchMock as typeof fetch)
+    // An identity provider that answers an outage with 200 and an error object, or with a list that holds no keys
+    for (const brokenJwks of [{ error: 'Unavailable' }, { keys: [null] }]) {
+      jwks = brokenJwks
+      vi.advanceTimersByTime(600_000)
+      // The first request starts the refresh, the second comes after it failed
+      await validateJwt(token, authConfig, fetchMock as typeof fetch)
+      await new Promise(resolve => setImmediate(resolve))
+      await validateJwt(token, authConfig, fetchMock as typeof fetch)
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith(
+      'JWKS refresh from https://issuer.example.test/jwks-no-keys failed:',
+      expect.objectContaining({ message: 'Could not parse JWKS' }),
+    )
+    warn.mockRestore()
+  })
+
+  it('drops the cached keys when a refreshed JWKS holds an empty list of keys', async () => {
+    const authConfig: EdcBffAuthConfig = {
+      mode: 'jwt',
+      jwksUrl: 'https://issuer.example.test/jwks-empty',
+      requiredRoles: [],
+    }
+    const signingKey = await createTestKeyPair('kid-1')
+    const token = await createJwt(signingKey, {})
+    let jwks: unknown = { keys: [signingKey.jwk] }
+    const fetchMock = vi.fn(async () => Response.json(jwks))
+
+    await validateJwt(token, authConfig, fetchMock as typeof fetch)
+    // The identity provider withdrew all its keys
+    jwks = { keys: [] }
+    vi.advanceTimersByTime(600_000)
+    await validateJwt(token, authConfig, fetchMock as typeof fetch)
+    await new Promise(resolve => setImmediate(resolve))
+    await expect(validateJwt(token, authConfig, fetchMock as typeof fetch))
+      .rejects
+      .toMatchObject({ status: 401, message: 'JWT signing key not found' })
+  })
+
   it('returns the roles of the token from roles, the realm and the configured client, for the checks per proxy', async () => {
     const authConfig: EdcBffAuthConfig = {
       mode: 'jwt',

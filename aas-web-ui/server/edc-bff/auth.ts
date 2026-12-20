@@ -6,7 +6,7 @@ import type { EdcBffAuthConfig, EdcBffPrincipal } from './types.js'
 import type { IncomingMessage } from 'node:http'
 
 interface JsonWebKeySet {
-  keys?: KeyedJsonWebKey[]
+  keys: KeyedJsonWebKey[]
 }
 
 type KeyedJsonWebKey = JsonWebKey & { kid?: string }
@@ -116,10 +116,10 @@ async function verifyJwtSignature (
 
   const [encodedHeader, encodedPayload, encodedSignature] = token.split('.')
   const jwks = await getJwks(authConfig.jwksUrl, fetchFn)
-  let jwk = jwks.keys?.find(key => key.kid === header.kid)
+  let jwk = jwks.keys.find(key => key.kid === header.kid)
   if (!jwk) {
     const refreshedJwks = await getJwks(authConfig.jwksUrl, fetchFn, true)
-    jwk = refreshedJwks.keys?.find(key => key.kid === header.kid)
+    jwk = refreshedJwks.keys.find(key => key.kid === header.kid)
   }
   if (!jwk) {
     throw createAuthError('JWT signing key not found', 401)
@@ -185,11 +185,12 @@ async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonW
       throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
     }
 
-    try {
-      return await response.json() as JsonWebKeySet
-    } catch {
+    // Anything but a list of keys, e.g. an error object with status 200, fails the fetch, so that the cached keys stay in use
+    const jwks = await response.json().catch(() => undefined) as JsonWebKeySet | undefined
+    if (!Array.isArray(jwks?.keys) || !jwks.keys.every(key => typeof key === 'object' && key !== null)) {
       throw createAuthError('Could not parse JWKS', 500)
     }
+    return jwks
   } catch (error) {
     throw controller.signal.aborted ? createAuthError('Could not fetch JWKS: timeout', 500) : error
   } finally {
