@@ -332,6 +332,42 @@ describe('CatenaXplorer direct Submodel navigation', () => {
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
   })
 
+  it('keeps opening a Submodel when the selected infrastructure is saved', async () => {
+    let resolveRequest!: (value: ReturnType<typeof resolvedSubmodel>) => void
+    mockDeps.fetchSm.mockImplementationOnce(() => new Promise(resolve => {
+      resolveRequest = resolve
+    }))
+    const wrapper = await createWrapper()
+
+    await wrapper.find('[data-testid="open-one"]').trigger('click')
+    // Saving replaces the infrastructure object, here with a new name only
+    mockState.selectedInfrastructure = { ...mockState.selectedInfrastructure, name: 'Renamed' }
+    await flushPromises()
+    resolveRequest(resolvedSubmodel('urn:example:submodel:1'))
+    await flushPromises()
+
+    expect(mockDeps.routerPush).toHaveBeenCalledWith({
+      name: 'SMEditor',
+      query: { path: 'https://repository.test/submodels/one' },
+    })
+  })
+
+  it('does not navigate after the registry URL of the selected infrastructure changed', async () => {
+    let resolveRequest!: (value: ReturnType<typeof resolvedSubmodel>) => void
+    mockDeps.fetchSm.mockImplementationOnce(() => new Promise(resolve => {
+      resolveRequest = resolve
+    }))
+    const wrapper = await createWrapper()
+
+    await wrapper.find('[data-testid="open-one"]').trigger('click')
+    mockState.aasRegistryURL = 'https://registry-2.test'
+    await flushPromises()
+    resolveRequest(resolvedSubmodel('urn:example:submodel:1'))
+    await flushPromises()
+
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+
   it('loads the descriptors once when switching to another direct infrastructure', async () => {
     await createWrapper()
     mockDeps.fetchAasDescriptorListPage.mockClear()

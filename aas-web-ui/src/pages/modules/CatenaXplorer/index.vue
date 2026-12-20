@@ -393,12 +393,14 @@ SPDX-License-Identifier: MIT
     cancelSubmodelOpen()
   })
 
+  // Separate sources: saving replaces the infrastructure object, and a fresh array would cancel the open
   watch(
-    () => [
-      selectedInfrastructure.value?.id,
-      isEdcAccessMode.value,
-      infrastructureStore.getAASRepoURL,
-      infrastructureStore.getSubmodelRepoURL,
+    [
+      () => selectedInfrastructure.value?.id,
+      dtrUrl,
+      isEdcAccessMode,
+      () => infrastructureStore.getAASRepoURL,
+      () => infrastructureStore.getSubmodelRepoURL,
     ],
     () => cancelSubmodelOpen(),
   )
