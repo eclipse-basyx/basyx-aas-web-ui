@@ -31,9 +31,9 @@ SPDX-License-Identifier: MIT
       transition="slide-x-transition"
     >
       <!-- ID -->
-      <div v-if="resource['@id']" class="text-body-small">
+      <div v-if="resourceId" class="text-body-small">
         <span class="font-weight-bold">{{ 'ID: ' }}</span>
-        {{ resource['@id'] }}
+        {{ resourceId }}
       </div>
 
       <!-- Created At -->
@@ -110,6 +110,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import { useTheme } from 'vuetify'
   import { useClipboardUtil } from '@/composables/ClipboardUtil'
+  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
 
   const props = defineProps<{
     resource: any
@@ -133,13 +134,15 @@ SPDX-License-Identifier: MIT
   const copyIcon = ref<string>('mdi-clipboard-file-outline')
 
   // Computed properties
+  const resourceId = computed(() => edcResourceId(props.resource))
+
   const borderColor = computed(() => {
     const colors = theme.current.value.colors
     return `${props.selected ? colors.primary : colors.listItem} !important`
   })
 
   function copyId (): void {
-    copyToClipboard(props.resource['@id'], `${props.label} ID`, copyIcon)
+    copyToClipboard(resourceId.value, `${props.label} ID`, copyIcon)
   }
 </script>
 
