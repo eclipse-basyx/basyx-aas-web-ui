@@ -6,7 +6,7 @@ import type { EdcBffAuthConfig, EdcBffPrincipal } from './types.js'
 import type { IncomingMessage } from 'node:http'
 
 interface JsonWebKeySet {
-  keys?: KeyedJsonWebKey[]
+  keys: KeyedJsonWebKey[]
 }
 
 type KeyedJsonWebKey = JsonWebKey & { kid?: string }
@@ -27,7 +27,15 @@ interface JwtPayload {
   roles?: unknown
 }
 
+// The JWKS is fetched at most this often, as tokens with random key IDs could flood the identity provider
+const JWKS_REFRESH_INTERVAL_MS = 30_000
+// Shorter than the refresh interval, so that an identity provider that doesn't answer holds at most one fetch
+const JWKS_FETCH_TIMEOUT_MS = 10_000
+// The cached JWKS is fetched again after this age, so that a key the identity provider removed is no longer accepted
+const JWKS_MAX_AGE_MS = 600_000
+
 const jwksCache = new Map<string, JsonWebKeySet>()
+const lastJwksFetch = new Map<string, { at: number, jwks: Promise<JsonWebKeySet> }>()
 
 /** Checks the bearer token and returns the user's roles, for the checks per proxy. Auth mode `none` returns no principal. */
 export async function authorizeRequest (
@@ -108,10 +116,10 @@ async function verifyJwtSignature (
 
   const [encodedHeader, encodedPayload, encodedSignature] = token.split('.')
   const jwks = await getJwks(authConfig.jwksUrl, fetchFn)
-  let jwk = jwks.keys?.find(key => key.kid === header.kid)
+  let jwk = jwks.keys.find(key => key.kid === header.kid)
   if (!jwk) {
     const refreshedJwks = await getJwks(authConfig.jwksUrl, fetchFn, true)
-    jwk = refreshedJwks.keys?.find(key => key.kid === header.kid)
+    jwk = refreshedJwks.keys.find(key => key.kid === header.kid)
   }
   if (!jwk) {
     throw createAuthError('JWT signing key not found', 401)
@@ -138,29 +146,66 @@ async function verifyJwtSignature (
 }
 
 async function getJwks (jwksUrl: string, fetchFn: typeof fetch, forceRefresh = false): Promise<JsonWebKeySet> {
+  // performance.now() measures the age, as it doesn't jump when the clock is set
   const cached = jwksCache.get(jwksUrl)
-  if (cached && !forceRefresh) {
+  let lastFetch = lastJwksFetch.get(jwksUrl)
+  const age = lastFetch ? performance.now() - lastFetch.at : Infinity
+  const useCached = cached && !forceRefresh
+  if (!lastFetch || age >= (useCached ? JWKS_MAX_AGE_MS : JWKS_REFRESH_INTERVAL_MS)) {
+    const jwks = fetchJwks(jwksUrl, fetchFn)
+    // A refresh that no request waits for fails silently otherwise, and the cached keys hide it until the next key rotation.
+    // The error itself is logged, so that Node shows its cause, e.g. ECONNREFUSED behind "fetch failed".
+    jwks.then(
+      result => jwksCache.set(jwksUrl, result),
+      error => console.warn(`JWKS refresh from ${jwksUrl} failed:`, error),
+    )
+    lastFetch = { at: performance.now(), jwks }
+    lastJwksFetch.set(jwksUrl, lastFetch)
+  }
+
+  // A token with a cached key doesn't wait for the fetch, so an identity provider that doesn't answer holds no request.
+  // A key it removed is refused once the fetch is done.
+  if (useCached) {
     return cached
   }
 
-  const response = await fetchFn(jwksUrl)
-  if (!response.ok) {
-    throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
-  }
+  // Within the interval, wait for the last fetch, which may still be in flight. If it failed, keep the cached keys,
+  // or answer with its error.
+  return cached ? lastFetch.jwks.catch(() => cached) : lastFetch.jwks
+}
 
-  let jwks: JsonWebKeySet
+async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonWebKeySet> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), JWKS_FETCH_TIMEOUT_MS)
   try {
-    jwks = await response.json() as JsonWebKeySet
-  } catch {
-    throw createAuthError('Could not parse JWKS', 500)
+    const response = await fetchFn(jwksUrl, { signal: controller.signal })
+    if (!response.ok) {
+      // The timeout is cleared below, so only cancelling the unread body closes the connection
+      await response.body?.cancel()
+      throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
+    }
+
+    // Anything but a list of keys, e.g. an error object with status 200, fails the fetch, so that the cached keys stay in use.
+    // A key needs a string kty (RFC 7517, section 4.1), which also rules out entries such as null, [] or {}.
+    const jwks = await response.json().catch(() => undefined) as JsonWebKeySet | undefined
+    if (!Array.isArray(jwks?.keys) || !jwks.keys.every(key => typeof key?.kty === 'string')) {
+      throw createAuthError('Could not parse JWKS', 500)
+    }
+    return jwks
+  } catch (error) {
+    throw controller.signal.aborted ? createAuthError('Could not fetch JWKS: timeout', 500) : error
+  } finally {
+    clearTimeout(timeout)
   }
-  jwksCache.set(jwksUrl, jwks)
-  return jwks
 }
 
 function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): void {
   const now = Math.floor(Date.now() / 1000)
-  if (payload.exp !== undefined && payload.exp <= now) {
+  if (typeof payload.exp !== 'number') {
+    throw createAuthError('JWT expiration missing', 401)
+  }
+
+  if (payload.exp <= now) {
     throw createAuthError('JWT expired', 401)
   }
 
@@ -168,12 +213,15 @@ function validateJwtClaims (payload: JwtPayload, authConfig: EdcBffAuthConfig): 
     throw createAuthError('JWT not active yet', 401)
   }
 
+  // The UI answers a 401 with a sign-in, so the log names the claim: a wrong setting of the BFF is the likely cause
   if (authConfig.issuer && payload.iss !== authConfig.issuer) {
-    throw createAuthError('JWT issuer mismatch', 403)
+    console.warn(`JWT issuer mismatch: expected ${authConfig.issuer}, got ${JSON.stringify(payload.iss)}`)
+    throw createAuthError('JWT issuer mismatch', 401)
   }
 
   if (authConfig.audience && !hasAudience(payload.aud, authConfig.audience)) {
-    throw createAuthError('JWT audience mismatch', 403)
+    console.warn(`JWT audience mismatch: expected ${authConfig.audience}, got ${JSON.stringify(payload.aud)}`)
+    throw createAuthError('JWT audience mismatch', 401)
   }
 
   if (authConfig.requiredRoles.length > 0 && !hasRequiredRole(payload, authConfig)) {

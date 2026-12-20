@@ -38,6 +38,7 @@ const descriptors = [
 
 // Reactive, so a test can switch the selected infrastructure of a mounted CatenaXplorer
 const mockState = await vi.hoisted(async () => (await import('vue')).reactive({
+  aasRegistryURL: 'https://registry.test',
   allowEditing: true,
   failureDetails: undefined as string | undefined,
   failureStatus: undefined as number | undefined,
@@ -60,8 +61,10 @@ const mockDeps = vi.hoisted(() => ({
   consumeFailureStatus: vi.fn(),
   dispatchSnackbar: vi.fn(),
   fetchAasDescriptorListPage: vi.fn(),
+  fetchDtrShellDescriptors: vi.fn(),
   fetchSm: vi.fn(),
   routerPush: vi.fn(),
+  routerReplace: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
@@ -69,6 +72,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({
     currentRoute: mockRouteState.currentRoute,
     push: mockDeps.routerPush,
+    replace: mockDeps.routerReplace,
   }),
 }))
 
@@ -93,7 +97,7 @@ vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
   useCatenaXEdcClient: () => ({
     consumeLastRequestFailureDetails: vi.fn(),
     fetchDtrShellDescriptorById: vi.fn(),
-    fetchDtrShellDescriptors: vi.fn(),
+    fetchDtrShellDescriptors: mockDeps.fetchDtrShellDescriptors,
     fetchSubmodel: vi.fn(),
   }),
 }))
@@ -138,7 +142,7 @@ vi.mock('@/store/InfrastructureStore', () => ({
   useInfrastructureStore: () => ({
     dispatchUpdateInfrastructure: vi.fn(),
     get getAASRegistryURL () {
-      return 'https://registry.test'
+      return mockState.aasRegistryURL
     },
     get getAASRepoURL () {
       return 'https://repository.test'
@@ -214,6 +218,7 @@ async function createWrapper (): Promise<VueWrapper> {
 describe('CatenaXplorer direct Submodel navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockState.aasRegistryURL = 'https://registry.test'
     mockState.allowEditing = true
     mockState.failureDetails = undefined
     mockState.failureStatus = undefined
@@ -345,5 +350,84 @@ describe('CatenaXplorer direct Submodel navigation', () => {
       name: 'SMEditor',
       query: { path: 'https://repository.test/submodels/one' },
     })
+  })
+
+  it('loads the descriptors once when switching to another direct infrastructure', async () => {
+    await createWrapper()
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+    mockState.selectedInfrastructure = {
+      id: 'catena-x-direct-2',
+      template: 'catena-x',
+      catenaX: { accessMode: 'direct' },
+    }
+    mockState.aasRegistryURL = 'https://registry-2.test'
+    await flushPromises()
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CatenaXplorer business partner from the URL', () => {
+  const partners = [
+    { id: 'default', name: 'Default', counterPartyId: 'did:web:default', counterPartyAddress: 'https://default.test/api/v1/dsp' },
+    { id: 'linked', name: 'Linked', counterPartyId: 'did:web:linked', counterPartyAddress: 'https://linked.test/api/v1/dsp' },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockState.selectedInfrastructure = {
+      id: 'catena-x-edc',
+      template: 'catena-x',
+      catenaX: { accessMode: 'edc', edc: { proxyId: 'test-proxy', defaultPartnerId: 'default', partners } },
+    }
+    mockRouteState.route.query = {
+      counterPartyId: 'did:web:linked',
+      counterPartyAddress: 'https://linked.test/api/v1/dsp',
+      dtrAssetId: 'dtr-2',
+      other: 'kept',
+    }
+    mockDeps.fetchDtrShellDescriptors.mockResolvedValue({ data: { result: descriptors }, edc: {} })
+    mockDeps.routerReplace.mockResolvedValue(undefined)
+  })
+
+  it('loads the Digital Twin Registry of the linked partner and removes the partner from the URL', async () => {
+    await createWrapper()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('test-proxy', expect.objectContaining({
+      counterPartyId: 'did:web:linked',
+      counterPartyAddress: 'https://linked.test/api/v1/dsp',
+      dtrAssetId: 'dtr-2',
+    }))
+    expect(mockDeps.routerReplace).toHaveBeenCalledWith({ query: { other: 'kept' } })
+  })
+
+  it.each([
+    ['another proxy', 'other-proxy'],
+    ['the same proxy', 'test-proxy'],
+  ])('forgets the Digital Twin Registry of the linked partner when the infrastructure changes to %s', async (_, proxyId) => {
+    await createWrapper()
+    mockRouteState.route.query = {}
+    mockState.selectedInfrastructure = {
+      id: 'other-edc',
+      template: 'catena-x',
+      catenaX: { accessMode: 'edc', edc: { proxyId, defaultPartnerId: 'default', partners } },
+    }
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith(proxyId, expect.not.objectContaining({
+      dtrAssetId: expect.anything(),
+    }))
+  })
+
+  it('keeps the Digital Twin Registry of the linked partner when the infrastructure is renamed', async () => {
+    await createWrapper()
+    mockRouteState.route.query = {}
+    // Saving replaces the infrastructure object
+    mockState.selectedInfrastructure = { ...mockState.selectedInfrastructure, name: 'Renamed' }
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith('test-proxy', expect.objectContaining({
+      dtrAssetId: 'dtr-2',
+    }))
   })
 })
