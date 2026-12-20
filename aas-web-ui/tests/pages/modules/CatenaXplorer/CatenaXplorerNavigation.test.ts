@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 import type { VueWrapper } from '@vue/test-utils'
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import CatenaXplorer from '@/pages/modules/CatenaXplorer/index.vue'
+
+// Pages left mounted would react to the reactive mock state of later tests
+enableAutoUnmount(afterEach)
 
 const descriptors = [
   {
@@ -33,7 +36,8 @@ const descriptors = [
   },
 ]
 
-const mockState = vi.hoisted(() => ({
+// Reactive, so a test can switch the selected infrastructure of a mounted CatenaXplorer
+const mockState = await vi.hoisted(async () => (await import('vue')).reactive({
   allowEditing: true,
   failureDetails: undefined as string | undefined,
   failureStatus: undefined as number | undefined,
@@ -321,5 +325,25 @@ describe('CatenaXplorer direct Submodel navigation', () => {
     await flushPromises()
 
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+
+  it('keeps opening a Submodel when the selected infrastructure is saved', async () => {
+    let resolveRequest!: (value: ReturnType<typeof resolvedSubmodel>) => void
+    mockDeps.fetchSm.mockImplementationOnce(() => new Promise(resolve => {
+      resolveRequest = resolve
+    }))
+    const wrapper = await createWrapper()
+
+    await wrapper.find('[data-testid="open-one"]').trigger('click')
+    // Saving replaces the infrastructure object, here with a new name only
+    mockState.selectedInfrastructure = { ...mockState.selectedInfrastructure, name: 'Renamed' }
+    await flushPromises()
+    resolveRequest(resolvedSubmodel('urn:example:submodel:1'))
+    await flushPromises()
+
+    expect(mockDeps.routerPush).toHaveBeenCalledWith({
+      name: 'SMEditor',
+      query: { path: 'https://repository.test/submodels/one' },
+    })
   })
 })
