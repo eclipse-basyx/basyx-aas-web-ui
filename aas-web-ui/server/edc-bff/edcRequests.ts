@@ -77,6 +77,7 @@ const catalogParticipantIdKeys = [
 ]
 const datasetTypeKeys = [
   'dct:type',
+  'purl:type',
   'type',
   dctContextUrl + 'type',
   'https://purl.org/dc/terms/type',

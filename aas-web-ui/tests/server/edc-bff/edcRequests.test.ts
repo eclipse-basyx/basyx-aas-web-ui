@@ -242,14 +242,15 @@ describe('EDC BFF request helpers', () => {
   })
 
   it.each([
-    ['a compacted @id', { '@id': 'cx-taxo:DigitalTwinRegistry' }],
-    ['a string', 'https://w3id.org/catenax/taxonomy#DigitalTwinRegistry'],
-  ])('finds a DTR by its asset ID with the type as %s', (_, type) => {
+    ['a compacted @id', 'dct:type', { '@id': 'cx-taxo:DigitalTwinRegistry' }],
+    ['a string', 'dct:type', 'https://w3id.org/catenax/taxonomy#DigitalTwinRegistry'],
+    ['purl:type', 'purl:type', { '@id': 'cx-taxo:DigitalTwinRegistry' }],
+  ])('finds a DTR by its asset ID with the type as %s', (_, typeKey, type) => {
     const catalog = {
       'dspace:participantId': 'TEST_PARTICIPANT_ID',
       'dcat:dataset': {
         '@id': 'dtr-1',
-        'dct:type': type,
+        [typeKey]: type,
         'odrl:hasPolicy': { '@id': 'offer-dtr-1', '@type': 'odrl:Offer', 'odrl:permission': [] },
       },
     }
