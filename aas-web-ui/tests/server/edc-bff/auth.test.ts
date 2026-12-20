@@ -261,8 +261,8 @@ describe('EDC BFF auth', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     await validateJwt(token, authConfig, fetchMock as typeof fetch)
-    // An identity provider that answers an outage with 200 and an error object, or with a list that holds no keys
-    for (const brokenJwks of [{ error: 'Unavailable' }, { keys: [null] }]) {
+    // An identity provider that answers an outage with 200 and an error object, or with a list whose entries are no keys
+    for (const brokenJwks of [{ error: 'Unavailable' }, { keys: [null] }, { keys: [[]] }, { keys: [{}] }]) {
       jwks = brokenJwks
       vi.advanceTimersByTime(600_000)
       // The first request starts the refresh, the second comes after it failed
@@ -270,8 +270,8 @@ describe('EDC BFF auth', () => {
       await new Promise(resolve => setImmediate(resolve))
       await validateJwt(token, authConfig, fetchMock as typeof fetch)
     }
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(warn).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(warn).toHaveBeenCalledTimes(4)
     expect(warn).toHaveBeenCalledWith(
       'JWKS refresh from https://issuer.example.test/jwks-no-keys failed:',
       expect.objectContaining({ message: 'Could not parse JWKS' }),

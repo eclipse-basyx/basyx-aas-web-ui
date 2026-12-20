@@ -185,9 +185,10 @@ async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonW
       throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
     }
 
-    // Anything but a list of keys, e.g. an error object with status 200, fails the fetch, so that the cached keys stay in use
+    // Anything but a list of keys, e.g. an error object with status 200, fails the fetch, so that the cached keys stay in use.
+    // A key needs a string kty (RFC 7517, section 4.1), which also rules out entries such as null, [] or {}.
     const jwks = await response.json().catch(() => undefined) as JsonWebKeySet | undefined
-    if (!Array.isArray(jwks?.keys) || !jwks.keys.every(key => typeof key === 'object' && key !== null)) {
+    if (!Array.isArray(jwks?.keys) || !jwks.keys.every(key => typeof key?.kty === 'string')) {
       throw createAuthError('Could not parse JWKS', 500)
     }
     return jwks
