@@ -353,6 +353,19 @@ describe('Catalog', () => {
     expect(wrapper.find('button[data-text="Fetch Data"]').exists()).toBe(false)
   })
 
+  it('offers Fetch Data for a dataset whose @id is no push asset, even if its id is', async () => {
+    mocks.fetchStatus.mockResolvedValue({ dataPushAllowed: true })
+    mocks.queryCatalogPage.mockResolvedValue({ success: true, data: [{ '@id': 'asset-1', 'id': 'push-asset' }], hasMore: false })
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+
+    await wrapper.find('.dataset').trigger('click')
+
+    expect(datasetIds(wrapper)).toEqual(['asset-1'])
+    expect(wrapper.find('button[data-text="Fetch Data"]').exists()).toBe(true)
+    expect(wrapper.find('button[data-text="Send Data"]').exists()).toBe(false)
+  })
+
   it('disables Send Data for a push asset and tells why if the BFF doesn\'t allow pushing', async () => {
     mocks.queryCatalogPage.mockResolvedValue(catalogOf(partnerA, ['push-asset']))
     const { wrapper } = mountCatalog()

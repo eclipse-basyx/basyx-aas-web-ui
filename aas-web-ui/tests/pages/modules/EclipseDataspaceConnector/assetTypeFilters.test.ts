@@ -92,6 +92,11 @@ describe('assetTypeFilters', () => {
     expect(matches?.({ '@id': 'asset-1', 'name': 'Push', 'displayName': 'Pull' })).toBe(false)
   })
 
+  it('matches the ID the catalog shows: @id, else id', () => {
+    expect(isPushAsset({ '@id': 'asset-1', 'id': 'push-asset' })).toBe(false)
+    expect(isPushAsset({ '@id': ' ', 'id': 'push-asset' })).toBe(true)
+  })
+
   it('finds assets created from the Push Asset template', () => {
     expect(isPushAsset({ '@id': 'asset-1', 'properties': PushAssetTemplate.properties })).toBe(true)
   })

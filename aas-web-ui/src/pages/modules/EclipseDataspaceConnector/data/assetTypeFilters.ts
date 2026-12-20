@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
+import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
 import { CX_TAXO_NAMESPACE, DCT_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
 
 // Values of the filter presets, `all` filters nothing
@@ -75,10 +76,11 @@ function textMatcher (...searchTerms: Array<string | RegExp>): (asset: any) => b
   const patterns = searchTerms.map(searchTerm => typeof searchTerm === 'string'
     ? new RegExp(searchTerm.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`), 'i')
     : searchTerm)
-  // Catalog datasets have their texts on top level, assets of the management API in `properties`; compacted catalogs name the ID `id`
-  return asset => Object.entries({ ...asset, ...asset?.properties })
-    .filter(([key]) => ['@id', 'id'].includes(key) || ['description', 'displayName'].includes(key.split(/[#/:]/).pop() ?? ''))
-    .flatMap(([, value]) => textValues(value))
+  // Catalog datasets have their texts on top level, assets of the management API in `properties`.
+  // The ID is the one the catalog shows, so a second ID, e.g. `id` next to `@id`, can't change the asset type
+  return asset => [edcResourceId(asset), ...Object.entries({ ...asset, ...asset?.properties })
+    .filter(([key]) => ['description', 'displayName'].includes(key.split(/[#/:]/).pop() ?? ''))
+    .flatMap(([, value]) => textValues(value))]
     .some(text => patterns.some(pattern => pattern.test(text)))
 }
 
