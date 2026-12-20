@@ -128,7 +128,7 @@ SPDX-License-Identifier: MIT
         <JSONPreview
           v-if="dataFetched"
           class="mt-2"
-          :download-file-name="dataset['@id']"
+          :download-file-name="edcResourceId(dataset)"
           :height="jsonPreviewHalfHeight"
           :icon="fetchedDataTypeInfo?.icon ?? 'mdi-download'"
           :json-content="fetchedData"
@@ -163,6 +163,7 @@ SPDX-License-Identifier: MIT
   import { useModuleHandling } from '@/composables/ModuleHandling'
   import ImportSubmodelDialog from '@/pages/modules/EclipseDataspaceConnector/components/Catalog/Dialogs/ImportSubmodelDialog.vue'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
+  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { hasDigitalTwinRegistryType, isFetchAsset, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { fetchedDataType } from '@/pages/modules/EclipseDataspaceConnector/data/fetchedDataType'
   import {
@@ -211,7 +212,7 @@ SPDX-License-Identifier: MIT
   const catenaXplorerLink = computed<RouteLocationRaw | undefined>(() => {
     const location = getModuleRouteLocation('CatenaXplorer')
     const partner = props.businessPartner
-    const dtrAssetId = datasetAssetId(props.dataset)
+    const dtrAssetId = edcResourceId(props.dataset)
     if (typeof location !== 'object' || !partner || !dtrAssetId || !hasDigitalTwinRegistryType(props.dataset)
       || getCatenaXAccessMode(infrastructureStore.getSelectedInfrastructure) !== 'edc') {
       return undefined
@@ -251,22 +252,18 @@ SPDX-License-Identifier: MIT
   })
 
   // Methods
-  // Compacted catalogs may name the asset ID `id` instead of `@id`, as the EDC BFF accepts
-  function datasetAssetId (dataset: any): string {
-    return [dataset?.['@id'], dataset?.id].map(id => typeof id === 'string' ? id.trim() : '').find(Boolean) ?? ''
-  }
-
   async function fetchCatalogDatasetData (): Promise<void> {
     const businessPartner = props.businessPartner
     const catalogDataset = props.dataset
-    if (!businessPartner || !catalogDataset?.['@id']) return
+    const assetId = edcResourceId(catalogDataset)
+    if (!businessPartner || !assetId) return
 
     fetchingData.value = true
     // The BFF negotiates the asset and fetches the data from the data plane given by the EDR
     const result = await fetchData(props.proxyId, {
       counterPartyId: businessPartner.counterPartyId,
       counterPartyAddress: businessPartner.counterPartyAddress,
-      assetId: catalogDataset['@id'],
+      assetId,
     })
     fetchingData.value = false
 
