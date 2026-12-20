@@ -229,9 +229,11 @@ SPDX-License-Identifier: MIT
   // The selection and the open dialog belong to the previous EDC, its IDs must not reach the new one.
   watch(
     [edcProxyId, selectedBusinessPartner, selectedCatalogFilter],
-    ([proxyId], [previousProxyId]) => {
+    ([proxyId, partner], [previousProxyId]) => {
       if (proxyId !== previousProxyId) {
         sendDataDialog.value = false
+        // A partner of the previous config waits for the watcher above to replace it, which runs this one again
+        if (partner && !businessPartners.value.some(current => isSamePartnerConfig(current, partner))) return
       }
       initialize()
     },
