@@ -101,6 +101,14 @@ describe('assetTypeFilters', () => {
     expect(isFetchAsset({ '@id': 'asset-1', 'displayName': 'Pushbutton assembly' })).toBe(true)
   })
 
+  it('finds no push asset in a Digital Twin Registry whose text mentions push', () => {
+    expect(isPushAsset({
+      '@id': 'dtr-1',
+      'dct:type': { '@id': 'cx-taxo:DigitalTwinRegistry' },
+      'description': 'Registry for push notifications',
+    })).toBe(false)
+  })
+
   it('matches assets of the management API by the texts in their properties', () => {
     const { matches } = preset('digitalProductPassport')
 

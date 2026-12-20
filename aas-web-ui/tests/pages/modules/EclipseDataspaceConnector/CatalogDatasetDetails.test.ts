@@ -82,6 +82,12 @@ describe('CatalogDatasetDetails', () => {
     })
   })
 
+  it('links a Digital Twin Registry whose description mentions push to the CatenaXplorer', () => {
+    const wrapper = mountDetails({ ...dtrDataset, description: 'Registry for push notifications' })
+
+    expect(catenaXplorerButton(wrapper)).toBeDefined()
+  })
+
   it('hides the link for a Digital Twin Registry recognized only by its name', () => {
     expect(catenaXplorerButton(mountDetails({ '@id': 'dt-registry-1' }))).toBeUndefined()
   })

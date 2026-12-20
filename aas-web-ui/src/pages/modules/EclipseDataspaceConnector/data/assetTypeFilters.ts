@@ -130,8 +130,12 @@ function isDigitalTwinRegistry (asset: any): boolean {
   return hasDigitalTwinRegistryType(asset) || hasDigitalTwinRegistryName(asset)
 }
 // Push assets receive data, e.g. an AAS or Submodel posted to their data plane. Push is matched as a whole word only,
-// so a "Pushbutton assembly" is no push asset.
-export const isPushAsset = textMatcher(wordPattern('push'))
+// so a "Pushbutton assembly" is no push asset. An asset typed as Digital Twin Registry is none, even if its text
+// mentions push, e.g. "Registry for push notifications".
+const hasPushText = textMatcher(wordPattern('push'))
+export function isPushAsset (asset: any): boolean {
+  return !hasDigitalTwinRegistryType(asset) && hasPushText(asset)
+}
 // Data of all other assets can be fetched from their data plane, services and registries are queried by their own API
 export function isFetchAsset (asset: any): boolean {
   return !isPushAsset(asset) && !isService(asset) && !isDigitalTwinRegistry(asset)
