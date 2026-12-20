@@ -107,6 +107,7 @@ export interface CatenaXEdcDtrRequest {
   counterPartyId: string
   counterPartyAddress: string
   transferProcessId?: string
+  dtrAssetId?: string // Negotiates this Digital Twin Registry asset instead of the first one in the catalog
 }
 
 export interface CatenaXEdcDtrDescriptorPageRequest extends CatenaXEdcDtrRequest {

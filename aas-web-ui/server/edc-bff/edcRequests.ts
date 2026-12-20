@@ -77,6 +77,7 @@ const catalogParticipantIdKeys = [
 ]
 const datasetTypeKeys = [
   'dct:type',
+  'purl:type',
   'type',
   dctContextUrl + 'type',
   'https://purl.org/dc/terms/type',
@@ -385,8 +386,12 @@ function buildAssetIdQuerySpec (assetId: string): Record<string, unknown> {
   }
 }
 
-export function extractDigitalTwinRegistryOffer (catalog: unknown): DigitalTwinRegistryOffer {
+/**
+ * Returns the offer of the Digital Twin Registry with the given asset ID, or without one of the first Digital Twin Registry.
+ */
+export function extractDigitalTwinRegistryOffer (catalog: unknown, assetId?: string): DigitalTwinRegistryOffer {
   return extractCatalogDatasetOffer(catalog, {
+    assetId,
     datasetTypeId: dtrTaxonomyId,
     missingDatasetMessage: 'Catalog did not contain a Digital Twin Registry dataset',
     missingAssetIdMessage: 'Digital Twin Registry dataset did not include an asset ID',
@@ -422,15 +427,11 @@ function extractCatalogDatasetOffer (
   const datasets = asArray(getRecordValue(catalogRecord, catalogDatasetKeys))
   const normalizedAssetId = trimString(options.assetId)
   const normalizedDatasetTypeId = trimString(options.datasetTypeId)
-  const dataset = datasets.find(candidate => {
-    if (normalizedAssetId) {
-      return getDatasetId(candidate) === normalizedAssetId
-    }
-    if (normalizedDatasetTypeId) {
-      return getNestedId(candidate, datasetTypeKeys) === normalizedDatasetTypeId
-    }
-    return false
-  }) ?? (normalizedAssetId ? undefined : datasets[0])
+  // With both, the dataset needs the asset ID and the type, so a client can't negotiate e.g. a data asset as a DTR
+  const dataset = datasets.find(candidate =>
+    (!normalizedAssetId || getDatasetId(candidate) === normalizedAssetId)
+    && (!normalizedDatasetTypeId || getDatasetTypeId(candidate) === normalizedDatasetTypeId),
+  ) ?? (normalizedAssetId ? undefined : datasets[0])
 
   if (!dataset || typeof dataset !== 'object') {
     throw createHttpError(options.missingDatasetMessage, 502)
@@ -820,14 +821,16 @@ async function ensureDtrAccess (
     throw createHttpError('counterPartyAddress is required for EDC DTR access', 400)
   }
 
+  // The catalog request of an asset ID requests only its dataset
+  const dtrAssetId = trimString(request.dtrAssetId)
   return negotiateCatalogOffer(
     proxy,
     {
       counterPartyId,
       counterPartyAddress,
-      querySpec: buildDigitalTwinRegistryQuerySpec(),
+      ...(dtrAssetId ? { assetId: dtrAssetId } : { querySpec: buildDigitalTwinRegistryQuerySpec() }),
     },
-    extractDigitalTwinRegistryOffer,
+    catalog => extractDigitalTwinRegistryOffer(catalog, dtrAssetId),
     options,
   )
 }
@@ -1367,9 +1370,14 @@ function asArray<T = unknown> (value: unknown): T[] {
   return []
 }
 
-function getNestedId (value: unknown, keys: string[]): string {
-  const nestedValue = getRecordValue(value as Record<string, unknown> | undefined, keys)
-  return trimString((nestedValue as Record<string, unknown> | undefined)?.['@id'])
+/**
+ * Returns the expanded `dct:type` of a dataset. Catalogs write it as an `@id` or a string, expanded or compacted, e.g.
+ * `cx-taxo:DigitalTwinRegistry`, the same forms the catalog page accepts.
+ */
+function getDatasetTypeId (dataset: unknown): string {
+  const type = getRecordValue(dataset as Record<string, unknown> | undefined, datasetTypeKeys)
+  const typeId = trimString((type as Record<string, unknown> | undefined)?.['@id'] ?? type)
+  return typeId.startsWith('cx-taxo:') ? contractContext['cx-taxo'] + typeId.slice('cx-taxo:'.length) : typeId
 }
 
 function getRecordValue (record: Record<string, unknown> | undefined, keys: string[]): unknown {
