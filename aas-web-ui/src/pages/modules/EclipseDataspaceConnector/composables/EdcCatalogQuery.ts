@@ -12,6 +12,7 @@ import {
   queryEdcPage,
   queryFilteredEdcPage,
 } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
 import { assetTypeFilterPreset, type AssetTypeFilterValue } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 
 /**
@@ -77,7 +78,7 @@ export function useEdcCatalogQuery () {
       counterPartyAddress: partner.counterPartyAddress,
       assetId,
     })
-    return result.success ? (catalogDatasets(result.data).find(dataset => dataset['@id'] === assetId) ?? null) : null
+    return result.success ? (catalogDatasets(result.data).find(dataset => edcResourceId(dataset) === assetId) ?? null) : null
   }
 
   return { queryCatalogPage, findCatalogDataset }

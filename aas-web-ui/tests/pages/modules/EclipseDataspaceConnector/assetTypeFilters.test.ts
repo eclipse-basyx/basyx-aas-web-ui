@@ -82,6 +82,7 @@ describe('assetTypeFilters', () => {
 
     expect(querySpec).toBeUndefined()
     expect(matches?.({ '@id': 'asset-PUSH-1' })).toBe(true)
+    expect(matches?.({ id: 'asset-PUSH-1' })).toBe(true) // Compacted catalog dataset
     expect(matches?.({ '@id': 'asset-1', 'displayName': 'Push data' })).toBe(true)
     expect(matches?.({ '@id': 'asset-1', 'edc:description': 'Data to push' })).toBe(true)
     expect(matches?.({
@@ -89,6 +90,11 @@ describe('assetTypeFilters', () => {
       'aas-referables:displayName': [{ 'aas-langstrings:language': 'en', 'aas-langstrings:text': 'Push' }],
     })).toBe(true)
     expect(matches?.({ '@id': 'asset-1', 'name': 'Push', 'displayName': 'Pull' })).toBe(false)
+  })
+
+  it('matches the ID the catalog shows: @id, else id', () => {
+    expect(isPushAsset({ '@id': 'asset-1', 'id': 'push-asset' })).toBe(false)
+    expect(isPushAsset({ '@id': ' ', 'id': 'push-asset' })).toBe(true)
   })
 
   it('finds assets created from the Push Asset template', () => {
