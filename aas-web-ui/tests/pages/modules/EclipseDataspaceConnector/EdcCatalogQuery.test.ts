@@ -77,4 +77,11 @@ describe('EdcCatalogQuery', () => {
       assetId: 'push-asset',
     })
   })
+
+  it('finds a dataset of a compacted catalog by its id', async () => {
+    mocks.requestCatalog.mockResolvedValue(catalogOf({ id: 'push-asset' }))
+    const { findCatalogDataset } = useEdcCatalogQuery()
+
+    await expect(findCatalogDataset('proxy-a', partner, 'push-asset')).resolves.toEqual({ id: 'push-asset' })
+  })
 })

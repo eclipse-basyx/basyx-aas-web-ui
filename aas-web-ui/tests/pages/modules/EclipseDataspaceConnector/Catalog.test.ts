@@ -82,7 +82,7 @@ function mountCatalog () {
         'v-list': slotStub,
         'v-sheet': slotStub,
         'v-select': selectStub,
-        'v-virtual-scroll': { props: ['items'], template: '<div><div v-for="item in items" :key="item[\'@id\']"><slot :item="item" /></div></div>' },
+        'v-virtual-scroll': { props: ['items'], template: '<div><div v-for="item in items" :key="item[\'@id\'] ?? item.id"><slot :item="item" /></div></div>' },
         'v-list-item': { emits: ['click'], template: '<div class="dataset" @click="$emit(\'click\')"><slot /></div>' },
         'v-list-item-title': { template: '<div class="title"><slot /></div>' },
         'v-list-item-subtitle': { template: '<div class="subtitle"><slot /></div>' },
@@ -115,8 +115,9 @@ function previewTitles (wrapper: VueWrapper<any>): string[] {
   return wrapper.findAll('.preview').map(preview => preview.attributes('data-title')!)
 }
 
-function catalogOf (partner: CatenaXPartner, ids: string[]) {
-  return { success: true, data: ids.map(id => ({ '@id': id, 'partner': partner.id })), hasMore: false }
+// A compacted catalog may name the ID of a dataset `id` instead of `@id`
+function catalogOf (partner: CatenaXPartner, ids: string[], idKey: '@id' | 'id' = '@id') {
+  return { success: true, data: ids.map(id => ({ [idKey]: id, partner: partner.id })), hasMore: false }
 }
 
 describe('Catalog', () => {
@@ -252,6 +253,16 @@ describe('Catalog', () => {
     expect(previewTitles(wrapper)).toEqual(['Catalog Dataset'])
   })
 
+  it('restores the Send Data dialog from the URL for a dataset of a compacted catalog', async () => {
+    mocks.queryCatalogPage.mockResolvedValue(catalogOf(partnerA, ['push-asset'], 'id'))
+    openSendDataDialog({ proxy: 'proxy-a', partner: 'partner-a', dataset: 'push-asset' })
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+
+    expect(mocks.dialog.open.value).toBe(true)
+    expect(previewTitles(wrapper)).toEqual(['Catalog Dataset'])
+  })
+
   it('closes a Send Data dialog from the URL that was opened for another EDC', async () => {
     mocks.queryCatalogPage.mockResolvedValue(catalogOf(partnerA, ['push-asset']))
     openSendDataDialog({ proxy: 'proxy-b', partner: 'partner-a', dataset: 'push-asset' })
@@ -279,6 +290,22 @@ describe('Catalog', () => {
     expect(previewTitles(wrapper)).toEqual(['Catalog Dataset', 'Fetched Data'])
     expect(wrapper.find('.preview[data-title="Fetched Data"]').text()).toBe('{"value":42}')
     expect(wrapper.find('button[data-text="Data Fetched"]').exists()).toBe(true)
+  })
+
+  it('lists, fetches and deselects a dataset of a compacted catalog by its id', async () => {
+    mocks.queryCatalogPage.mockResolvedValue(catalogOf(partnerA, ['asset-a1', 'asset-a2'], 'id'))
+    mocks.fetchData.mockResolvedValue({ success: true, data: { data: { value: 42 } } })
+    const { wrapper } = mountCatalog()
+    await flushPromises()
+    expect(datasetIds(wrapper)).toEqual(['asset-a1', 'asset-a2'])
+
+    await wrapper.find('.dataset').trigger('click')
+    await wrapper.find('button[data-text="Fetch Data"]').trigger('click')
+    await flushPromises()
+    expect(mocks.fetchData).toHaveBeenCalledWith('proxy-a', expect.objectContaining({ assetId: 'asset-a1' }))
+
+    await wrapper.find('.dataset').trigger('click')
+    expect(previewTitles(wrapper)).toEqual([])
   })
 
   it('drops fetched data of a dataset that is no longer selected', async () => {
