@@ -38,6 +38,7 @@ const descriptors = [
 
 // Reactive, so a test can switch the selected infrastructure of a mounted CatenaXplorer
 const mockState = await vi.hoisted(async () => (await import('vue')).reactive({
+  aasRegistryURL: 'https://registry.test',
   allowEditing: true,
   failureDetails: undefined as string | undefined,
   failureStatus: undefined as number | undefined,
@@ -141,7 +142,7 @@ vi.mock('@/store/InfrastructureStore', () => ({
   useInfrastructureStore: () => ({
     dispatchUpdateInfrastructure: vi.fn(),
     get getAASRegistryURL () {
-      return 'https://registry.test'
+      return mockState.aasRegistryURL
     },
     get getAASRepoURL () {
       return 'https://repository.test'
@@ -217,6 +218,7 @@ async function createWrapper (): Promise<VueWrapper> {
 describe('CatenaXplorer direct Submodel navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockState.aasRegistryURL = 'https://registry.test'
     mockState.allowEditing = true
     mockState.failureDetails = undefined
     mockState.failureStatus = undefined
@@ -328,6 +330,20 @@ describe('CatenaXplorer direct Submodel navigation', () => {
     await flushPromises()
 
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+
+  it('loads the descriptors once when switching to another direct infrastructure', async () => {
+    await createWrapper()
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+    mockState.selectedInfrastructure = {
+      id: 'catena-x-direct-2',
+      template: 'catena-x',
+      catenaX: { accessMode: 'direct' },
+    }
+    mockState.aasRegistryURL = 'https://registry-2.test'
+    await flushPromises()
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -422,10 +422,11 @@ SPDX-License-Identifier: MIT
     },
   )
 
-  // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset
+  // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset.
+  // The ID only in EDC mode: in direct mode the dtrUrl watcher reloads the descriptors.
   watch(
     [
-      () => selectedInfrastructure.value?.id,
+      () => isEdcAccessMode.value ? selectedInfrastructure.value?.id : undefined,
       edcProxyId,
       isEdcAccessMode,
     ],
