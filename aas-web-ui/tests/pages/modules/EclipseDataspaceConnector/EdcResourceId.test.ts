@@ -6,8 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { edcResourceId, isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
 
 describe('edcResourceId', () => {
-  it('returns the trimmed @id', () => {
-    expect(edcResourceId({ '@id': ' asset-1 ', 'id': 'asset-2' })).toBe('asset-1')
+  it('returns the @id unchanged', () => {
+    expect(edcResourceId({ '@id': ' asset-1 ', 'id': 'asset-2' })).toBe(' asset-1 ')
+  })
+
+  it('skips a blank @id', () => {
+    expect(edcResourceId({ '@id': ' ', 'id': 'asset-1' })).toBe('asset-1')
   })
 
   it('falls back to id of a compacted catalog dataset', () => {
