@@ -211,7 +211,8 @@ SPDX-License-Identifier: MIT
   const catenaXplorerLink = computed<RouteLocationRaw | undefined>(() => {
     const location = getModuleRouteLocation('CatenaXplorer')
     const partner = props.businessPartner
-    if (typeof location !== 'object' || !partner || !hasDigitalTwinRegistryType(props.dataset)
+    const dtrAssetId = datasetAssetId(props.dataset)
+    if (typeof location !== 'object' || !partner || !dtrAssetId || !hasDigitalTwinRegistryType(props.dataset)
       || getCatenaXAccessMode(infrastructureStore.getSelectedInfrastructure) !== 'edc') {
       return undefined
     }
@@ -221,7 +222,7 @@ SPDX-License-Identifier: MIT
         ...('query' in location ? location.query : {}),
         counterPartyId: partner.counterPartyId,
         counterPartyAddress: partner.counterPartyAddress,
-        dtrAssetId: props.dataset['@id'],
+        dtrAssetId,
       },
     }
   })
@@ -250,6 +251,11 @@ SPDX-License-Identifier: MIT
   })
 
   // Methods
+  // Compacted catalogs may name the asset ID `id` instead of `@id`, as the EDC BFF accepts
+  function datasetAssetId (dataset: any): string {
+    return [dataset?.['@id'], dataset?.id].map(id => typeof id === 'string' ? id.trim() : '').find(Boolean) ?? ''
+  }
+
   async function fetchCatalogDatasetData (): Promise<void> {
     const businessPartner = props.businessPartner
     const catalogDataset = props.dataset

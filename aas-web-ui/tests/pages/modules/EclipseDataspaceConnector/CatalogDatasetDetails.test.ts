@@ -82,6 +82,16 @@ describe('CatalogDatasetDetails', () => {
     })
   })
 
+  it('links a compacted Digital Twin Registry by its id', () => {
+    const button = catenaXplorerButton(mountDetails({ id: 'dtr-2', type: 'cx-taxo:DigitalTwinRegistry' }))
+
+    expect(button?.props('to')).toMatchObject({ query: { dtrAssetId: 'dtr-2' } })
+  })
+
+  it('hides the link for a Digital Twin Registry without an asset ID', () => {
+    expect(catenaXplorerButton(mountDetails({ ...dtrDataset, '@id': ' ' }))).toBeUndefined()
+  })
+
   it('links a Digital Twin Registry whose description mentions push to the CatenaXplorer', () => {
     const wrapper = mountDetails({ ...dtrDataset, description: 'Registry for push notifications' })
 
