@@ -365,17 +365,20 @@ describe('CatenaXplorer business partner from the URL', () => {
     expect(mockDeps.routerReplace).toHaveBeenCalledWith({ query: { other: 'kept' } })
   })
 
-  it('forgets the Digital Twin Registry of the linked partner when the infrastructure changes', async () => {
+  it.each([
+    ['another proxy', 'other-proxy'],
+    ['the same proxy', 'test-proxy'],
+  ])('forgets the Digital Twin Registry of the linked partner when the infrastructure changes to %s', async (_, proxyId) => {
     await createWrapper()
     mockRouteState.route.query = {}
     mockState.selectedInfrastructure = {
       id: 'other-edc',
       template: 'catena-x',
-      catenaX: { accessMode: 'edc', edc: { proxyId: 'other-proxy', defaultPartnerId: 'default', partners } },
+      catenaX: { accessMode: 'edc', edc: { proxyId, defaultPartnerId: 'default', partners } },
     }
     await flushPromises()
 
-    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith('other-proxy', expect.not.objectContaining({
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith(proxyId, expect.not.objectContaining({
       dtrAssetId: expect.anything(),
     }))
   })

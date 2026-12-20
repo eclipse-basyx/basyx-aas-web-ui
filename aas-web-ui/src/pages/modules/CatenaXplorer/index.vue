@@ -424,6 +424,7 @@ SPDX-License-Identifier: MIT
 
   watch(
     () => [
+      selectedInfrastructure.value?.id,
       edcProxyId.value,
       isEdcAccessMode.value,
     ],
