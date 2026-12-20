@@ -382,4 +382,16 @@ describe('CatenaXplorer business partner from the URL', () => {
       dtrAssetId: expect.anything(),
     }))
   })
+
+  it('keeps the Digital Twin Registry of the linked partner when the infrastructure is renamed', async () => {
+    await createWrapper()
+    mockRouteState.route.query = {}
+    // Saving replaces the infrastructure object
+    mockState.selectedInfrastructure = { ...mockState.selectedInfrastructure, name: 'Renamed' }
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith('test-proxy', expect.objectContaining({
+      dtrAssetId: 'dtr-2',
+    }))
+  })
 })

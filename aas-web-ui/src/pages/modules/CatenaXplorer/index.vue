@@ -422,11 +422,12 @@ SPDX-License-Identifier: MIT
     },
   )
 
+  // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset
   watch(
-    () => [
-      selectedInfrastructure.value?.id,
-      edcProxyId.value,
-      isEdcAccessMode.value,
+    [
+      () => selectedInfrastructure.value?.id,
+      edcProxyId,
+      isEdcAccessMode,
     ],
     () => {
       resetEdcSessionState()
