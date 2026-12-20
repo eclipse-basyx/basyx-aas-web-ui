@@ -96,6 +96,22 @@ describe('EDC BFF auth', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('cancels the body of a failed JWKS response, so that its connection closes', async () => {
+    const token = await createJwt(await createTestKeyPair('kid-1'), {})
+    const cancel = vi.fn()
+    // An identity provider that sends the status of an error, but never finishes its body
+    const fetchMock = vi.fn(async () => new Response(new ReadableStream({ cancel }), { status: 503 }))
+
+    await expect(validateJwt(
+      token,
+      { mode: 'jwt', jwksUrl: 'https://issuer.example.test/jwks-unfinished-body', requiredRoles: [] },
+      fetchMock as typeof fetch,
+    ))
+      .rejects
+      .toMatchObject({ status: 500, message: 'Could not fetch JWKS: 503' })
+    expect(cancel).toHaveBeenCalled()
+  })
+
   it('gives up fetching the JWKS after 10 seconds', async () => {
     const token = await createJwt(await createTestKeyPair('kid-1'), {})
     // An identity provider that doesn't answer

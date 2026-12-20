@@ -180,6 +180,8 @@ async function fetchJwks (jwksUrl: string, fetchFn: typeof fetch): Promise<JsonW
   try {
     const response = await fetchFn(jwksUrl, { signal: controller.signal })
     if (!response.ok) {
+      // The timeout is cleared below, so only cancelling the unread body closes the connection
+      await response.body?.cancel()
       throw createAuthError(`Could not fetch JWKS: ${response.status}`, 500)
     }
 
