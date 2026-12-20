@@ -397,6 +397,7 @@ SPDX-License-Identifier: MIT
   watch(
     [
       () => selectedInfrastructure.value?.id,
+      dtrUrl,
       isEdcAccessMode,
       () => infrastructureStore.getAASRepoURL,
       () => infrastructureStore.getSubmodelRepoURL,
