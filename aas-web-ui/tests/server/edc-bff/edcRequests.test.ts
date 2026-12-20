@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import type { DspParams } from '../../../server/edc-bff/edcRequests'
 import type { EdcCatalogRequest } from '../../../server/edc-bff/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -20,6 +21,8 @@ import {
   forwardToEdc,
   parseSubprotocolBody,
   pushData,
+  requestCatalog,
+  resolveDspParams,
 } from '../../../server/edc-bff/edcRequests'
 import { createProxyConfig } from '../../helpers/edcBff'
 
@@ -1292,6 +1295,258 @@ describe('EDC BFF request helpers', () => {
       .rejects
       .toThrow('counterPartyAddress is required for EDC data push')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('EDC BFF DSP version lookup', () => {
+  const partnerWellKnown = 'https://counterparty-dsp.test/api/v1/dsp/.well-known/dspace-version'
+  const ownWellKnown = 'https://consumer-dsp.test/api/v1/dsp/.well-known/dspace-version'
+  const tractusx012Versions = {
+    protocolVersions: [
+      { version: 'v0.8', path: '/', binding: 'HTTPS' },
+      { version: '2025-1', path: '/2025-1', binding: 'HTTPS' },
+    ],
+  }
+  // tractusx-edc 0.10 lists no binding
+  const tractusx010Versions = {
+    protocolVersions: [{ version: 'v0.8', path: '/' }, { version: '2024/1', path: '/2024/1' }],
+  }
+  const tractusx011Versions = {
+    protocolVersions: [
+      { version: 'v0.8', path: '/', binding: 'HTTPS' },
+      { version: '2025-1', path: '/2025-1', binding: 'HTTPS' },
+      { version: '2024/1', path: '/2024/1', binding: 'HTTPS' },
+    ],
+  }
+  const dsp2024OnlyVersions = { protocolVersions: [{ version: '2024/1', path: '/2024/1', binding: 'HTTPS' }] }
+
+  /** A fetch that serves the given well-known responses and answers 404 to everything else */
+  function wellKnownFetch (responses: Record<string, unknown>) {
+    return vi.fn(async (url: string | URL | Request) => {
+      const body = responses[String(url)]
+      return body === undefined ? new Response('Not found', { status: 404 }) : Response.json(body)
+    })
+  }
+
+  it('picks the newest DSP version the partner lists, with its path and protocol', async () => {
+    const fetchMock = wellKnownFetch({ [`${partnerWellKnown}?tenant=a`]: tractusx011Versions })
+
+    await expect(resolveDspParams(createProxyConfig(), ' https://counterparty-dsp.test/api/v1/dsp/?tenant=a ', fetchMock))
+      .resolves
+      .toEqual({
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a',
+        protocol: 'dataspace-protocol-http:2025-1',
+      })
+    expect(fetchMock).toHaveBeenCalledWith(`${partnerWellKnown}?tenant=a`, expect.objectContaining({ redirect: 'error' }))
+  })
+
+  it('prefers DSP v0.8 to 2024/1 and takes 2024/1 only as the last common version', async () => {
+    // tractusx-edc 0.10 can't read the tokens of 0.11 in DSP 2024/1
+    const proxy = { ...createProxyConfig(), dspEndpoint: 'https://consumer-dsp.test/api/v1/dsp' }
+    const v08 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp', protocol: 'dataspace-protocol-http' }
+    const dsp2024 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2024/1', protocol: 'dataspace-protocol-http:2024/1' }
+
+    for (const [partner, own, expected] of [
+      [tractusx010Versions, tractusx011Versions, v08],
+      [tractusx011Versions, tractusx010Versions, v08],
+      [dsp2024OnlyVersions, tractusx011Versions, dsp2024],
+    ] as const) {
+      const fetchMock = wellKnownFetch({ [partnerWellKnown]: partner, [ownWellKnown]: own })
+      await expect(resolveDspParams({ ...proxy }, 'https://counterparty-dsp.test/api/v1/dsp', fetchMock)).resolves.toEqual(expected)
+    }
+  })
+
+  it('picks the newest DSP version the own connector speaks as well', async () => {
+    const proxy = { ...createProxyConfig(), dspEndpoint: 'https://consumer-dsp.test/api/v1/dsp' }
+    const fetchMock = wellKnownFetch({ [partnerWellKnown]: tractusx012Versions, [ownWellKnown]: tractusx010Versions })
+
+    await expect(resolveDspParams(proxy, 'https://counterparty-dsp.test/api/v1/dsp', fetchMock)).resolves.toEqual({
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+      protocol: 'dataspace-protocol-http',
+    })
+  })
+
+  it('looks for the versions above a versioned DSP address', async () => {
+    const fetchMock = wellKnownFetch({ [partnerWellKnown]: tractusx012Versions })
+
+    for (const address of ['https://counterparty-dsp.test/api/v1/dsp/2025-1', 'https://counterparty-dsp.test/api/v1/dsp/v0.8']) {
+      await expect(resolveDspParams(createProxyConfig(), address, fetchMock)).resolves.toEqual({
+        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1',
+        protocol: 'dataspace-protocol-http:2025-1',
+      })
+    }
+    // Only the address itself and the allowed address above it: `/api/v1` is off the allowlist
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual([
+      'https://counterparty-dsp.test/api/v1/dsp/2025-1/.well-known/dspace-version',
+      partnerWellKnown,
+      'https://counterparty-dsp.test/api/v1/dsp/v0.8/.well-known/dspace-version',
+      partnerWellKnown,
+    ])
+  })
+
+  it('takes a version path the partner does not list for one above its DSP address', async () => {
+    const fetchMock = wellKnownFetch({ [partnerWellKnown]: { protocolVersions: [{ version: 'v0.8', path: '/' }] } })
+
+    for (const versionPath of ['/2025-1', '/2024/1']) {
+      await expect(resolveDspParams(createProxyConfig(), `https://counterparty-dsp.test/api/v1/dsp${versionPath}`, fetchMock))
+        .resolves
+        .toEqual({ counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp', protocol: 'dataspace-protocol-http' })
+    }
+  })
+
+  it('picks no DSP version without usable versions of the partner', async () => {
+    const ownOnlyProxy = { ...createProxyConfig(), dspEndpoint: 'https://consumer-dsp.test/api/v1/dsp' }
+
+    for (const [proxy, fetchMock] of [
+      [createProxyConfig(), wellKnownFetch({})],
+      [createProxyConfig(), vi.fn(async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }))],
+      [createProxyConfig(), wellKnownFetch({ [partnerWellKnown]: { protocolVersions: [{ version: '2025-1', path: '/2025-1', binding: 'WSS' }] } })],
+      [createProxyConfig(), wellKnownFetch({ [partnerWellKnown]: { protocolVersions: [{ version: '2025-1', path: '/../../x' }] } })],
+      [ownOnlyProxy, wellKnownFetch({ [partnerWellKnown]: { protocolVersions: [{ version: '2025-1', path: '/2025-1' }] }, [ownWellKnown]: tractusx010Versions })],
+    ] as const) {
+      await expect(resolveDspParams(proxy, 'https://counterparty-dsp.test/api/v1/dsp', fetchMock)).resolves.toBeUndefined()
+    }
+  })
+
+  it('stops looking when the partner cannot be reached and caches the result per proxy', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const proxy = createProxyConfig()
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+
+    try {
+      for (let request = 0; request < 2; request++) {
+        await expect(resolveDspParams(proxy, 'https://counterparty-dsp.test/api/v1/dsp/2025-1', fetchMock)).resolves.toBeUndefined()
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledTimes(1)
+
+      // A new proxy config has a cache of its own
+      await resolveDspParams(createProxyConfig(), 'https://counterparty-dsp.test/api/v1/dsp/2025-1', fetchMock)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  /** A fetch without well-known endpoints, whose EDC answers the catalog request in the given protocols only */
+  function catalogFetch (answeredProtocols: string[], failure = 'No provider dispatcher registered for protocol') {
+    const catalogRequests: DspParams[] = []
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url).endsWith('/management/v3/catalog/request')) {
+        return new Response('Not found', { status: 404 })
+      }
+      const { counterPartyAddress, protocol } = JSON.parse(String(init?.body))
+      catalogRequests.push({ counterPartyAddress, protocol })
+      return answeredProtocols.includes(protocol)
+        ? Response.json({ '@type': 'dcat:Catalog' })
+        : Response.json([{ message: `${failure}: ${protocol}`, type: 'BadGateway' }], { status: 502 })
+    })
+    return { fetchMock, catalogRequests }
+  }
+  const catalogBody = (dsp: DspParams) => buildCatalogRequestBody(createProxyConfig(), { counterPartyId: 'TEST_COUNTERPARTY_ID', counterPartyAddress: dsp.counterPartyAddress }, dsp)
+  const dsp2025 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a', protocol: 'dataspace-protocol-http:2025-1' }
+  const dsp08 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp?tenant=a', protocol: 'dataspace-protocol-http' }
+
+  it('asks a partner with unknown DSP versions in DSP 2025-1 and then in v0.8, and keeps the one that answered', async () => {
+    const proxy = createProxyConfig()
+    const { fetchMock, catalogRequests } = catalogFetch(['dataspace-protocol-http'])
+
+    for (let request = 0; request < 2; request++) {
+      const { response, dsp } = await requestCatalog(proxy, 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a', catalogBody, fetchMock as typeof fetch)
+      expect(response.status).toBe(200)
+      expect(dsp).toEqual(dsp08)
+    }
+    // DSP 2024/1 isn't tried, and the second request goes to v0.8 at once
+    expect(catalogRequests).toEqual([dsp2025, dsp08, dsp08])
+  })
+
+  it('returns the last failed catalog response if no fallback DSP version answers', async () => {
+    // The partner doesn't serve the path of the version, as tractusx-edc 0.10 for DSP 2025-1
+    const { fetchMock, catalogRequests } = catalogFetch([], '<html><title>Error 404 Not Found</title></html>')
+
+    const { response, dsp } = await requestCatalog(createProxyConfig(), 'https://counterparty-dsp.test/api/v1/dsp?tenant=a', catalogBody, fetchMock as typeof fetch)
+    expect(response.status).toBe(502)
+    expect(dsp).toEqual(dsp08)
+    expect(catalogRequests).toEqual([dsp2025, dsp08])
+  })
+
+  it.each([
+    ['a missing credential', 'Unable to obtain credentials: Empty optional'],
+    ['an unreachable partner', 'org.eclipse.edc.http.spi.EdcHttpClientException: partner.test: Name does not resolve'],
+    ['a DSP error of the partner', '{"@type":"CatalogError","code":"401","reason":["Unauthorized"]}'],
+  ])('does not ask in another DSP version after %s', async (_name, failure) => {
+    const { fetchMock, catalogRequests } = catalogFetch([], failure)
+
+    const { response, dsp } = await requestCatalog(createProxyConfig(), 'https://counterparty-dsp.test/api/v1/dsp?tenant=a', catalogBody, fetchMock as typeof fetch)
+    expect(response.status).toBe(502)
+    expect(dsp).toEqual(dsp2025)
+    expect(catalogRequests).toEqual([dsp2025])
+  })
+
+  it('does not ask in another DSP version if the own EDC cannot be reached', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/management/v3/catalog/request')) {
+        throw new TypeError('fetch failed')
+      }
+      return new Response('Not found', { status: 404 })
+    })
+
+    try {
+      const { response } = await requestCatalog(createProxyConfig(), 'https://counterparty-dsp.test/api/v1/dsp', catalogBody, fetchMock as typeof fetch)
+      expect(response.status).toBe(500)
+      expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith('/management/v3/catalog/request'))).toHaveLength(1)
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('asks a partner with known DSP versions in the picked one only', async () => {
+    const { fetchMock, catalogRequests } = catalogFetch([])
+    const fetchWithVersions = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
+      String(url) === `${partnerWellKnown}?tenant=a` ? Response.json(tractusx012Versions) : fetchMock(url, init))
+
+    const { response } = await requestCatalog(createProxyConfig(), 'https://counterparty-dsp.test/api/v1/dsp?tenant=a', catalogBody, fetchWithVersions as typeof fetch)
+    expect(response.status).toBe(502)
+    expect(catalogRequests).toEqual([dsp2025])
+  })
+
+  it('negotiates with a DSP 2024/1 partner, whose catalog names the participant as node', async () => {
+    const requests: Record<string, unknown> = {}
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlString = String(url)
+      if (urlString === partnerWellKnown) {
+        return Response.json(dsp2024OnlyVersions)
+      }
+      if (urlString.endsWith('/management/v3/catalog/request') || urlString.endsWith('/management/v3/edrs')) {
+        requests[urlString] = JSON.parse(String(init?.body))
+      }
+      if (urlString.endsWith('/management/v3/catalog/request')) {
+        return Response.json({
+          'dspace:participantId': { '@id': 'TEST_PARTICIPANT_ID' },
+          'dcat:dataset': {
+            '@id': 'dtr-asset',
+            'odrl:hasPolicy': { '@id': 'offer-1', '@type': 'odrl:Offer', 'odrl:permission': [] },
+          },
+        })
+      }
+      // Ends the transfer after the negotiation was requested
+      return Response.json({ error: 'stop' }, { status: 500 })
+    })
+
+    await expect(fetchDtrShellDescriptors(createProxyConfig(), {
+      counterPartyId: 'TEST_PARTICIPANT_ID',
+      counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+    }, { fetchFn: fetchMock as typeof fetch, pollingIntervalMs: 0 })).rejects.toThrow()
+
+    const dsp = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2024/1', protocol: 'dataspace-protocol-http:2024/1' }
+    expect(requests['https://consumer-edc.test/management/v3/catalog/request']).toMatchObject(dsp)
+    expect(requests['https://consumer-edc.test/management/v3/edrs']).toMatchObject({
+      ...dsp,
+      policy: { [`${odrlNamespace}assigner`]: { '@id': 'TEST_PARTICIPANT_ID' } },
+    })
   })
 })
 

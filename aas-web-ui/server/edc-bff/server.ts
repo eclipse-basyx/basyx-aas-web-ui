@@ -39,6 +39,7 @@ import {
   fetchSubmodel,
   forwardToEdc,
   pushData,
+  requestCatalog,
 } from './edcRequests.js'
 import { createHttpError } from './httpErrors.js'
 
@@ -402,12 +403,7 @@ async function handleCatalogRequest (
 ): Promise<void> {
   assertProxyConfigured(proxy)
   const body = await readJsonBody<EdcCatalogRequest>(request)
-  const edcResponse = await forwardToEdc(
-    proxy,
-    'POST',
-    '/v3/catalog/request',
-    buildCatalogRequestBody(proxy, body),
-  )
+  const { response: edcResponse } = await requestCatalog(proxy, body.counterPartyAddress, dsp => buildCatalogRequestBody(proxy, body, dsp))
   writeEdcResponse(response, proxy, edcResponse)
 }
 
