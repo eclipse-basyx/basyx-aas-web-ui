@@ -642,6 +642,25 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual(descriptors)
   })
 
+  it('reuses the data transfer when the partner address is saved with another spelling', async () => {
+    mockDeps.fetchDtrShellDescriptors.mockResolvedValue({
+      data: { result: descriptors, paging_metadata: { cursor: 'page-2' } },
+      edc: { transferProcessId: 'transfer-1' },
+    })
+    const wrapper = await createWrapper()
+    const infrastructure = edcInfrastructure('one')
+    infrastructure.catenaX.edc.partners[0].counterPartyAddress += '/'
+    await switchInfrastructure(infrastructure)
+    wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).vm.$emit('load-more')
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-one', expect.objectContaining({
+      cursor: 'page-2',
+      transferProcessId: 'transfer-1',
+    }))
+  })
+
   it('keeps a partner address entered without an ID when the infrastructure is saved', async () => {
     const wrapper = await createWrapper()
     const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })

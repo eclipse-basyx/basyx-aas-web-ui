@@ -220,6 +220,7 @@ SPDX-License-Identifier: MIT
   import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
   import { isSubmodelPayload } from '@/utils/AAS/SubmodelUtils'
   import {
+    canonicalizeCatenaXPartnerAddress,
     getCatenaXPartnerKey,
     mergeCatenaXPartners,
     normalizeCatenaXPartners,
@@ -987,7 +988,7 @@ SPDX-License-Identifier: MIT
     return JSON.stringify([
       edcProxyId.value,
       edcCounterPartyId.value.trim(),
-      counterPartyAddress.trim(),
+      canonicalizeCatenaXPartnerAddress(counterPartyAddress),
       assetId.trim(),
     ])
   }
@@ -1070,7 +1071,7 @@ SPDX-License-Identifier: MIT
     // An unknown partner is used like one entered by hand
     selectedEdcPartnerId.value = knownPartner?.id ?? ''
     edcCounterPartyId.value = counterPartyId
-    // Data transfers are remembered by address, so use the configured spelling
+    // The configured spelling, which the partner sync sets as well
     edcCounterPartyAddress.value = knownPartner?.counterPartyAddress ?? counterPartyAddress
     edcDtrAssetId.value = dtrAssetId
     linkedEdcPartner.value = ['', '', '']
