@@ -49,13 +49,24 @@ SPDX-License-Identifier: MIT
               <EdcTemplatePlaceholderFields
                 v-if="activeTemplate"
                 v-model="placeholderValues"
-                :append-attribute="oauth2Placeholders.length > 0 ? '@id' : undefined"
+                :append-attributes="appendAttributes"
                 :class="fromTemplate ? 'mt-4' : ''"
                 :placeholders="fieldPlaceholders"
               >
-                <!-- Next to the field of the Asset ID, aligned with the field above its hint -->
-                <template #append>
-                  <EdcAssetSettingsButton v-model="oauth2Drawer" :configured="hasEdcAssetOAuth2(oauth2)" />
+                <template #append="{ placeholder }">
+                  <!-- Next to the field of the Asset ID, aligned with the field above its hint -->
+                  <EdcAssetSettingsButton
+                    v-if="placeholder.attribute === '@id'"
+                    v-model="oauth2Drawer"
+                    :configured="hasEdcAssetOAuth2(oauth2)"
+                  />
+
+                  <!-- Next to the endpoint field of the Digital Twin Registry or Submodel Service -->
+                  <SelectInfrastructureEndpointDialog
+                    v-else-if="infrastructureEndpointKey"
+                    :endpoint-key="infrastructureEndpointKey"
+                    @select="url => placeholderValues = { ...placeholderValues, [placeholder.label]: url }"
+                  />
                 </template>
               </EdcTemplatePlaceholderFields>
 
@@ -99,8 +110,10 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
+  import type { InfrastructureEndpointFieldKey } from '@/utils/InfrastructureUtils'
   import { type CatenaXEdcAsset, useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
   import { DEFAULT_EDC_PROXY_ID } from '@/composables/SelectedEdcConfig'
+  import SelectInfrastructureEndpointDialog from '@/pages/modules/EclipseDataspaceConnector/components/Assets/Dialogs/SelectInfrastructureEndpointDialog.vue'
   import EdcAssetOAuth2Fields from '@/pages/modules/EclipseDataspaceConnector/components/Assets/EdcAssetOAuth2Fields.vue'
   import EdcAssetSettingsButton from '@/pages/modules/EclipseDataspaceConnector/components/Assets/EdcAssetSettingsButton.vue'
   import EdcAssetSettingsDrawer from '@/pages/modules/EclipseDataspaceConnector/components/Assets/EdcAssetSettingsDrawer.vue'
@@ -135,6 +148,12 @@ SPDX-License-Identifier: MIT
 
   // Template attributes the user must fill in before an asset can be created
   const MANDATORY_ATTRIBUTES = new Set(['@id', 'baseUrl'])
+
+  // Endpoint of the Catena-X infrastructures offered for the `baseUrl`, by template
+  const INFRASTRUCTURE_ENDPOINT_KEYS: Partial<Record<string, InfrastructureEndpointFieldKey>> = {
+    digitalTwinRegistry: 'DigitalTwinRegistry',
+    submodelService: 'SubmodelService',
+  }
 
   const assetTemplates: EdcTemplate<'default' | 'digitalTwinRegistry' | 'submodelService' | 'pushAsset'>[] = [
     {
@@ -188,6 +207,14 @@ SPDX-License-Identifier: MIT
   // Computed properties
   const oauth2Placeholders = computed(() => placeholders.value.filter(p => p.attribute.startsWith('oauth2:')))
   const fieldPlaceholders = computed(() => placeholders.value.filter(p => !p.attribute.startsWith('oauth2:')))
+
+  const infrastructureEndpointKey = computed(() => INFRASTRUCTURE_ENDPOINT_KEYS[selectedTemplate.value])
+
+  // Attributes whose fields have a button: the OAuth2 drawer and the selection of an infrastructure endpoint
+  const appendAttributes = computed(() => [
+    ...(oauth2Placeholders.value.length > 0 ? ['@id'] : []),
+    ...(infrastructureEndpointKey.value ? ['baseUrl'] : []),
+  ])
 
   // Values of the placeholder fields and the OAuth2 drawer by label
   const filledPlaceholderValues = computed<Record<string, string>>(() => ({

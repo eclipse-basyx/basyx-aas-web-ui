@@ -21,8 +21,8 @@ SPDX-License-Identifier: MIT
       variant="outlined"
       @update:model-value="value => setValue(placeholder.label, value)"
     >
-      <template v-if="appendAttribute && placeholder.attribute === appendAttribute" #append>
-        <slot name="append" />
+      <template v-if="appendAttributes?.includes(placeholder.attribute)" #append>
+        <slot name="append" :placeholder="placeholder" />
       </template>
     </v-text-field>
   </div>
@@ -34,7 +34,7 @@ SPDX-License-Identifier: MIT
   defineProps<{
     placeholders: (TemplatePlaceholder & { mandatory?: boolean })[] // Marked with `*` if mandatory, required unless `mandatory: false`
     disabled?: boolean
-    appendAttribute?: string // Attribute of the placeholder whose field shows the append slot, e.g. `@id`
+    appendAttributes?: string[] // Attributes of the placeholders whose fields show the append slot, e.g. `@id`
   }>()
 
   // Data
