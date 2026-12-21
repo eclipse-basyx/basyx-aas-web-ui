@@ -40,6 +40,7 @@ import {
   forwardToEdc,
   pushData,
   requestCatalog,
+  transferFetch,
 } from './edcRequests.js'
 import { createHttpError } from './httpErrors.js'
 
@@ -209,7 +210,7 @@ async function handleRequest (
   }
 
   if (route.action === 'catalog/request' && request.method === 'POST') {
-    await handleCatalogRequest(request, response, proxy)
+    await handleCatalogRequest(request, response, proxy, clientGone)
     return
   }
 
@@ -396,14 +397,21 @@ async function handleDiscoveryRequest (
   throw createHttpError('Unsupported connector discovery mode', 400)
 }
 
+/** Requests the catalog of a partner. The DSP version lookup and the request stop when the client is gone (`clientGone`). */
 async function handleCatalogRequest (
   request: IncomingMessage,
   response: ServerResponse,
   proxy: EdcProxyConfig,
+  clientGone: AbortSignal,
 ): Promise<void> {
   assertProxyConfigured(proxy)
   const body = await readJsonBody<EdcCatalogRequest>(request)
-  const { response: edcResponse } = await requestCatalog(proxy, body.counterPartyAddress, buildCatalogRequestBody(proxy, body))
+  const { response: edcResponse } = await requestCatalog(
+    proxy,
+    body.counterPartyAddress,
+    buildCatalogRequestBody(proxy, body),
+    transferFetch({ signal: clientGone }),
+  )
   writeEdcResponse(response, proxy, edcResponse)
 }
 

@@ -1720,10 +1720,10 @@ function delay (durationMs: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * The fetch of a data transfer. Once the signal of the transfer is aborted, it sends nothing more, e.g. no push
+ * The fetch of a data transfer or catalog request. Once its signal is aborted, it sends nothing more, e.g. no push
  * to the data plane after the client is gone, and it aborts the requests still running.
  */
-function transferFetch (options: EdcTransferOptions): typeof fetch {
+export function transferFetch (options: EdcTransferOptions): typeof fetch {
   const fetchFn = options.fetchFn ?? fetch
   const { signal } = options
   if (!signal) {

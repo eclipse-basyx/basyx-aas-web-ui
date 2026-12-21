@@ -702,6 +702,43 @@ describe('EDC BFF server', () => {
     expect(upstream.requests).toEqual([])
   })
 
+  it('cancels the DSP version lookup and requests no catalog when the client closes the connection', async () => {
+    const requests: Array<string | undefined> = []
+    let lookupClosed = false
+    upstreamServer = createHttpServer((request, response) => {
+      requests.push(request.url)
+      if (request.url === dspVersionUrl) {
+        response.once('close', () => {
+          lookupClosed = true
+        })
+        return // Never answered: only the BFF ends the lookup
+      }
+      response.end()
+    })
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
+    const upstreamAddress = upstreamServer.address()
+    const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
+    const baseUrl = await startBffServer(upstreamPort, [partnerDspAddress(upstreamPort)], { allowInsecureCounterPartyAddresses: true })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const client = new AbortController()
+
+    const catalog = fetch(`${baseUrl}/catalog/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ counterPartyId: 'TEST_PARTICIPANT_ID', counterPartyAddress: partnerDspAddress(upstreamPort) }),
+      signal: client.signal,
+    })
+    await vi.waitFor(() => expect(requests).toEqual([dspVersionUrl]))
+    client.abort()
+    await expect(catalog).rejects.toMatchObject({ name: 'AbortError' })
+
+    await vi.waitFor(() => expect(lookupClosed).toBe(true))
+    // Logged once the BFF has stopped the request, so nothing can follow
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('the client closed the connection')))
+    expect(requests).toEqual([dspVersionUrl])
+    warn.mockRestore()
+  })
+
   it('rejects management writes without a bearer token in JWT auth mode', async () => {
     const upstream = await startUpstreamServer(() => undefined)
     const baseUrl = await startBffServer(upstream.port, [], {

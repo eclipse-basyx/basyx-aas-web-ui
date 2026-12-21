@@ -389,7 +389,8 @@ adds a contract agreement.
 
 When the client closes the connection before the answer, e.g. because a proxy timed out, the BFF stops the transfer:
 it polls no more and sends nothing more to the EDC or the data plane. A push that was already posted to the data plane
-may still reach the partner, so the UI says so when a push gets no answer.
+may still reach the partner, so the UI says so when a push gets no answer. A catalog request stops the same way, with
+its lookup of the partner's DSP versions.
 
 The asset type filters *Push Asset*, *Digital Product Passport*, *Asset Administration Shell* and *Submodel* have no
 `querySpec`, so the UI evaluates them in the browser: it requests the Assets or the partner's catalog in up to 10
