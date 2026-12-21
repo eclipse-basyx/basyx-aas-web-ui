@@ -82,6 +82,12 @@ photos in `aas-web-ui/src/assets/Contributors` show the contributors named on
 the About page. Both are used with permission and are not under the MIT License,
 see [LicenseRef-UsedWithPermission](LICENSES/LicenseRef-UsedWithPermission.txt).
 
+The funding logo in `aas-web-ui/src/assets/Funding` combines the emblem of the
+European Union with the logo of the German Federal Ministry for Economic
+Affairs and Energy. It states the funding of the Railway-X project and is not
+under the MIT License, see
+[LicenseRef-FundingLogo](LICENSES/LicenseRef-FundingLogo.txt).
+
 ### Runtime dependencies
 
 The Web UI bundles the following npm packages and the packages they depend on.

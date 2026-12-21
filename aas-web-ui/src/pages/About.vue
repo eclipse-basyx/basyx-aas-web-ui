@@ -60,6 +60,23 @@ SPDX-License-Identifier: MIT
 
     <br><br>
 
+    <h2>Funding</h2>
+    <br>
+
+    <p>
+      The Eclipse Dataspace Connector module and the Railway Fire Protection visualization were developed in the
+      Railway-X project. Funded by the European Union – NextGenerationEU.
+    </p>
+
+    <v-img
+      alt="Funded by the European Union – NextGenerationEU. Supported by: Federal Ministry for Economic Affairs and Energy on the basis of a decision by the German Bundestag"
+      class="mt-5"
+      max-width="300"
+      :src="FundingLogo"
+    />
+
+    <br><br>
+
     <h2>Important Links</h2>
     <br>
 
@@ -208,6 +225,7 @@ SPDX-License-Identifier: MIT
   import Fried from '@/assets/Contributors/Fried.jpg'
   import Schnicke from '@/assets/Contributors/Schnicke.jpg'
   import Zielstorff from '@/assets/Contributors/Zielstorff.jpg'
+  import FundingLogo from '@/assets/Funding/BMWE_NextGenerationEU.png'
   import { useNavigationStore } from '@/store/NavigationStore'
 
   const navigationStore = useNavigationStore()
