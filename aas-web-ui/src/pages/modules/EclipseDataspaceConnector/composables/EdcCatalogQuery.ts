@@ -42,7 +42,7 @@ export function useEdcCatalogQuery () {
     return async querySpec => {
       const result = await requestCatalog(proxyId, {
         counterPartyId: partner.counterPartyId,
-        // The BFF defaults to DSP 2025-1 and adds its version path to the address
+        // The BFF picks the DSP version from the partner's /.well-known/dspace-version and adds its path to the address
         counterPartyAddress: partner.counterPartyAddress,
         querySpec: catalogQuerySpec(querySpec),
       })

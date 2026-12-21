@@ -339,7 +339,7 @@ The BFF reads environment variables. Variables named `CX_EDC_DEFAULT_*` configur
 | `CX_EDC_DEFAULT_API_KEY` | `apiKey` | | Server-side EDC Management API key. Required. |
 | `CX_EDC_DEFAULT_API_KEY_HEADER` | `apiKeyHeader` | `X-Api-Key` | API key header. |
 | `CX_EDC_DEFAULT_PARTICIPANT_ID` | `participantId` | | Own participant ID, shown in the status. |
-| `CX_EDC_DEFAULT_DSP_ENDPOINT` | `dspEndpoint` | | Own DSP endpoint metadata. |
+| `CX_EDC_DEFAULT_DSP_ENDPOINT` | `dspEndpoint` | | Own DSP endpoint. The BFF reads its DSP versions to pick one the own connector speaks, see [9. Supported Tractus-X EDC Versions](#9-supported-tractus-x-edc-versions). |
 | `CX_EDC_DEFAULT_DATA_PLANE_PROXY_URL` | `dataPlaneProxyUrl` | | Data plane proxy metadata for later phases. |
 
 ### Access of the default proxy
@@ -389,7 +389,8 @@ adds a contract agreement.
 
 When the client closes the connection before the answer, e.g. because a proxy timed out, the BFF stops the transfer:
 it polls no more and sends nothing more to the EDC or the data plane. A push that was already posted to the data plane
-may still reach the partner, so the UI says so when a push gets no answer.
+may still reach the partner, so the UI says so when a push gets no answer. A catalog request stops the same way, with
+its lookup of the partner's DSP versions.
 
 The asset type filters *Push Asset*, *Digital Product Passport*, *Asset Administration Shell* and *Submodel* have no
 `querySpec`, so the UI evaluates them in the browser: it requests the Assets or the partner's catalog in up to 10
@@ -584,12 +585,37 @@ branches of [tractusx-edc](https://github.com/eclipse-tractusx/tractusx-edc).
 Older versions miss parts of the connector discovery, and versions before 0.11 do not support DSP 2025-1 or the
 Catena-X 2025/9 policy context the policy templates use.
 
-**Partner connectors** have to support DSP 2025-1 as well, i.e. tractusx-edc 0.11 or later (0.12.3 or later is
-recommended, as it fixes a security issue). The BFF sends all catalog and contract requests with
-`dataspace-protocol-http:2025-1` and adds the version path `/2025-1` to the path of a partner's DSP address, e.g.
-`https://partner.test/api/v1/dsp?tenant=a` becomes `https://partner.test/api/v1/dsp/2025-1?tenant=a`. Partners that
-only speak DSP 0.8 can't be reached. Between 0.12.x and 0.13.0 the request bodies of all endpoints
-above are the same, and the policy validation for `/v3/policydefinitions` is unchanged.
+**Partner connectors** are asked which DSP versions they speak. Before a catalog or contract request, the BFF reads
+`/.well-known/dspace-version` below the partner's DSP address (DSP 2025-1, Exposure of Versions), e.g.
+`https://partner.test/api/v1/dsp/.well-known/dspace-version`, and picks the newest version that the own connector
+lists at its `dspEndpoint` as well, with 2024/1 below 0.8 (see below). It sends the requests to the version's path with its protocol, e.g.
+`https://partner.test/api/v1/dsp/2025-1` with `dataspace-protocol-http:2025-1`, or
+`https://partner.test/api/v1/dsp` with `dataspace-protocol-http` for DSP 0.8.
+
+- The lookup goes through `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`, ends after `CX_EDC_REQUEST_TIMEOUT_MS` and
+  doesn't follow redirects.
+- A partner address with a version path, e.g. `…/api/v1/dsp/2025-1` or `…/api/v1/dsp/v0.8`, works as well: the BFF
+  looks for the versions up to two path segments above it.
+- Without `dspEndpoint`, or if the own connector doesn't answer, every version of the partner counts.
+- Without a usable answer of the partner, the BFF tries DSP 2025-1 and, if the catalog request fails, DSP 0.8. For
+  2025-1 it adds `/2025-1` to the path of the address, e.g. `https://partner.test/api/v1/dsp?tenant=a` becomes
+  `https://partner.test/api/v1/dsp/2025-1?tenant=a`; for 0.8 it takes the address as it is. A version path at the end
+  of the address (`/2025-1`, `/2024/1` or `/v0.8`) is removed first, and a version whose address is then off the
+  allowlist isn't tried, so allow the address without version path. DSP 2024/1 isn't tried, as tractusx-edc speaks it
+  only next to 0.8. The version that answered is used for the contract request and kept like a listed one. Only a
+  failure that shows the version isn't spoken leads to 0.8: the own EDC has no dispatcher for it (`No provider
+  dispatcher registered for protocol`), or the partner answers `404 Not Found`. Other failures, e.g. a missing
+  credential, an unreachable partner or a DSP error, are returned at once.
+- The answers are cached per proxy for 10 minutes, a failed lookup for 1 minute.
+
+The BFF prefers DSP 0.8 to 2024/1 and takes 2024/1 only if it is the one version both connectors list: tractusx-edc
+0.10 lists DSP 0.8 and 2024/1, but can't read the tokens of 0.11 in DSP 2024/1 (`Invalid JWS header`), so a consumer
+EDC on 0.11 reaches partners on 0.10 with DSP 0.8, and connectors on 0.10 reach each other with DSP 0.8 as well.
+A consumer EDC on 0.13.0 reads the catalog of a partner on 0.10 with DSP 0.8, but its contract negotiations end in
+`TERMINATED`: it rejects the agreement of 0.10, which carries `odrl:assigner` and `odrl:assignee` without `@id`.
+
+Between 0.12.x and 0.13.0 the request bodies of all endpoints above
+are the same, and the policy validation for `/v3/policydefinitions` is unchanged.
 
 0.13.0 also serves the connector discovery under `/v3/connectordiscovery` and marks `/v4alpha` as deprecated, to be
 removed in a future release. `/v4alpha` still works on 0.13.0 and on the tractusx-edc `main` branch (0.14.0-SNAPSHOT),
@@ -612,8 +638,9 @@ how the BFF reaches partners and their data planes. Before upgrading a BFF that 
    `CX_EDC_ALLOWED_COUNTER_PARTY_ADDRESSES`. Without it, every DTR descriptor, Submodel and data transfer fails with
    `502 DATA_PLANE_ADDRESS_NOT_ALLOWED`, and the BFF warns about each such proxy at startup. With
    `CX_EDC_PROXY_CONFIG_*`, `allowedDataPlaneAddresses` of a proxy adds to the variable.
-2. **Check that your partners speak DSP 2025-1**, i.e. run tractusx-edc 0.11 or later. Partners that only speak
-   DSP 0.8 can't be reached anymore, and a `protocol` in a request is ignored. See
+2. **Check the DSP versions of your partners.** The BFF picks the DSP version from the partner's
+   `/.well-known/dspace-version` and falls back to DSP 2025-1, then 0.8, and a `protocol` in a request is ignored. Set
+   `dspEndpoint` of each proxy, so the BFF picks only versions the own connector speaks. See
    [9. Supported Tractus-X EDC Versions](#9-supported-tractus-x-edc-versions).
 3. **Use `http:` or `https:` addresses.** `CX_EDC_ALLOW_INSECURE_COUNTER_PARTY_ADDRESSES` used to let any scheme
    through. Now it allows only `http:` besides `https:`, for DSP and data plane addresses alike.

@@ -57,10 +57,21 @@ const contractContext = {
 
 const dsp2025ContextUrl = 'https://w3id.org/dspace/2025/1/context.jsonld'
 const dsp2025OdrlProfileUrl = 'https://w3id.org/dspace/2025/1/odrl-profile.jsonld'
-const dsp2025PathSuffix = '/2025-1'
-
-// Partner connectors have to speak DSP 2025-1, DSP 0.8 isn't supported
-const dspProtocol = 'dataspace-protocol-http:2025-1'
+// Tried in this order for a partner whose DSP versions can't be read from its `/.well-known/dspace-version`,
+// see `requestCatalog`. DSP 2024/1 is left out: tractusx-edc speaks it only next to v0.8.
+const dspFallbackVersions: DspVersion[] = [{ version: '2025-1', path: '/2025-1' }, { version: 'v0.8', path: '' }]
+// The version paths left out of a partner address for the fallback. Only these: `/v1` of `…/api/v1` belongs to the address.
+const dspVersionSuffixPattern = /\/(?:2025-1|2024\/1|v0\.8)$/
+// A failed catalog request that shows the version isn't spoken: the own EDC has no dispatcher for it, or the partner
+// doesn't serve its path. Other failures, e.g. a missing credential, an unreachable partner or a DSP error, are final.
+const dspVersionMismatchPattern = /No provider dispatcher registered for protocol|404 Not Found/
+const dspVersionCacheTtlMs = 10 * 60_000
+const dspVersionFailureCacheTtlMs = 60_000 // Shorter, so a partner that was down or upgrades is asked again soon
+const dspVersionCacheMaxEntries = 1000
+// How many path segments above the DSP address its `/.well-known/dspace-version` is looked for, e.g. 2 for `…/dsp/2024/1`
+const dspVersionMaxPathDepth = 2
+// A path that names a DSP version, e.g. `/v0.8`, `/2024/1` or `/2025-1`
+const dspVersionPathPattern = /^\/v?\d+(?:[./-]\d+)*$/
 const dtrTaxonomyId = 'https://w3id.org/catenax/taxonomy#DigitalTwinRegistry'
 const catalogDatasetKeys = [
   'dcat:dataset',
@@ -262,6 +273,30 @@ export interface EdcTransferOptions {
   signal?: AbortSignal
 }
 
+/** The DSP address and protocol of a partner connector that catalog and contract requests use, see `resolveDspParams` */
+export interface DspParams {
+  counterPartyAddress: string
+  protocol: string
+}
+
+interface DspVersion {
+  version: string
+  path: string // Relative to the base address, without trailing slash: `` for `/`
+}
+
+interface DspVersions {
+  baseAddress: string // The DSP address the versions' paths are relative to
+  versions: DspVersion[]
+}
+
+interface CachedDspVersions {
+  result: DspVersions | undefined
+  expiresAt: number
+}
+
+// Per proxy, as the version picked depends on the own connector, too. The proxy configs live as long as the BFF.
+const dspVersionCaches = new WeakMap<EdcProxyConfig, Map<string, CachedDspVersions>>()
+
 export interface SubmodelEndpointInfo {
   assetId: string
   dspEndpoint: string
@@ -319,7 +354,10 @@ export function buildCatalogRequestBody (
   return catalogRequestBody(proxy, request, querySpec)
 }
 
-/** Builds a catalog request with the given query spec, e.g. the one of the BFF for the DTR */
+/**
+ * Builds a catalog request with the given query spec, e.g. the one of the BFF for the DTR.
+ * It speaks DSP 2025-1, `requestCatalog` replaces that by the version of the partner.
+ */
 function catalogRequestBody (
   proxy: EdcProxyConfig,
   request: EdcCatalogRequest,
@@ -343,8 +381,7 @@ function catalogRequestBody (
     '@context': edcVocabContext,
     '@type': 'CatalogRequest',
     counterPartyId,
-    'counterPartyAddress': versionedCounterPartyAddress(counterPartyAddress),
-    'protocol': dspProtocol,
+    ...fallbackDspParams(counterPartyAddress),
     ...(datasetQuerySpec ? { querySpec: datasetQuerySpec } : {}),
   }
 }
@@ -439,7 +476,9 @@ function extractCatalogDatasetOffer (
 
   const datasetRecord = dataset as Record<string, unknown>
   const assetId = getDatasetId(datasetRecord)
-  const participantId = trimString(getRecordValue(catalogRecord, catalogParticipantIdKeys))
+  // DSP 2024/1 names the participant as node, `{ "@id": "BPNL…" }`
+  const participant = getRecordValue(catalogRecord, catalogParticipantIdKeys)
+  const participantId = trimString(participant) || trimString((participant as Record<string, unknown> | undefined)?.['@id'])
   // DSP 2025-1 catalogs list the offers as an array, older ones as a single object.
   const policy = asArray(getRecordValue(datasetRecord, datasetPolicyKeys))[0]
 
@@ -487,6 +526,7 @@ function withCatalogContext (policy: Record<string, unknown>, context: unknown):
 export function buildEdrContractRequestBody (
   request: Pick<EdcCatalogRequest, 'counterPartyAddress'>,
   offer: EdcAssetOffer,
+  dsp?: DspParams, // Without it DSP 2025-1, see `catalogRequestBody`
 ): Record<string, unknown> {
   const counterPartyAddress = trimString(request.counterPartyAddress)
   if (!counterPartyAddress) {
@@ -501,26 +541,260 @@ export function buildEdrContractRequestBody (
   return {
     '@context': contractContext,
     '@type': 'ContractRequest',
-    'counterPartyAddress': versionedCounterPartyAddress(counterPartyAddress),
-    'protocol': dspProtocol,
+    ...(dsp ?? fallbackDspParams(counterPartyAddress)),
     policy,
   }
 }
 
 /**
- * DSP 2025-1 is served below the version path of the connector's DSP address, e.g. `…/api/v1/dsp/2025-1`.
- * Partner configs and DTR descriptors usually name the unversioned address, so the path is added here,
- * to the path only: a query or fragment of the address stays at the end.
+ * Picks the DSP version for a partner: the newest one, see `compareDspVersions`, that both the partner and the own
+ * connector list at `/.well-known/dspace-version` below their DSP addresses (DSP 2025-1, Exposure of Versions), with its
+ * path and protocol.
+ * The own connector is asked at `dspEndpoint` of the proxy; without one, or if it doesn't answer, any version of the
+ * partner counts. Partner configs and DTR descriptors may name the DSP address with or without a version path, so for
+ * a versioned one the well-known endpoint is looked for above it. Both answers are cached per proxy for a while.
+ * Undefined if the partner lists no usable version, see `requestCatalog`.
  */
-function versionedCounterPartyAddress (counterPartyAddress: string): string {
-  const path = dspAddressPath(counterPartyAddress)
-  const versionedPath = path.endsWith(dsp2025PathSuffix) ? path : `${path}${dsp2025PathSuffix}`
+export async function resolveDspParams (
+  proxy: EdcProxyConfig,
+  counterPartyAddress: unknown,
+  fetchFn: typeof fetch = fetch,
+): Promise<DspParams | undefined> {
+  const address = trimString(counterPartyAddress)
+  if (!address || !isCounterPartyAddressAllowed(proxy, address)) {
+    return undefined // The request builders reject it with the reason
+  }
+
+  const partner = await cachedDspVersions(proxy, address, true, fetchFn)
+  const own = partner && proxy.dspEndpoint ? await cachedDspVersions(proxy, proxy.dspEndpoint, false, fetchFn) : undefined
+  const version = partner?.versions
+    .filter(candidate => !own || own.versions.some(ownVersion => ownVersion.version === candidate.version))
+    .toSorted(compareDspVersions)
+    .at(-1)
+  if (!partner || !version) {
+    return undefined
+  }
+
+  const dsp = dspParamsOf(partner.baseAddress, version)
+  // A path like `/../x` could leave the allowed address
+  return isCounterPartyAddressAllowed(proxy, dsp.counterPartyAddress) ? dsp : undefined
+}
+
+/**
+ * Requests the catalog of a partner in the DSP version `resolveDspParams` picks. A partner whose versions are unknown is
+ * asked in each of `dspFallbackVersions` until one answers or fails for another reason than the version, see
+ * `dspVersionMismatchPattern`; the one that answered is then cached like a listed version. A version whose address isn't
+ * on the allowlist is left out.
+ * `catalogBody` is built, and so validated, before the partner is asked for its versions; each request sets its DSP params.
+ * Returns the response of the EDC, the last one if none answered, and the DSP params it was asked with.
+ */
+export async function requestCatalog (
+  proxy: EdcProxyConfig,
+  counterPartyAddress: unknown,
+  catalogBody: Record<string, unknown>,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ response: EdcForwardResult, dsp: DspParams }> {
+  const ask = async (dsp: DspParams) =>
+    ({ response: await forwardToEdc(proxy, 'POST', '/v3/catalog/request', { ...catalogBody, ...dsp }, fetchFn), dsp })
+  const known = await resolveDspParams(proxy, counterPartyAddress, fetchFn)
+  if (known) {
+    return ask(known)
+  }
+
+  const address = trimString(counterPartyAddress)
+  const baseAddress = fallbackBaseAddress(address)
+  let result
+  for (const version of dspFallbackVersions) {
+    const dsp = dspParamsOf(baseAddress, version)
+    if (!isCounterPartyAddressAllowed(proxy, dsp.counterPartyAddress)) {
+      continue // Without its version path, the address may be above the allowed one
+    }
+    result = await ask(dsp)
+    if (result.response.status >= 200 && result.response.status < 300) {
+      cacheDspVersions(proxy, dspVersionCacheKey(address, true), { baseAddress, versions: [version] })
+      break
+    }
+    if (!dspVersionMismatchPattern.test(getEdcErrorDetails(result.response.data) ?? '')) {
+      break
+    }
+  }
+  if (!result) {
+    assertCounterPartyAddressAllowed(proxy, baseAddress) // Throws: no version was asked, so the address of v0.8 isn't allowed
+  }
+  return result!
+}
+
+/**
+ * The DSP address of a partner whose versions are unknown, without a version path, e.g. `…/api/v1/dsp`.
+ * Partner configs and DTR descriptors usually name the unversioned address, the path of each fallback version is added to it.
+ */
+function fallbackBaseAddress (counterPartyAddress: string): string {
+  return dspAddressWithPath(counterPartyAddress, dspAddressPath(counterPartyAddress).replace(dspVersionSuffixPattern, ''))
+}
+
+// DSP 2025-1, for a request built without `resolveDspParams`
+function fallbackDspParams (counterPartyAddress: string): DspParams {
+  return dspParamsOf(fallbackBaseAddress(counterPartyAddress), dspFallbackVersions[0]!)
+}
+
+// The version's path is added to the path only: a query or fragment of the address stays at the end
+function dspParamsOf (baseAddress: string, version: DspVersion): DspParams {
+  return {
+    counterPartyAddress: dspAddressWithPath(baseAddress, dspAddressPath(baseAddress) + version.path),
+    protocol: dspProtocolOf(version.version),
+  }
+}
+
+// The DSP address with another path; its query and fragment stay
+function dspAddressWithPath (counterPartyAddress: string, path: string): string {
   try {
     const url = new URL(counterPartyAddress)
-    url.pathname = versionedPath
+    url.pathname = path
     return url.toString()
   } catch {
-    return versionedPath // No URL: the whole address is taken as path
+    return path // No URL: the whole address is taken as path
+  }
+}
+
+// DSP 0.8 has a protocol name without version, later versions add theirs as tractusx-edc names them
+function dspProtocolOf (version: string): string {
+  return version === 'v0.8' ? 'dataspace-protocol-http' : `dataspace-protocol-http:${version}`
+}
+
+// Orders DSP versions by their numbers, e.g. v0.8 < 2025-1, but 2024/1 below v0.8: tractusx-edc 0.10 can't read the
+// tokens of 0.11 in DSP 2024/1 (`Invalid JWS header`), so connectors that both list v0.8 take it instead
+function compareDspVersions (a: DspVersion, b: DspVersion): number {
+  const isDsp2024 = (version: DspVersion) => version.version === '2024/1'
+  if (isDsp2024(a) !== isDsp2024(b)) {
+    return isDsp2024(a) ? -1 : 1
+  }
+  const numbersOf = (version: DspVersion) => version.version.match(/\d+/g)?.map(Number) ?? []
+  const [aNumbers, bNumbers] = [numbersOf(a), numbersOf(b)]
+  for (let index = 0; index < Math.max(aNumbers.length, bNumbers.length); index++) {
+    const difference = (aNumbers[index] ?? -1) - (bNumbers[index] ?? -1)
+    if (difference !== 0) {
+      return difference
+    }
+  }
+  return 0
+}
+
+async function cachedDspVersions (
+  proxy: EdcProxyConfig,
+  address: string,
+  isPartner: boolean,
+  fetchFn: typeof fetch,
+): Promise<DspVersions | undefined> {
+  const key = dspVersionCacheKey(address, isPartner)
+  const cached = dspVersionCaches.get(proxy)?.get(key)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result
+  }
+
+  const result = await lookupDspVersions(proxy, address, isPartner, fetchFn)
+  cacheDspVersions(proxy, key, result)
+  return result
+}
+
+// The own connector's address may be asked as partner, too, but only a partner's lookup is bound to the allowlist
+function dspVersionCacheKey (address: string, isPartner: boolean): string {
+  return `${isPartner ? 'partner' : 'own'} ${address}`
+}
+
+function cacheDspVersions (proxy: EdcProxyConfig, key: string, result: DspVersions | undefined): void {
+  let cache = dspVersionCaches.get(proxy)
+  if (!cache) {
+    cache = new Map()
+    dspVersionCaches.set(proxy, cache)
+  }
+  cache.delete(key)
+  if (cache.size >= dspVersionCacheMaxEntries) {
+    cache.delete(cache.keys().next().value!) // The oldest entry
+  }
+  cache.set(key, { result, expiresAt: Date.now() + (result ? dspVersionCacheTtlMs : dspVersionFailureCacheTtlMs) })
+}
+
+/**
+ * Reads `/.well-known/dspace-version` below the DSP address, or above it for a versioned address, e.g. `…/dsp/2025-1`:
+ * an address above counts only if the rest of the path is a version path, e.g. `/2024/1` or `/v0.8`, or the path or name
+ * of a version it lists.
+ * Only a response with versions ends the search; a connector that can't be reached or times out ends it without.
+ */
+async function lookupDspVersions (
+  proxy: EdcProxyConfig,
+  address: string,
+  isPartner: boolean,
+  fetchFn: typeof fetch,
+): Promise<DspVersions | undefined> {
+  const path = dspAddressPath(address)
+  const segments = path.split('/')
+  for (let depth = 0; depth <= dspVersionMaxPathDepth && depth < segments.length; depth++) {
+    const basePath = segments.slice(0, segments.length - depth).join('/')
+    const baseAddress = dspAddressWithPath(address, basePath)
+    const url = dspAddressWithPath(address, `${basePath}/.well-known/dspace-version`)
+    if (isPartner && !isCounterPartyAddressAllowed(proxy, url)) {
+      continue
+    }
+
+    let versions: DspVersion[] | undefined
+    try {
+      versions = await fetchDspVersions(proxy, url, fetchFn)
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error // The client is gone; caching a failure would send the wrong version for a while
+      }
+      console.warn(`Could not read the DSP versions of ${describeOrigin(url)}:`, describeFetchError(error))
+      return undefined
+    }
+
+    const versionPath = path.slice(basePath.length)
+    // `…/dsp/v0.8` names v0.8 by its version, though tractusx-edc serves it at `/`, and `…/dsp/2025-1` may name
+    // a version the partner doesn't speak (anymore)
+    const isBelowVersion = !versionPath || dspVersionPathPattern.test(versionPath)
+      || versions?.some(version => [version.path, `/${version.version}`].includes(versionPath))
+    if (versions && isBelowVersion) {
+      return { baseAddress, versions }
+    }
+  }
+  return undefined
+}
+
+/** The HTTPS versions a connector lists, or undefined if it lists none. Throws if it can't be reached or times out. */
+async function fetchDspVersions (
+  proxy: EdcProxyConfig,
+  url: string,
+  fetchFn: typeof fetch,
+): Promise<DspVersion[] | undefined> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), proxy.requestTimeoutMs)
+  try {
+    // Redirects aren't followed, as they could lead past the allowlist
+    const response = await fetchFn(url, { headers: { Accept: 'application/json' }, redirect: 'error', signal: controller.signal })
+    if (!response.ok) {
+      await response.body?.cancel()
+      return undefined
+    }
+
+    const body = await readBody(response, 'DSP version response is too large', 'DSP_VERSION_RESPONSE_TOO_LARGE')
+    const data: unknown = JSON.parse(new TextDecoder().decode(body))
+    const entries = isPlainRecord(data) && Array.isArray(data.protocolVersions) ? data.protocolVersions : []
+    const versions = entries.filter(isPlainRecord).flatMap(({ version, path, binding }) =>
+      // tractusx-edc 0.10 lists its versions without binding
+      typeof version === 'string' && version && typeof path === 'string' && path.startsWith('/')
+      && (binding === undefined || binding === 'HTTPS')
+        ? [{ version, path: path.replace(/\/+$/, '') }]
+        : [])
+    return versions.length > 0 ? versions : undefined
+  } catch (error) {
+    if (error instanceof SyntaxError || isHttpError(error)) {
+      return undefined // Not JSON or too large: no versions listed here
+    }
+    if (controller.signal.aborted) {
+      throw new Error(`No response within ${proxy.requestTimeoutMs} ms`, { cause: error })
+    }
+    throw error
+  } finally {
+    clearTimeout(timeout)
   }
 }
 
@@ -882,10 +1156,9 @@ async function negotiateCatalogOffer (
   options: EdcTransferOptions,
 ): Promise<EdcTransferAccess> {
   const fetchFn = transferFetch(options)
-  const catalogResponse = await forwardToEdc(
+  const { response: catalogResponse, dsp } = await requestCatalog(
     proxy,
-    'POST',
-    '/v3/catalog/request',
+    catalogRequest.counterPartyAddress,
     catalogRequestBody(proxy, catalogRequest, catalogRequest.querySpec), // Built by the BFF, not by the client
     fetchFn,
   )
@@ -896,7 +1169,7 @@ async function negotiateCatalogOffer (
     proxy,
     'POST',
     '/v3/edrs',
-    buildEdrContractRequestBody(catalogRequest, offer),
+    buildEdrContractRequestBody(catalogRequest, offer, dsp),
     fetchFn,
   )
   return negotiateEdrAccess(proxy, offer, negotiationResponse, options, fetchFn)
@@ -1455,10 +1728,10 @@ function delay (durationMs: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * The fetch of a data transfer. Once the signal of the transfer is aborted, it sends nothing more, e.g. no push
+ * The fetch of a data transfer or catalog request. Once its signal is aborted, it sends nothing more, e.g. no push
  * to the data plane after the client is gone, and it aborts the requests still running.
  */
-function transferFetch (options: EdcTransferOptions): typeof fetch {
+export function transferFetch (options: EdcTransferOptions): typeof fetch {
   const fetchFn = options.fetchFn ?? fetch
   const { signal } = options
   if (!signal) {

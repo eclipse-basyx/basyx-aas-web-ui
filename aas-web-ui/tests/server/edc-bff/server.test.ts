@@ -68,7 +68,7 @@ function createTestProxy (id: string, upstreamPort: number, overrides: Partial<E
     apiKeyHeader: 'X-Api-Key',
     allowedCounterPartyAddresses: [],
     allowedDataPlaneAddresses,
-    // The mock data plane listens on http://127.0.0.1
+    // The mock partner and data plane listen on http://127.0.0.1
     allowInsecureCounterPartyAddresses: allowedDataPlaneAddresses.length > 0,
     readRoles: [],
     allowManagementWrites: false,
@@ -106,6 +106,14 @@ async function startBffServer (
   const port = typeof address === 'object' && address ? address.port : 0
 
   return `http://127.0.0.1:${port}/api/catena-x/edc/default`
+}
+
+// The partner connector listens on the upstream server, too, so its DSP version lookup needs no DNS
+const dspVersionUrl = '/api/v1/dsp/.well-known/dspace-version'
+const dspVersions = { protocolVersions: [{ version: '2025-1', path: '/2025-1', binding: 'HTTPS' }] }
+
+function partnerDspAddress (upstreamPort: number): string {
+  return `http://127.0.0.1:${upstreamPort}/api/v1/dsp`
 }
 
 const crudResources = [
@@ -678,6 +686,59 @@ describe('EDC BFF server', () => {
     expect(upstream.requests).toHaveLength(0)
   })
 
+  it('refuses an invalid catalog request with 400 before asking the partner for its DSP versions', async () => {
+    const upstream = await startUpstreamServer(() => undefined)
+    const counterPartyAddress = `http://127.0.0.1:${upstream.port}/api/v1/dsp`
+    const baseUrl = await startBffServer(upstream.port, [counterPartyAddress], { allowInsecureCounterPartyAddresses: true })
+
+    const response = await fetch(`${baseUrl}/catalog/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ counterPartyAddress }),
+    })
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ error: 'counterPartyId is required for catalog requests' })
+    expect(upstream.requests).toEqual([])
+  })
+
+  it('cancels the DSP version lookup and requests no catalog when the client closes the connection', async () => {
+    const requests: Array<string | undefined> = []
+    let lookupClosed = false
+    upstreamServer = createHttpServer((request, response) => {
+      requests.push(request.url)
+      if (request.url === dspVersionUrl) {
+        response.once('close', () => {
+          lookupClosed = true
+        })
+        return // Never answered: only the BFF ends the lookup
+      }
+      response.end()
+    })
+    await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
+    const upstreamAddress = upstreamServer.address()
+    const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
+    const baseUrl = await startBffServer(upstreamPort, [partnerDspAddress(upstreamPort)], { allowInsecureCounterPartyAddresses: true })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const client = new AbortController()
+
+    const catalog = fetch(`${baseUrl}/catalog/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ counterPartyId: 'TEST_PARTICIPANT_ID', counterPartyAddress: partnerDspAddress(upstreamPort) }),
+      signal: client.signal,
+    })
+    await vi.waitFor(() => expect(requests).toEqual([dspVersionUrl]))
+    client.abort()
+    await expect(catalog).rejects.toMatchObject({ name: 'AbortError' })
+
+    await vi.waitFor(() => expect(lookupClosed).toBe(true))
+    // Logged once the BFF has stopped the request, so nothing can follow
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('the client closed the connection')))
+    expect(requests).toEqual([dspVersionUrl])
+    warn.mockRestore()
+  })
+
   it('rejects management writes without a bearer token in JWT auth mode', async () => {
     const upstream = await startUpstreamServer(() => undefined)
     const baseUrl = await startBffServer(upstream.port, [], {
@@ -841,6 +902,11 @@ describe('EDC BFF server', () => {
     upstreamServer = createHttpServer((request, response) => {
       response.setHeader('Content-Type', 'application/json')
 
+      if (request.url === dspVersionUrl) {
+        response.end(JSON.stringify(dspVersions))
+        return
+      }
+
       if (request.url === '/management/v3/catalog/request') {
         response.end(JSON.stringify({
           'dspace:participantId': 'TEST_PARTICIPANT_ID',
@@ -904,9 +970,9 @@ describe('EDC BFF server', () => {
           managementUrl: `http://127.0.0.1:${upstreamPort}/management`,
           apiKey: 'TEST_API_KEY',
           apiKeyHeader: 'X-Api-Key',
-          allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
+          allowedCounterPartyAddresses: [partnerDspAddress(upstreamPort)],
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
-          allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
+          allowInsecureCounterPartyAddresses: true, // The mock partner and data plane listen on http://127.0.0.1
           readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
@@ -929,7 +995,7 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         counterPartyId: 'TEST_PARTICIPANT_ID',
-        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        counterPartyAddress: partnerDspAddress(upstreamPort),
         limit: 10,
       }),
     })
@@ -952,6 +1018,11 @@ describe('EDC BFF server', () => {
   it('serves Submodels through the EDC flow without exposing secrets', async () => {
     upstreamServer = createHttpServer((request, response) => {
       response.setHeader('Content-Type', 'application/json')
+
+      if (request.url === dspVersionUrl) {
+        response.end(JSON.stringify(dspVersions))
+        return
+      }
 
       if (request.url === '/management/v3/catalog/request') {
         response.end(JSON.stringify({
@@ -1018,9 +1089,9 @@ describe('EDC BFF server', () => {
           managementUrl: `http://127.0.0.1:${upstreamPort}/management`,
           apiKey: 'TEST_API_KEY',
           apiKeyHeader: 'X-Api-Key',
-          allowedCounterPartyAddresses: ['https://counterparty-dsp.test/api/v1/dsp'],
+          allowedCounterPartyAddresses: [partnerDspAddress(upstreamPort)],
           allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
-          allowInsecureCounterPartyAddresses: true, // The mock data plane listens on http://127.0.0.1
+          allowInsecureCounterPartyAddresses: true, // The mock partner and data plane listen on http://127.0.0.1
           readRoles: [],
           allowManagementWrites: false,
           managementWriteRoles: [],
@@ -1042,13 +1113,13 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         counterPartyId: 'TEST_PARTICIPANT_ID',
-        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        counterPartyAddress: partnerDspAddress(upstreamPort),
         submodelDescriptor: {
           endpoints: [{
             protocolInformation: {
               href: `http://old-data-plane.test:${upstreamPort}/api/public/submodel/data`,
               subprotocol: 'DSP',
-              subprotocolBody: 'id=submodel-asset;dspEndpoint=https://counterparty-dsp.test/api/v1/dsp',
+              subprotocolBody: `id=submodel-asset;dspEndpoint=${partnerDspAddress(upstreamPort)}`,
             },
           }],
         },
@@ -1087,7 +1158,7 @@ describe('EDC BFF server', () => {
     await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     const upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
-    const baseUrl = await startBffServer(upstreamPort, ['https://counterparty-dsp.test/api/v1/dsp'])
+    const baseUrl = await startBffServer(upstreamPort, [partnerDspAddress(upstreamPort)], { allowInsecureCounterPartyAddresses: true })
 
     const response = await fetch(`${baseUrl}/submodels/fetch`, {
       method: 'POST',
@@ -1095,7 +1166,7 @@ describe('EDC BFF server', () => {
       body: JSON.stringify({
         counterPartyId: 'TEST_PARTICIPANT_ID',
         href: 'https://data-plane.test/submodel',
-        subprotocolBody: 'id=submodel-asset;dspEndpoint=https://counterparty-dsp.test/api/v1/dsp',
+        subprotocolBody: `id=submodel-asset;dspEndpoint=${partnerDspAddress(upstreamPort)}`,
       }),
     })
     expect(response.status).toBe(502)
@@ -1114,6 +1185,7 @@ describe('EDC BFF server', () => {
       request.resume()
       request.on('end', () => {
         const managementResponses: Record<string, unknown> = {
+          [dspVersionUrl]: dspVersions,
           '/management/v3/catalog/request': {
             'dspace:participantId': 'TEST_PARTICIPANT_ID',
             'dcat:dataset': { '@id': 'data-asset', 'odrl:hasPolicy': { '@id': 'offer-data' } },
@@ -1137,7 +1209,7 @@ describe('EDC BFF server', () => {
     await new Promise<void>(resolve => upstreamServer?.listen(0, '127.0.0.1', resolve))
     const upstreamAddress = upstreamServer.address()
     upstreamPort = typeof upstreamAddress === 'object' && upstreamAddress ? upstreamAddress.port : 0
-    const baseUrl = await startBffServer(upstreamPort, ['https://counterparty-dsp.test/api/v1/dsp'], {
+    const baseUrl = await startBffServer(upstreamPort, [partnerDspAddress(upstreamPort)], {
       allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
     })
     const fetchDataThroughBff = () => fetch(`${baseUrl}/data/fetch`, {
@@ -1145,7 +1217,7 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         counterPartyId: 'TEST_PARTICIPANT_ID',
-        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        counterPartyAddress: partnerDspAddress(upstreamPort),
         assetId: 'data-asset',
       }),
     })
@@ -1171,6 +1243,9 @@ describe('EDC BFF server', () => {
     let upstreamPort = 0
     const upstream = await startUpstreamServer(({ url }) => {
       switch (url) {
+        case dspVersionUrl: {
+          return dspVersions
+        }
         case '/management/v3/catalog/request': {
           return {
             'dspace:participantId': 'TEST_PARTICIPANT_ID',
@@ -1195,7 +1270,7 @@ describe('EDC BFF server', () => {
       }
     })
     upstreamPort = upstream.port
-    const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'], {
+    const baseUrl = await startBffServer(upstream.port, [partnerDspAddress(upstreamPort)], {
       allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
       allowDataPush: true,
     })
@@ -1206,7 +1281,7 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         counterPartyId: 'TEST_PARTICIPANT_ID',
-        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        counterPartyAddress: partnerDspAddress(upstreamPort),
         assetId: 'push-asset',
         data,
       }),
@@ -1226,6 +1301,9 @@ describe('EDC BFF server', () => {
     let edrRequests = 0
     const upstream = await startUpstreamServer(({ url, body }) => {
       switch (url) {
+        case dspVersionUrl: {
+          return dspVersions
+        }
         case '/management/v3/catalog/request': {
           return {
             'dspace:participantId': 'TEST_PARTICIPANT_ID',
@@ -1255,7 +1333,7 @@ describe('EDC BFF server', () => {
       }
     })
     upstreamPort = upstream.port
-    const baseUrl = await startBffServer(upstream.port, ['https://counterparty-dsp.test/api/v1/dsp'], {
+    const baseUrl = await startBffServer(upstream.port, [partnerDspAddress(upstreamPort)], {
       allowedDataPlaneAddresses: [`http://127.0.0.1:${upstreamPort}`],
       allowDataPush: true,
       edrPollingIntervalMs: 300,
@@ -1268,7 +1346,7 @@ describe('EDC BFF server', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         counterPartyId: 'TEST_PARTICIPANT_ID',
-        counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp',
+        counterPartyAddress: partnerDspAddress(upstreamPort),
         assetId: 'push-asset',
         data: { id: 'urn:example:submodel:1' },
       }),

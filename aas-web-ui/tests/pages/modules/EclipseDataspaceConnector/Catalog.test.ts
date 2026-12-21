@@ -220,6 +220,29 @@ describe('Catalog', () => {
     expect(mocks.dialog.open.value).toBe(false)
   })
 
+  it('asks the new EDC only for its own partners after switching to an infrastructure with other partners', async () => {
+    const partnerC: CatenaXPartner = { id: 'partner-c', name: 'Partner C', counterPartyId: 'BPNL-C', counterPartyAddress: 'https://c.test/api/v1/dsp' }
+    const movedPartnerA = { ...partnerA, counterPartyAddress: 'https://a-elsewhere.test/api/v1/dsp' }
+    mountCatalog()
+    await flushPromises()
+
+    switchInfrastructure({ proxyId: 'proxy-c', partners: [partnerC], defaultPartnerId: 'partner-c' })
+    await flushPromises()
+    switchInfrastructure({ proxyId: 'proxy-d', partners: [movedPartnerA], defaultPartnerId: 'partner-a' })
+    await flushPromises()
+    // The same partner A under another ID isn't the selected one
+    switchInfrastructure({ proxyId: 'proxy-e', partners: [{ ...movedPartnerA, id: 'partner-a-renamed' }, partnerB], defaultPartnerId: 'partner-b' })
+    await flushPromises()
+
+    // Partner A of proxy-a is never sent to the EDC of proxy-c, nor with its old address to the one of proxy-d
+    expect(mocks.queryCatalogPage.mock.calls.map(([proxyId, partner]) => [proxyId, partner.counterPartyAddress])).toEqual([
+      ['proxy-a', partnerA.counterPartyAddress],
+      ['proxy-c', partnerC.counterPartyAddress],
+      ['proxy-d', movedPartnerA.counterPartyAddress],
+      ['proxy-e', partnerB.counterPartyAddress],
+    ])
+  })
+
   it('loads the catalog from the new address when the address of the selected partner changes in the config', async () => {
     const { partnerSelect } = mountCatalog()
     await flushPromises()
