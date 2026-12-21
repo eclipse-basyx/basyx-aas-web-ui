@@ -476,8 +476,8 @@ function extractCatalogDatasetOffer (
   const datasetRecord = dataset as Record<string, unknown>
   const assetId = getDatasetId(datasetRecord)
   // DSP 2024/1 names the participant as node, `{ "@id": "BPNL…" }`
-  const participantId = trimString(getRecordValue(catalogRecord, catalogParticipantIdKeys))
-    || getNestedId(catalogRecord, catalogParticipantIdKeys)
+  const participant = getRecordValue(catalogRecord, catalogParticipantIdKeys)
+  const participantId = trimString(participant) || trimString((participant as Record<string, unknown> | undefined)?.['@id'])
   // DSP 2025-1 catalogs list the offers as an array, older ones as a single object.
   const policy = asArray(getRecordValue(datasetRecord, datasetPolicyKeys))[0]
 
