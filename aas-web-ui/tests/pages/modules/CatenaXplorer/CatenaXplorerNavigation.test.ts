@@ -66,6 +66,7 @@ const mockDeps = vi.hoisted(() => ({
   fetchDtrShellDescriptorById: vi.fn(),
   fetchDtrShellDescriptors: vi.fn(),
   fetchSm: vi.fn(),
+  postAasDescriptor: vi.fn(),
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
 }))
@@ -91,7 +92,7 @@ vi.mock('@/composables/Client/AASRegistryClient', () => ({
     deleteAasDescriptor: vi.fn(),
     fetchAasDescriptorById: vi.fn(),
     fetchAasDescriptorListPage: mockDeps.fetchAasDescriptorListPage,
-    postAasDescriptor: vi.fn(),
+    postAasDescriptor: mockDeps.postAasDescriptor,
     putAasDescriptor: vi.fn(),
   }),
 }))
@@ -693,6 +694,25 @@ describe('CatenaXplorer infrastructure switch', () => {
 
     expect(drawer.props('edcPartnerId')).toBe('two')
     expect(drawer.props('edcCounterPartyId')).toBe('did:web:two')
+  })
+
+  it('ignores a descriptor saved in the previous infrastructure', async () => {
+    let resolveSave!: (saved: boolean) => void
+    mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSave = resolve
+    }))
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).vm.$emit('duplicate', descriptors[0])
+    await flushPromises()
+    await switchInfrastructure(edcInfrastructure('two'))
+
+    resolveSave(true)
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
   })
 
   it('clears the search when switching the infrastructure', async () => {

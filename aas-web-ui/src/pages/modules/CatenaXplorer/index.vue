@@ -1416,6 +1416,7 @@ SPDX-License-Identifier: MIT
 
     isSavingDescriptor.value = true
     const descriptorIdToSelect = typeof descriptor.id === 'string' ? descriptor.id : ''
+    const infrastructureId = selectedInfrastructure.value?.id
 
     try {
       const saved = descriptorDialogMode.value === 'edit'
@@ -1428,6 +1429,9 @@ SPDX-License-Identifier: MIT
       }
 
       descriptorDialog.value = false
+      if (selectedInfrastructure.value?.id !== infrastructureId) {
+        return
+      }
       assetIdName.value = defaultAssetIdName
       assetIdValue.value = ''
       if (descriptorIdToSelect !== '') {
