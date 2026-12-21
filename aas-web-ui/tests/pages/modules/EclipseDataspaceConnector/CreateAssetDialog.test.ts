@@ -126,7 +126,7 @@ describe('CreateAssetDialog', () => {
       { id: 'full', name: 'Full', template: 'full', components: components('https://full.test') },
       { id: 'edc', name: 'EDC', template: 'catena-x', catenaX: { accessMode: 'edc' }, components: components('') },
       { id: 'direct', name: 'Direct', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://dtr.test/api', 'https://submodels.test/api') },
-      { id: 'path', name: 'Path', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://path.test/shell-descriptors/', 'https://path.test/submodels') },
+      { id: 'path', name: 'Path', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://path.test/shell-descriptors//', 'https://path.test/submodels') },
       { id: 'no-url', name: 'No URL', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('') },
       { id: 'host', name: 'Host', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('http://shell-descriptors', 'https://submodels/') },
     ]

@@ -75,7 +75,7 @@ SPDX-License-Identifier: MIT
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { AAS_REGISTRY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH } from '@/utils/EndpointUrls'
   import { getActiveComponentUrlForTemplate, getEndpointFieldByKey } from '@/utils/InfrastructureUtils'
-  import { stripLastSegmentOf } from '@/utils/url'
+  import { normalizeEndpointUrl, stripLastSegmentOf } from '@/utils/url'
 
   const props = defineProps<{
     endpointKey: InfrastructureEndpointFieldKey // Endpoint of a Catena-X infrastructure, e.g. `DigitalTwinRegistry`
@@ -104,7 +104,7 @@ SPDX-License-Identifier: MIT
     .map(infrastructure => ({
       id: infrastructure.id,
       name: infrastructure.name,
-      url: stripLastSegmentOf(getActiveComponentUrlForTemplate(infrastructure, componentKey.value), endpointPath.value),
+      url: stripLastSegmentOf(normalizeEndpointUrl(getActiveComponentUrlForTemplate(infrastructure, componentKey.value)), endpointPath.value),
     })))
   const selectedUrl = computed(() => endpoints.value.find(endpoint => endpoint.id === selectedInfrastructureId.value)?.url ?? '')
 
