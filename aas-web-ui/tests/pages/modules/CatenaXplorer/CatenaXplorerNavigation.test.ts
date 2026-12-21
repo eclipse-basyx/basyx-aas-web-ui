@@ -774,7 +774,8 @@ describe('CatenaXplorer infrastructure switch', () => {
     const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
     drawer.vm.$emit('duplicate', descriptors[0])
     await flushPromises()
-    await switchInfrastructure(edcInfrastructure('two'))
+    // Same registry, so only the ID tells the infrastructures apart
+    await switchInfrastructure({ ...directInfrastructure, id: 'catena-x-direct-2' }, 'https://registry.test')
 
     resolveSave(false)
     await flushPromises()
