@@ -1248,6 +1248,7 @@ SPDX-License-Identifier: MIT
     descriptorPaginationGeneration.value += 1
     descriptors.value = []
     selectedDescriptorFallback.value = null
+    edcSubmodels.value = {} // The response of a pending Submodel request is discarded, which would keep it loading
     activeAssetIds.value = normalizeAssetIds(assetIds)
     resetDescriptorPaginationState()
     return descriptorPaginationGeneration.value

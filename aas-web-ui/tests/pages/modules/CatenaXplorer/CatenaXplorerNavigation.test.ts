@@ -67,6 +67,7 @@ const mockDeps = vi.hoisted(() => ({
   fetchDtrShellDescriptorById: vi.fn(),
   fetchDtrShellDescriptors: vi.fn(),
   fetchSm: vi.fn(),
+  fetchSubmodel: vi.fn(),
   postAasDescriptor: vi.fn(),
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
@@ -103,7 +104,7 @@ vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
     consumeLastRequestFailureDetails: vi.fn(),
     fetchDtrShellDescriptorById: mockDeps.fetchDtrShellDescriptorById,
     fetchDtrShellDescriptors: mockDeps.fetchDtrShellDescriptors,
-    fetchSubmodel: vi.fn(),
+    fetchSubmodel: mockDeps.fetchSubmodel,
   }),
 }))
 
@@ -178,7 +179,8 @@ vi.mock('@/store/NavigationStore', () => ({
 
 const DescriptorDetailsStub = defineComponent({
   name: 'DescriptorDetails',
-  emits: ['open-submodel'],
+  props: ['edcSubmodels'],
+  emits: ['load-edc-submodel', 'open-submodel'],
   template: `
     <div>
       <button data-testid="open-one" @click="$emit('open-submodel', descriptors[0].submodelDescriptors[0])">
@@ -953,6 +955,35 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-one', expect.objectContaining({
       dtrAssetId: 'second-registry',
     }))
+  })
+
+  it('allows loading a Submodel again after a search during its loading', async () => {
+    let resolveSubmodel!: (response: unknown) => void
+    mockDeps.fetchSubmodel.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSubmodel = resolve
+    }))
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    const details = wrapper.findComponent({ name: 'DescriptorDetails' })
+    details.vm.$emit('load-edc-submodel', {
+      id: 'urn:example:submodel:1',
+      endpoints: [{
+        protocolInformation: {
+          href: 'https://one.test/submodel',
+          subprotocol: 'DSP',
+          subprotocolBody: 'id=asset-1;dspEndpoint=https://one.test/api/v1/dsp',
+        },
+      }],
+    })
+    await flushPromises()
+    expect(details.props('edcSubmodels')['urn:example:submodel:1'].isLoading).toBe(true)
+
+    drawer.vm.$emit('update:assetIdValue', '4711')
+    drawer.vm.$emit('search')
+    resolveSubmodel({ data: { id: 'urn:example:submodel:1' }, edc: {} })
+    await flushPromises()
+
+    expect(details.props('edcSubmodels')).toEqual({})
   })
 
   it('requests no descriptor from the URL after a login in EDC mode until the partner is loaded', async () => {
