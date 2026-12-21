@@ -1134,6 +1134,11 @@ SPDX-License-Identifier: MIT
   }
 
   function syncSelectedEdcPartnerAfterConfigChange (): void {
+    // Switching to direct mode empties the partners; a reset would discard the descriptors being loaded
+    if (!isEdcAccessMode.value) {
+      return
+    }
+
     const selectedPartner = edcPartnerOptions.value.find(partner => partner.id === selectedEdcPartnerId.value)
     if (!selectedPartner) {
       selectDefaultEdcPartner()

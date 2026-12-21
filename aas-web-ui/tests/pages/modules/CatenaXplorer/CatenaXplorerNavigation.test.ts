@@ -435,6 +435,23 @@ describe('CatenaXplorer business partner from the URL', () => {
     }))
   })
 
+  it('shows the descriptors after switching to a direct infrastructure', async () => {
+    mockState.aasRegistryURL = ''
+    mockDeps.fetchAasDescriptorListPage.mockResolvedValue({ items: descriptors, hasMore: false })
+    const wrapper = await createWrapper()
+    mockState.selectedInfrastructure = {
+      id: 'catena-x-direct',
+      template: 'catena-x',
+      catenaX: { accessMode: 'direct' },
+    }
+    mockState.aasRegistryURL = 'https://registry.test'
+    await flushPromises()
+
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    expect(drawer.props('edcAccessEnabled')).toBe(false)
+    expect(drawer.props('descriptors')).toEqual(descriptors)
+  })
+
   it('keeps the Digital Twin Registry of the linked partner when the infrastructure is renamed', async () => {
     await createWrapper()
     mockRouteState.route.query = {}
