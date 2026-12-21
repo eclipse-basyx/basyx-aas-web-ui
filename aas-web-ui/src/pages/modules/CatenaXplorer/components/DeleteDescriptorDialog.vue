@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
     v-model="dialogModel"
     :fullscreen="smAndDown"
     max-width="500"
+    :persistent="loading"
   >
     <v-sheet
       :border="!smAndDown"
