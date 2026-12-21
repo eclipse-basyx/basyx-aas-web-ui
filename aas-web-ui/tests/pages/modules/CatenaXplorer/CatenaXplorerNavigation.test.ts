@@ -540,6 +540,21 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['EDC', edcInfrastructure('one'), ''],
+    ['direct', directInfrastructure, 'https://registry.test'],
+  ])('shows no descriptors when switching from %s to a non-Catena-X infrastructure', async (_mode, infrastructure, registryURL) => {
+    mockState.selectedInfrastructure = infrastructure
+    mockState.aasRegistryURL = registryURL
+    const wrapper = await createWrapper()
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+
+    await switchInfrastructure({ id: 'full', template: 'full' }, 'https://aas-registry.test')
+
+    expect(mockDeps.fetchAasDescriptorListPage).not.toHaveBeenCalled()
+    expect(shownDescriptors(wrapper)).toEqual([])
+  })
+
   it('requests no partner when the new EDC infrastructure has none', async () => {
     const wrapper = await createWrapper()
     await switchInfrastructure(edcInfrastructure('two', false))

@@ -306,11 +306,15 @@ SPDX-License-Identifier: MIT
   const savePartnerDialog = ref(false)
 
   const selectedInfrastructure = computed(() => infrastructureStore.getSelectedInfrastructure)
+  const isCatenaXInfrastructure = computed(() => selectedInfrastructure.value?.template === 'catena-x')
   const isEdcAccessMode = computed(() =>
-    selectedInfrastructure.value?.template === 'catena-x'
+    isCatenaXInfrastructure.value
     && getCatenaXAccessMode(selectedInfrastructure.value) === 'edc',
   )
-  const dtrUrl = computed(() => isEdcAccessMode.value ? '' : infrastructureStore.getAASRegistryURL)
+  // The page stays open on a switch to another template, whose AAS registry is no Digital Twin Registry
+  const dtrUrl = computed(() =>
+    isCatenaXInfrastructure.value && !isEdcAccessMode.value ? infrastructureStore.getAASRegistryURL : '',
+  )
   const mdAndUp = computed(() => display.mdAndUp.value)
   const smAndDown = computed(() => display.smAndDown.value)
   const assetIdNameSuggestions = computed(() => buildAssetIdNameSuggestions(descriptors.value, knownAssetIdNames.value))
@@ -899,7 +903,7 @@ SPDX-License-Identifier: MIT
   function isDescriptorSourceConfigured (): boolean {
     if (!isEdcAccessMode.value) {
       if (dtrUrl.value.trim() === '') {
-        inlineError.value = 'The selected Catena-X infrastructure has no Digital Twin Registry URL.'
+        inlineError.value = 'The selected infrastructure has no Digital Twin Registry URL.'
         return false
       }
       return true
@@ -1359,7 +1363,7 @@ SPDX-License-Identifier: MIT
     }
 
     if (dtrUrl.value.trim() === '') {
-      inlineError.value = 'The selected Catena-X infrastructure has no Digital Twin Registry URL.'
+      inlineError.value = 'The selected infrastructure has no Digital Twin Registry URL.'
       return
     }
 
