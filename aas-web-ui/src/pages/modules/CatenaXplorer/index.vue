@@ -431,7 +431,10 @@ SPDX-License-Identifier: MIT
     ],
     () => {
       resetEdcSessionState()
-      // Otherwise an infrastructure without partners would request the partner of the previous one
+      assetIdName.value = defaultAssetIdName
+      assetIdValue.value = ''
+      // Otherwise the partner of the previous infrastructure could be requested instead of the default one
+      selectedEdcPartnerId.value = ''
       edcCounterPartyId.value = ''
       edcCounterPartyAddress.value = ''
       edcPartnerReady.value = false

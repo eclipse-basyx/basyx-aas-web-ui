@@ -557,6 +557,39 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('readOnly')).toBe(true)
   })
 
+  it('requests the default partner of the new EDC infrastructure when both know the selected one', async () => {
+    const partners = ['provider', 'consumer'].map(id => ({
+      id, name: id, counterPartyId: `did:web:${id}`, counterPartyAddress: `https://${id}.test/api/v1/dsp`,
+    }))
+    const sharedPartnersInfrastructure = (id: string, defaultPartnerId: string) => ({
+      id,
+      template: 'catena-x',
+      catenaX: { accessMode: 'edc', edc: { proxyId: id, defaultPartnerId, partners } },
+    })
+    mockState.selectedInfrastructure = sharedPartnersInfrastructure('edc-provider', 'consumer')
+    await createWrapper()
+    await switchInfrastructure(sharedPartnersInfrastructure('edc-consumer', 'provider'))
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('edc-consumer', expect.objectContaining({
+      counterPartyId: 'did:web:provider',
+    }))
+  })
+
+  it('clears the search when switching the infrastructure', async () => {
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:assetIdName', 'batchId')
+    drawer.vm.$emit('update:assetIdValue', '4711')
+    await flushPromises()
+    await switchInfrastructure({ ...directInfrastructure, id: 'catena-x-direct-2' }, 'https://registry-2.test')
+
+    expect(drawer.props('assetIdName')).toBe('manufacturerPartId')
+    expect(drawer.props('assetIdValue')).toBe('')
+  })
+
   it('requests no partner when the new EDC infrastructure has none', async () => {
     const wrapper = await createWrapper()
     await switchInfrastructure(edcInfrastructure('two', false))
