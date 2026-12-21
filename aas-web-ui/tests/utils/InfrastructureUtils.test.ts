@@ -18,7 +18,7 @@ import {
   isSubmodelImportInfrastructure,
   normalizeInfrastructureTemplate,
   setEndpointFieldValue,
-  supportsCatenaXAccessMode,
+  supportsInfrastructure,
   supportsInfrastructureTemplate,
   usesAasEnvironment,
   usesSubmodelSuperpath,
@@ -138,15 +138,19 @@ describe('InfrastructureUtils.ts', () => {
     expect(getDefaultAasUploadMode(undefined)).toBe('client')
   })
 
-  it('checks the access mode of Catena-X infrastructures only', () => {
+  it('checks the template and, for Catena-X only, the access mode of an infrastructure', () => {
     const catenaX = createInfrastructure('catena-x')
+    const direct: InfrastructureConfig = { ...catenaX, catenaX: { accessMode: 'direct' } }
+    const edc: InfrastructureConfig = { ...catenaX, catenaX: { accessMode: 'edc' } }
+    const edcOnly = { supportedCatenaXAccessModes: ['edc'] }
 
-    expect(supportsCatenaXAccessMode(undefined, catenaX)).toBe(true)
-    expect(supportsCatenaXAccessMode([], catenaX)).toBe(true)
-    expect(supportsCatenaXAccessMode(['edc'], catenaX)).toBe(false)
-    expect(supportsCatenaXAccessMode(['edc'], { ...catenaX, catenaX: { accessMode: 'direct' } })).toBe(false)
-    expect(supportsCatenaXAccessMode(['edc'], { ...catenaX, catenaX: { accessMode: 'edc' } })).toBe(true)
-    expect(supportsCatenaXAccessMode(['edc'], createInfrastructure('full'))).toBe(true)
+    expect(supportsInfrastructure(undefined, direct)).toBe(true)
+    expect(supportsInfrastructure({ supportedCatenaXAccessModes: [] }, direct)).toBe(true)
+    expect(supportsInfrastructure(edcOnly, catenaX)).toBe(false)
+    expect(supportsInfrastructure(edcOnly, direct)).toBe(false)
+    expect(supportsInfrastructure(edcOnly, edc)).toBe(true)
+    expect(supportsInfrastructure(edcOnly, createInfrastructure('full'))).toBe(true)
+    expect(supportsInfrastructure({ ...edcOnly, supportedInfrastructureTemplates: ['full'] }, edc)).toBe(false)
   })
 
   it('defaults module template support to all templates', () => {

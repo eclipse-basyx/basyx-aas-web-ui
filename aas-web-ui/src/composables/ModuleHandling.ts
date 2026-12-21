@@ -10,7 +10,7 @@ import { useAASStore } from '@/store/AASDataStore'
 import { useEnvStore } from '@/store/EnvironmentStore'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { useNavigationStore } from '@/store/NavigationStore'
-import { supportsCatenaXAccessMode, supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
+import { supportsInfrastructure } from '@/utils/InfrastructureUtils'
 
 interface ModuleHandling {
   determineFilteredAndOrderedModuleRoutes: () => ModuleNavigationRoute[]
@@ -114,11 +114,7 @@ export function useModuleHandling (): ModuleHandling {
   // visibleOnRoutes) are ignored: hidden modules can still be opened via their route.
   function isModuleRouteAvailable (moduleRoute: ModuleNavigationRoute): boolean {
     return matchesMobileVisibility(moduleRoute)
-      && supportsInfrastructureTemplate(
-        moduleRoute?.meta?.supportedInfrastructureTemplates,
-        selectedInfrastructure.value,
-      )
-      && supportsCatenaXAccessMode(moduleRoute?.meta?.supportedCatenaXAccessModes, selectedInfrastructure.value)
+      && supportsInfrastructure(moduleRoute?.meta, selectedInfrastructure.value)
       && matchesSelectedAasRequirement(moduleRoute)
       && matchesSelectedNodeRequirement(moduleRoute)
       && matchesNeedsEnvVariablesRequirement(moduleRoute)

@@ -315,20 +315,23 @@ export function supportsInfrastructureTemplate (
   return validSupportedTemplates.includes(getInfrastructureTemplate(templateOrInfra))
 }
 
-// Restricts Catena-X infrastructures only; which templates are supported is up to supportsInfrastructureTemplate
-export function supportsCatenaXAccessMode (
-  supportedAccessModes: unknown,
+/**
+ * Whether a module with this route meta supports the infrastructure: its template and,
+ * for Catena-X infrastructures only, its access mode.
+ */
+export function supportsInfrastructure (
+  meta: Record<string, unknown> | undefined,
   infrastructure?: Pick<InfrastructureConfig, 'template' | 'catenaX' | 'components'> | null,
 ): boolean {
-  if (
-    !Array.isArray(supportedAccessModes)
-    || supportedAccessModes.length === 0
-    || getInfrastructureTemplate(infrastructure) !== 'catena-x'
-  ) {
-    return true
+  if (!supportsInfrastructureTemplate(meta?.supportedInfrastructureTemplates, infrastructure)) {
+    return false
   }
 
-  return supportedAccessModes.includes(getCatenaXAccessMode(infrastructure))
+  const accessModes = meta?.supportedCatenaXAccessModes
+  return !Array.isArray(accessModes)
+    || accessModes.length === 0
+    || getInfrastructureTemplate(infrastructure) !== 'catena-x'
+    || accessModes.includes(getCatenaXAccessMode(infrastructure))
 }
 
 export function usesAasEnvironment (

@@ -37,7 +37,7 @@ SPDX-License-Identifier: MIT
 
     <!-- One router view for all tabs: a view per tab would render the current tab several times -->
     <div :style="{ 'height': EDC_TAB_HEIGHT}">
-      <router-view />
+      <router-view v-if="infrastructureSupported" />
     </div>
 
   </v-container>
@@ -46,6 +46,8 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import { type LocationQueryRaw, useRoute, useRouter } from 'vue-router'
   import { EDC_TAB_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
+  import { useInfrastructureStore } from '@/store/InfrastructureStore'
+  import { supportsInfrastructure } from '@/utils/InfrastructureUtils'
   import routes from './routes'
 
   defineOptions({
@@ -62,6 +64,9 @@ SPDX-License-Identifier: MIT
   const route = useRoute()
   const router = useRouter()
 
+  // Stores
+  const infrastructureStore = useInfrastructureStore()
+
   // Data
   const tabs = ref(tabFromPath(route.path) || 'assets')
 
@@ -71,7 +76,17 @@ SPDX-License-Identifier: MIT
     icon: route.meta?.icon as string,
   })))
 
+  const infrastructureSupported = computed(() =>
+    supportsInfrastructure(route.meta, infrastructureStore.getSelectedInfrastructure),
+  )
+
   // Watcher
+  // The router checks the infrastructure only on navigation, not when it is switched or edited while the module is open.
+  // The tabs unmount at once, so they send no request to the default EDC proxy.
+  watch(infrastructureSupported, supported => {
+    if (!supported) void router.replace({ name: 'AASViewer' })
+  })
+
   watch(
     () => route.path,
     path => {

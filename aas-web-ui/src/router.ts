@@ -32,7 +32,7 @@ import { useAASStore } from '@/store/AASDataStore'
 import { useEnvStore } from '@/store/EnvironmentStore'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { useNavigationStore } from '@/store/NavigationStore'
-import { supportsCatenaXAccessMode, supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
+import { supportsInfrastructure } from '@/utils/InfrastructureUtils'
 import {
   moduleFileRecords,
   moduleFolderIndexFileRecords,
@@ -413,13 +413,7 @@ export async function createAppRouter (): Promise<Router> {
     if (lacksRequiredAuthenticationCredentials(meta)) {
       return 'AASViewer'
     }
-    if (
-      !supportsInfrastructureTemplate(
-        meta.supportedInfrastructureTemplates,
-        infrastructureStore.getSelectedInfrastructure,
-      )
-      || !supportsCatenaXAccessMode(meta.supportedCatenaXAccessModes, infrastructureStore.getSelectedInfrastructure)
-    ) {
+    if (!supportsInfrastructure(meta, infrastructureStore.getSelectedInfrastructure)) {
       return 'AASViewer'
     }
     if (meta.isOnlyVisibleWithSelectedAas && (!query || !Object.hasOwn(query, 'aas') || !String(query.aas).trim())) {
@@ -993,13 +987,7 @@ export async function createAppRouter (): Promise<Router> {
       }
     }
 
-    if (
-      !supportsInfrastructureTemplate(
-        to.meta?.supportedInfrastructureTemplates,
-        infrastructureStore.getSelectedInfrastructure,
-      )
-      || !supportsCatenaXAccessMode(to.meta?.supportedCatenaXAccessModes, infrastructureStore.getSelectedInfrastructure)
-    ) {
+    if (!supportsInfrastructure(to.meta, infrastructureStore.getSelectedInfrastructure)) {
       return { name: 'AASViewer', replace: true }
     }
 
