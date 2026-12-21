@@ -781,6 +781,60 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(drawer.props('inlineError')).toBe('')
   })
 
+  it('keeps a dialog open that was opened while a duplicate was being saved', async () => {
+    let resolveSave!: (saved: boolean) => void
+    mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSave = resolve
+    }))
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    const dialog = wrapper.findComponent({ name: 'DescriptorEditDialog' })
+    drawer.vm.$emit('duplicate', descriptors[0])
+    drawer.vm.$emit('create')
+    await flushPromises()
+
+    resolveSave(true)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(true)
+
+    mockDeps.postAasDescriptor.mockResolvedValueOnce(true)
+    dialog.vm.$emit('save', { id: 'urn:example:aas:new' })
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+  })
+
+  it.each(['save', 'delete'])('neither navigates nor reloads when a %s finishes after CatenaXplorer was left', async action => {
+    let resolveRequest!: (success: boolean) => void
+    const request = action === 'save' ? mockDeps.postAasDescriptor : mockDeps.deleteAasDescriptor
+    request.mockImplementationOnce(() => new Promise(resolve => {
+      resolveRequest = resolve
+    }))
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    if (action === 'save') {
+      drawer.vm.$emit('duplicate', descriptors[0])
+    } else {
+      drawer.vm.$emit('delete', descriptors[0])
+      wrapper.findComponent({ name: 'DeleteDescriptorDialog' }).vm.$emit('delete')
+    }
+    await flushPromises()
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+    wrapper.unmount()
+
+    resolveRequest(true)
+    await flushPromises()
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+    expect(mockDeps.fetchAasDescriptorListPage).not.toHaveBeenCalled()
+  })
+
   it('clears the search when switching the infrastructure', async () => {
     mockState.selectedInfrastructure = directInfrastructure
     mockState.aasRegistryURL = 'https://registry.test'

@@ -310,6 +310,7 @@ SPDX-License-Identifier: MIT
   const runtimePartnerLoaded = ref(false)
   const edcPartnerReady = ref(false)
   const savePartnerDialog = ref(false)
+  let isUnmounted = false
 
   const selectedInfrastructure = computed(() => infrastructureStore.getSelectedInfrastructure)
   const isCatenaXInfrastructure = computed(() => selectedInfrastructure.value?.template === 'catena-x')
@@ -397,6 +398,7 @@ SPDX-License-Identifier: MIT
   })
 
   onBeforeUnmount(() => {
+    isUnmounted = true
     cancelSubmodelOpen()
   })
 
@@ -1402,6 +1404,11 @@ SPDX-License-Identifier: MIT
     descriptorDialog.value = true
   }
 
+  // Whether the page may still react to a finished save or deletion
+  function isStillOpenFor (infrastructureId: string | undefined): boolean {
+    return !isUnmounted && selectedInfrastructure.value?.id === infrastructureId
+  }
+
   async function saveDescriptor (descriptor: Record<string, unknown>): Promise<void> {
     inlineError.value = ''
 
@@ -1415,6 +1422,8 @@ SPDX-License-Identifier: MIT
     }
 
     isSavingDescriptor.value = true
+    // Duplicating saves without the dialog, so the user may open it in the meantime
+    const savesFromDialog = descriptorDialog.value
     const descriptorIdToSelect = typeof descriptor.id === 'string' ? descriptor.id : ''
     const infrastructureId = selectedInfrastructure.value?.id
 
@@ -1423,7 +1432,7 @@ SPDX-License-Identifier: MIT
         ? await putAasDescriptor(descriptor as any)
         : await postAasDescriptor(descriptor as any)
 
-      if (selectedInfrastructure.value?.id !== infrastructureId) {
+      if (!isStillOpenFor(infrastructureId)) {
         return
       }
 
@@ -1432,7 +1441,9 @@ SPDX-License-Identifier: MIT
         return
       }
 
-      descriptorDialog.value = false
+      if (savesFromDialog) {
+        descriptorDialog.value = false
+      }
       assetIdName.value = defaultAssetIdName
       assetIdValue.value = ''
       if (descriptorIdToSelect !== '') {
@@ -1440,7 +1451,7 @@ SPDX-License-Identifier: MIT
         updateSelectedDescriptorRoute(descriptorIdToSelect)
       }
       await loadDescriptors()
-      if (selectedInfrastructure.value?.id !== infrastructureId) {
+      if (!isStillOpenFor(infrastructureId)) {
         return
       }
       setSelectedDescriptorById(descriptorIdToSelect)
@@ -1483,7 +1494,7 @@ SPDX-License-Identifier: MIT
 
     try {
       const deleted = await deleteAasDescriptor(descriptorId)
-      if (selectedInfrastructure.value?.id !== infrastructureId) {
+      if (!isStillOpenFor(infrastructureId)) {
         return
       }
 
