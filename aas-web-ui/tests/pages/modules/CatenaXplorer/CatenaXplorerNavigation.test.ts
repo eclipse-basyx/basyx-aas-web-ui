@@ -493,6 +493,7 @@ describe('CatenaXplorer infrastructure switch', () => {
 
     expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
     expect(shownDescriptors(wrapper)).toEqual(descriptors)
+    expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('readOnly')).toBe(false)
   })
 
   it('requests only the partner of the new infrastructure when switching from direct to EDC', async () => {
@@ -553,6 +554,7 @@ describe('CatenaXplorer infrastructure switch', () => {
 
     expect(mockDeps.fetchAasDescriptorListPage).not.toHaveBeenCalled()
     expect(shownDescriptors(wrapper)).toEqual([])
+    expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('readOnly')).toBe(true)
   })
 
   it('requests no partner when the new EDC infrastructure has none', async () => {

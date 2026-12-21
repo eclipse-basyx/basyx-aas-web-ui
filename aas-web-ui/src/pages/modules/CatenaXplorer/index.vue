@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
     :inline-error="inlineError"
     :is-loading="isLoading"
     :is-loading-more="isLoadingMoreDescriptors"
-    :read-only="isEdcAccessMode"
+    :read-only="dtrUrl === ''"
     :runtime-partner-loaded="runtimePartnerLoaded"
     :selected-descriptor-id="selectedDescriptorId"
     @clear="clearSearch"
@@ -111,7 +111,7 @@ SPDX-License-Identifier: MIT
               :inline-error="inlineError"
               :is-loading="isLoading"
               :is-loading-more="isLoadingMoreDescriptors"
-              :read-only="isEdcAccessMode"
+              :read-only="dtrUrl === ''"
               :runtime-partner-loaded="runtimePartnerLoaded"
               :selected-descriptor-id="selectedDescriptorId"
               @clear="clearSearch"
@@ -310,10 +310,7 @@ SPDX-License-Identifier: MIT
 
   const selectedInfrastructure = computed(() => infrastructureStore.getSelectedInfrastructure)
   const isCatenaXInfrastructure = computed(() => selectedInfrastructure.value?.template === 'catena-x')
-  const isEdcAccessMode = computed(() =>
-    isCatenaXInfrastructure.value
-    && getCatenaXAccessMode(selectedInfrastructure.value) === 'edc',
-  )
+  const isEdcAccessMode = computed(() => getCatenaXAccessMode(selectedInfrastructure.value) === 'edc')
   // The page stays open on a switch to another template, whose AAS registry is no Digital Twin Registry
   const dtrUrl = computed(() =>
     isCatenaXInfrastructure.value && !isEdcAccessMode.value ? infrastructureStore.getAASRegistryURL : '',
@@ -1365,8 +1362,7 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    if (dtrUrl.value.trim() === '') {
-      inlineError.value = 'The selected infrastructure has no Digital Twin Registry URL.'
+    if (!isDescriptorSourceConfigured()) {
       return
     }
 

@@ -39,7 +39,7 @@ SPDX-License-Identifier: MIT
       :disabled="isBusy || (edcAccessEnabled && !edcPartnerReady)"
       :dtr-url="dtrUrl"
       :is-loading="isBusy"
-      show-curl
+      :show-curl="edcAccessEnabled || dtrUrl !== ''"
       @clear="emit('clear')"
       @search="emit('search')"
     />
