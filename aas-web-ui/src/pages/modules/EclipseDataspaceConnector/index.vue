@@ -54,6 +54,7 @@ SPDX-License-Identifier: MIT
     isDesktopModule: true,
     isMobileModule: false,
     supportedInfrastructureTemplates: ['catena-x'],
+    supportedCatenaXAccessModes: ['edc'],
     preserveRouteQuery: true,
   })
 

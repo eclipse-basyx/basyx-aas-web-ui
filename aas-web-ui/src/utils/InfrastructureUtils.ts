@@ -315,6 +315,22 @@ export function supportsInfrastructureTemplate (
   return validSupportedTemplates.includes(getInfrastructureTemplate(templateOrInfra))
 }
 
+// Restricts Catena-X infrastructures only; which templates are supported is up to supportsInfrastructureTemplate
+export function supportsCatenaXAccessMode (
+  supportedAccessModes: unknown,
+  infrastructure?: Pick<InfrastructureConfig, 'template' | 'catenaX' | 'components'> | null,
+): boolean {
+  if (
+    !Array.isArray(supportedAccessModes)
+    || supportedAccessModes.length === 0
+    || getInfrastructureTemplate(infrastructure) !== 'catena-x'
+  ) {
+    return true
+  }
+
+  return supportedAccessModes.includes(getCatenaXAccessMode(infrastructure))
+}
+
 export function usesAasEnvironment (
   templateOrInfra?: InfrastructureTemplate | Pick<InfrastructureConfig, 'template'> | null,
 ): boolean {

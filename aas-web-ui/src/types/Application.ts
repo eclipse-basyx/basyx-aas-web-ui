@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { BaSyxComponentKey } from '@/types/BaSyx'
-import type { InfrastructureTemplate } from '@/types/Infrastructure'
+import type { CatenaXAccessMode, InfrastructureTemplate } from '@/types/Infrastructure'
 
 export interface SnackbarType {
   status: boolean
@@ -79,6 +79,7 @@ export interface ModuleNavigationRouteMeta {
   needsModules?: Array<string>
   needsInfrastructureEndpoints?: Array<BaSyxComponentKey>
   supportedInfrastructureTemplates?: InfrastructureTemplate[]
+  supportedCatenaXAccessModes?: CatenaXAccessMode[]
   needsAuthentication?: boolean
   preserveRouteQuery?: boolean
 }

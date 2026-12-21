@@ -32,7 +32,7 @@ import { useAASStore } from '@/store/AASDataStore'
 import { useEnvStore } from '@/store/EnvironmentStore'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { useNavigationStore } from '@/store/NavigationStore'
-import { supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
+import { supportsCatenaXAccessMode, supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
 import {
   moduleFileRecords,
   moduleFolderIndexFileRecords,
@@ -418,6 +418,7 @@ export async function createAppRouter (): Promise<Router> {
         meta.supportedInfrastructureTemplates,
         infrastructureStore.getSelectedInfrastructure,
       )
+      || !supportsCatenaXAccessMode(meta.supportedCatenaXAccessModes, infrastructureStore.getSelectedInfrastructure)
     ) {
       return 'AASViewer'
     }
@@ -997,6 +998,7 @@ export async function createAppRouter (): Promise<Router> {
         to.meta?.supportedInfrastructureTemplates,
         infrastructureStore.getSelectedInfrastructure,
       )
+      || !supportsCatenaXAccessMode(to.meta?.supportedCatenaXAccessModes, infrastructureStore.getSelectedInfrastructure)
     ) {
       return { name: 'AASViewer', replace: true }
     }

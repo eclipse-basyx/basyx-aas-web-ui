@@ -38,6 +38,18 @@ defineOptions({
 });
 ```
 
+Modules can further limit Catena-X infrastructures to specific access modes (`direct`, `edc`) with
+`supportedCatenaXAccessModes`. When it is omitted or empty, all access modes are supported. It does not affect other
+infrastructure templates. Child routes inherit this list.
+
+```ts
+defineOptions({
+    moduleTitle: 'My EDC Module',
+    supportedInfrastructureTemplates: ['catena-x'],
+    supportedCatenaXAccessModes: ['edc'],
+});
+```
+
 List required modules by their case-sensitive route names in `needsModules`. Child routes inherit this list.
 The check only requires the routes to exist. Their current visibility and availability do not matter.
 If a required module is missing, the dependent module disappears from the menu. Opening its URL or
@@ -55,10 +67,10 @@ defineOptions({
 Before a module offers a link to another module, it can check that module with `useModuleHandling()`:
 
 - `isModuleAvailable(moduleName)`: the module exists and all its requirements are met in the current state
-  (device, infrastructure template, selected AAS or node, env variables, required modules, infrastructure endpoints,
-  resource access, authentication). The router does not enforce all of these requirements, so a module that is not
-  available may still be reachable by its URL. Hidden modules (`isVisibleModule: false`) and modules restricted by
-  `visibleOnRoutes` count as available, because their route can be opened.
+  (device, infrastructure template, Catena-X access mode, selected AAS or node, env variables, required modules,
+  infrastructure endpoints, resource access, authentication). The router does not enforce all of these requirements,
+  so a module that is not available may still be reachable by its URL. Hidden modules (`isVisibleModule: false`) and
+  modules restricted by `visibleOnRoutes` count as available, because their route can be opened.
 - `isModuleVisible(moduleName)`: the module is available and listed in the module navigation on the current route.
 - `getModuleRouteLocation(moduleName)`: the route location for a link to the module, or `undefined` if the module is
   not available. For modules with `preserveRouteQuery`, it carries the current URL query, like the module navigation.

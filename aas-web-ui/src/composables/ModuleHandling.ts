@@ -10,7 +10,7 @@ import { useAASStore } from '@/store/AASDataStore'
 import { useEnvStore } from '@/store/EnvironmentStore'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { useNavigationStore } from '@/store/NavigationStore'
-import { supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
+import { supportsCatenaXAccessMode, supportsInfrastructureTemplate } from '@/utils/InfrastructureUtils'
 
 interface ModuleHandling {
   determineFilteredAndOrderedModuleRoutes: () => ModuleNavigationRoute[]
@@ -118,6 +118,7 @@ export function useModuleHandling (): ModuleHandling {
         moduleRoute?.meta?.supportedInfrastructureTemplates,
         selectedInfrastructure.value,
       )
+      && supportsCatenaXAccessMode(moduleRoute?.meta?.supportedCatenaXAccessModes, selectedInfrastructure.value)
       && matchesSelectedAasRequirement(moduleRoute)
       && matchesSelectedNodeRequirement(moduleRoute)
       && matchesNeedsEnvVariablesRequirement(moduleRoute)
