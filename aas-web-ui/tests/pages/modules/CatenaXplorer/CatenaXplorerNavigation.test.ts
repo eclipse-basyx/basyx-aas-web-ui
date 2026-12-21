@@ -532,6 +532,14 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
   })
 
+  it('reloads the descriptors when the registry URL of the selected infrastructure changes', async () => {
+    await createWrapper()
+    await switchInfrastructure(directInfrastructure, 'https://registry.test')
+    await switchInfrastructure(directInfrastructure, 'https://registry-2.test')
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+  })
+
   it('requests no partner when the new EDC infrastructure has none', async () => {
     const wrapper = await createWrapper()
     await switchInfrastructure(edcInfrastructure('two', false))
