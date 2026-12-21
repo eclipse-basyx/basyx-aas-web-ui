@@ -931,6 +931,28 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual([])
   })
 
+  it('reloads the descriptors with the current search after a deletion', async () => {
+    mockDeps.deleteAasDescriptor.mockResolvedValueOnce(true)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:assetIdValue', '4711')
+    drawer.vm.$emit('search')
+    await flushPromises()
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+
+    drawer.vm.$emit('delete', descriptors[0])
+    wrapper.findComponent({ name: 'DeleteDescriptorDialog' }).vm.$emit('delete')
+    await flushPromises()
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledWith(expect.objectContaining({
+      assetIds: [{ name: 'manufacturerPartId', value: '4711' }],
+    }))
+    expect(drawer.props('assetIdValue')).toBe('4711')
+  })
+
   it('clears the descriptors after a login in EDC mode and keeps the registry for the next request', async () => {
     mockDeps.routerReplace.mockResolvedValue(undefined)
     mockRouteState.route.query = {

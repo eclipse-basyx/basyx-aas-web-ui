@@ -1514,7 +1514,7 @@ SPDX-License-Identifier: MIT
       if (selectedDescriptorId.value === descriptorId) {
         setSelectedDescriptorById('')
       }
-      await loadDescriptors()
+      await loadDescriptors(activeAssetIds.value)
     } catch (error) {
       console.warn(error)
       inlineError.value = 'Could not delete AAS descriptor from the Digital Twin Registry.'
