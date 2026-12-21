@@ -53,7 +53,8 @@ const mockState = await vi.hoisted(async () => (await import('vue')).reactive({
   triggerAASListReload: 0,
 }))
 
-const mockRouteState = vi.hoisted(() => ({
+// Reactive, so a test can change the URL of a mounted CatenaXplorer
+const mockRouteState = await vi.hoisted(async () => (await import('vue')).reactive({
   currentRoute: { value: { name: 'CatenaXplorer', query: {} as Record<string, string> } },
   route: { query: {} as Record<string, string> },
 }))
@@ -62,6 +63,7 @@ const mockDeps = vi.hoisted(() => ({
   consumeFailureStatus: vi.fn(),
   dispatchSnackbar: vi.fn(),
   fetchAasDescriptorListPage: vi.fn(),
+  fetchDtrShellDescriptorById: vi.fn(),
   fetchDtrShellDescriptors: vi.fn(),
   fetchSm: vi.fn(),
   routerPush: vi.fn(),
@@ -97,7 +99,7 @@ vi.mock('@/composables/Client/AASRegistryClient', () => ({
 vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
   useCatenaXEdcClient: () => ({
     consumeLastRequestFailureDetails: vi.fn(),
-    fetchDtrShellDescriptorById: vi.fn(),
+    fetchDtrShellDescriptorById: mockDeps.fetchDtrShellDescriptorById,
     fetchDtrShellDescriptors: mockDeps.fetchDtrShellDescriptors,
     fetchSubmodel: vi.fn(),
   }),
@@ -763,6 +765,20 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-one', expect.objectContaining({
       dtrAssetId: 'second-registry',
     }))
+  })
+
+  it('requests no descriptor from the URL after a login in EDC mode until the partner is loaded', async () => {
+    const wrapper = await createWrapper()
+    mockState.triggerAASListReload += 1
+    await flushPromises()
+
+    mockRouteState.route.query = { descriptorId: 'urn:example:aas:unlisted' } // E.g. the back button of the browser
+    await flushPromises()
+    expect(mockDeps.fetchDtrShellDescriptorById).not.toHaveBeenCalled()
+
+    wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).vm.$emit('load-partner')
+    await flushPromises()
+    expect(mockDeps.fetchDtrShellDescriptorById).toHaveBeenCalledTimes(1)
   })
 
   it('clears the search when loading the partner again after a login in EDC mode', async () => {

@@ -1331,6 +1331,11 @@ SPDX-License-Identifier: MIT
       return
     }
 
+    // Only loading the partner may start a contract negotiation, not e.g. the back button of the browser
+    if (isEdcAccessMode.value && !edcPartnerReady.value) {
+      return
+    }
+
     const descriptor = await fetchDescriptorById(descriptorId, generation)
     if (generation !== descriptorPaginationGeneration.value) {
       return
