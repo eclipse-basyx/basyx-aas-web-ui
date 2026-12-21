@@ -5,7 +5,7 @@
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
@@ -340,6 +340,21 @@ describe('InfrastructureStore', () => {
 
         expect(store.getHasAuthenticationCredentials, scenario.name).toBe(scenario.expected)
       }
+    })
+  })
+
+  describe('reset to default infrastructures', () => {
+    it('keeps the selected infrastructure without selecting the default one in between', async () => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      await store.dispatchSelectInfrastructure('editor', false)
+      const selectedIds: Array<string | null> = []
+      watch(() => store.getSelectedInfrastructureId, id => selectedIds.push(id), { flush: 'sync' })
+
+      await store.dispatchResetToDefaultInfrastructures()
+
+      expect(selectedIds).toEqual([])
+      expect(store.getSelectedInfrastructureId).toBe('editor')
     })
   })
 

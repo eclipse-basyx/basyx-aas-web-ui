@@ -327,9 +327,13 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
 
     const result = await infrastructureStorage.loadInfrastructuresFromStorage(envConfig)
 
-    // Set the loaded values
-    selectedInfrastructureId.value = result.selectedInfrastructureId
+    // Set the loaded values. A selection that still exists stays, so a reset shows no switch to another
+    // infrastructure in between, e.g. to a module that watches the selected infrastructure.
+    const previousSelectedId = selectedInfrastructureId.value
     infrastructures.value = result.infrastructures
+    selectedInfrastructureId.value = result.infrastructures.some(infra => infra.id === previousSelectedId)
+      ? previousSelectedId
+      : result.selectedInfrastructureId
   }
 
   function saveInfrastructuresToStorage (): void {
