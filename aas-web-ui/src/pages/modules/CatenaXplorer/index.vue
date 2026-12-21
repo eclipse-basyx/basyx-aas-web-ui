@@ -1405,8 +1405,10 @@ SPDX-License-Identifier: MIT
   }
 
   // Whether the page may still react to a finished save or deletion
-  function isStillOpenFor (infrastructureId: string | undefined): boolean {
-    return !isUnmounted && selectedInfrastructure.value?.id === infrastructureId
+  function isStillOpenFor (infrastructureId: string | undefined, registryUrl: string): boolean {
+    return !isUnmounted
+      && selectedInfrastructure.value?.id === infrastructureId
+      && dtrUrl.value === registryUrl // Saving the infrastructure may change its access mode or registry
   }
 
   async function saveDescriptor (descriptor: Record<string, unknown>): Promise<void> {
@@ -1422,22 +1424,24 @@ SPDX-License-Identifier: MIT
     }
 
     isSavingDescriptor.value = true
-    // Duplicating saves without the dialog, so the user may open it in the meantime
+    // Duplicating saves without the dialog, so the user may open it in the meantime, also in another mode
     const savesFromDialog = descriptorDialog.value
     const descriptorIdToSelect = typeof descriptor.id === 'string' ? descriptor.id : ''
     const infrastructureId = selectedInfrastructure.value?.id
+    const registryUrl = dtrUrl.value
+    const action = descriptorDialogMode.value === 'edit' ? 'update' : 'create'
 
     try {
-      const saved = descriptorDialogMode.value === 'edit'
+      const saved = action === 'update'
         ? await putAasDescriptor(descriptor as any)
         : await postAasDescriptor(descriptor as any)
 
-      if (!isStillOpenFor(infrastructureId)) {
+      if (!isStillOpenFor(infrastructureId, registryUrl)) {
         return
       }
 
       if (!saved) {
-        inlineError.value = `Could not ${descriptorDialogMode.value === 'edit' ? 'update' : 'create'} AAS descriptor in the Digital Twin Registry.`
+        inlineError.value = `Could not ${action} AAS descriptor in the Digital Twin Registry.`
         return
       }
 
@@ -1451,7 +1455,7 @@ SPDX-License-Identifier: MIT
         updateSelectedDescriptorRoute(descriptorIdToSelect)
       }
       await loadDescriptors()
-      if (!isStillOpenFor(infrastructureId)) {
+      if (!isStillOpenFor(infrastructureId, registryUrl)) {
         return
       }
       setSelectedDescriptorById(descriptorIdToSelect)
@@ -1460,7 +1464,7 @@ SPDX-License-Identifier: MIT
       }
     } catch (error) {
       console.warn(error)
-      inlineError.value = `Could not ${descriptorDialogMode.value === 'edit' ? 'update' : 'create'} AAS descriptor in the Digital Twin Registry.`
+      inlineError.value = `Could not ${action} AAS descriptor in the Digital Twin Registry.`
     } finally {
       isSavingDescriptor.value = false
     }
@@ -1491,10 +1495,11 @@ SPDX-License-Identifier: MIT
     isDeletingDescriptor.value = true
     inlineError.value = ''
     const infrastructureId = selectedInfrastructure.value?.id
+    const registryUrl = dtrUrl.value
 
     try {
       const deleted = await deleteAasDescriptor(descriptorId)
-      if (!isStillOpenFor(infrastructureId)) {
+      if (!isStillOpenFor(infrastructureId, registryUrl)) {
         return
       }
 

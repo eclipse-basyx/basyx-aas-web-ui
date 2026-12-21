@@ -716,6 +716,53 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
   })
 
+  it.each(['save', 'delete'])('ignores a finished %s after the infrastructure was changed to EDC access', async action => {
+    let resolveRequest!: (success: boolean) => void
+    const request = action === 'save' ? mockDeps.postAasDescriptor : mockDeps.deleteAasDescriptor
+    request.mockImplementationOnce(() => new Promise(resolve => {
+      resolveRequest = resolve
+    }))
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    if (action === 'save') {
+      drawer.vm.$emit('duplicate', descriptors[0])
+    } else {
+      drawer.vm.$emit('delete', descriptors[0])
+      wrapper.findComponent({ name: 'DeleteDescriptorDialog' }).vm.$emit('delete')
+    }
+    await flushPromises()
+    await switchInfrastructure({ ...edcInfrastructure('two'), id: directInfrastructure.id })
+
+    resolveRequest(true)
+    await flushPromises()
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed duplicate as not created when the edit dialog was opened in the meantime', async () => {
+    let resolveSave!: (saved: boolean) => void
+    mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSave = resolve
+    }))
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('duplicate', descriptors[0])
+    drawer.vm.$emit('edit', descriptors[0])
+    await flushPromises()
+
+    resolveSave(false)
+    await flushPromises()
+
+    expect(drawer.props('inlineError')).toBe('Could not create AAS descriptor in the Digital Twin Registry.')
+  })
+
   it('shows no error for a descriptor that could not be saved in the previous infrastructure', async () => {
     let resolveSave!: (saved: boolean) => void
     mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
