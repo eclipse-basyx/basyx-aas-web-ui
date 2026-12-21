@@ -57,10 +57,11 @@ const contractContext = {
 
 const dsp2025ContextUrl = 'https://w3id.org/dspace/2025/1/context.jsonld'
 const dsp2025OdrlProfileUrl = 'https://w3id.org/dspace/2025/1/odrl-profile.jsonld'
-const dsp2025PathSuffix = '/2025-1'
 // Tried in this order for a partner whose DSP versions can't be read from its `/.well-known/dspace-version`,
 // see `requestCatalog`. DSP 2024/1 is left out: tractusx-edc speaks it only next to v0.8.
-const dspFallbackVersions: DspVersion[] = [{ version: '2025-1', path: dsp2025PathSuffix }, { version: 'v0.8', path: '' }]
+const dspFallbackVersions: DspVersion[] = [{ version: '2025-1', path: '/2025-1' }, { version: 'v0.8', path: '' }]
+// The version paths left out of a partner address for the fallback. Only these: `/v1` of `…/api/v1` belongs to the address.
+const dspVersionSuffixPattern = /\/(?:2025-1|2024\/1|v0\.8)$/
 // A failed catalog request that shows the version isn't spoken: the own EDC has no dispatcher for it, or the partner
 // doesn't serve its path. Other failures, e.g. a missing credential, an unreachable partner or a DSP error, are final.
 const dspVersionMismatchPattern = /No provider dispatcher registered for protocol|404 Not Found/
@@ -581,7 +582,8 @@ export async function resolveDspParams (
 /**
  * Requests the catalog of a partner in the DSP version `resolveDspParams` picks. A partner whose versions are unknown is
  * asked in each of `dspFallbackVersions` until one answers or fails for another reason than the version, see
- * `dspVersionMismatchPattern`; the one that answered is then cached like a listed version.
+ * `dspVersionMismatchPattern`; the one that answered is then cached like a listed version. A version whose address isn't
+ * on the allowlist is left out.
  * `catalogBody` is built, and so validated, before the partner is asked for its versions; each request sets its DSP params.
  * Returns the response of the EDC, the last one if none answered, and the DSP params it was asked with.
  */
@@ -602,7 +604,11 @@ export async function requestCatalog (
   const baseAddress = fallbackBaseAddress(address)
   let result
   for (const version of dspFallbackVersions) {
-    result = await ask(dspParamsOf(baseAddress, version))
+    const dsp = dspParamsOf(baseAddress, version)
+    if (!isCounterPartyAddressAllowed(proxy, dsp.counterPartyAddress)) {
+      continue // Without its version path, the address may be above the allowed one
+    }
+    result = await ask(dsp)
     if (result.response.status >= 200 && result.response.status < 300) {
       cacheDspVersions(proxy, dspVersionCacheKey(address, true), { baseAddress, versions: [version] })
       break
@@ -611,16 +617,18 @@ export async function requestCatalog (
       break
     }
   }
+  if (!result) {
+    assertCounterPartyAddressAllowed(proxy, baseAddress) // Throws: no version was asked, so the address of v0.8 isn't allowed
+  }
   return result!
 }
 
 /**
- * The DSP address of a partner whose versions are unknown, without the path of DSP 2025-1, e.g. `…/api/v1/dsp`.
+ * The DSP address of a partner whose versions are unknown, without a version path, e.g. `…/api/v1/dsp`.
  * Partner configs and DTR descriptors usually name the unversioned address, the path of each fallback version is added to it.
  */
 function fallbackBaseAddress (counterPartyAddress: string): string {
-  const path = dspAddressPath(counterPartyAddress)
-  return dspAddressWithPath(counterPartyAddress, path.endsWith(dsp2025PathSuffix) ? path.slice(0, -dsp2025PathSuffix.length) : path)
+  return dspAddressWithPath(counterPartyAddress, dspAddressPath(counterPartyAddress).replace(dspVersionSuffixPattern, ''))
 }
 
 // DSP 2025-1, for a request built without `resolveDspParams`

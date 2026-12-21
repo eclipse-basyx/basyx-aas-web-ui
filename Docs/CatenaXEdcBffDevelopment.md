@@ -598,11 +598,13 @@ lists at its `dspEndpoint` as well, with 2024/1 below 0.8 (see below). It sends 
 - Without `dspEndpoint`, or if the own connector doesn't answer, every version of the partner counts.
 - Without a usable answer of the partner, the BFF tries DSP 2025-1 and, if the catalog request fails, DSP 0.8. For
   2025-1 it adds `/2025-1` to the path of the address, e.g. `https://partner.test/api/v1/dsp?tenant=a` becomes
-  `https://partner.test/api/v1/dsp/2025-1?tenant=a`; for 0.8 it takes the address without `/2025-1`. DSP 2024/1 isn't
-  tried, as tractusx-edc speaks it only next to 0.8. The version that answered is used for the contract request and
-  kept like a listed one. Only a failure that shows the version isn't spoken leads to 0.8: the own EDC has no
-  dispatcher for it (`No provider dispatcher registered for protocol`), or the partner answers `404 Not Found`. Other
-  failures, e.g. a missing credential, an unreachable partner or a DSP error, are returned at once.
+  `https://partner.test/api/v1/dsp/2025-1?tenant=a`; for 0.8 it takes the address as it is. A version path at the end
+  of the address (`/2025-1`, `/2024/1` or `/v0.8`) is removed first, and a version whose address is then off the
+  allowlist isn't tried, so allow the address without version path. DSP 2024/1 isn't tried, as tractusx-edc speaks it
+  only next to 0.8. The version that answered is used for the contract request and kept like a listed one. Only a
+  failure that shows the version isn't spoken leads to 0.8: the own EDC has no dispatcher for it (`No provider
+  dispatcher registered for protocol`), or the partner answers `404 Not Found`. Other failures, e.g. a missing
+  credential, an unreachable partner or a DSP error, are returned at once.
 - The answers are cached per proxy for 10 minutes, a failed lookup for 1 minute.
 
 The BFF prefers DSP 0.8 to 2024/1 and takes 2024/1 only if it is the one version both connectors list: tractusx-edc

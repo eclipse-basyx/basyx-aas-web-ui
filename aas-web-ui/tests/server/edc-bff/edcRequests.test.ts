@@ -1449,17 +1449,34 @@ describe('EDC BFF DSP version lookup', () => {
   const dsp2025 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a', protocol: 'dataspace-protocol-http:2025-1' }
   const dsp08 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp?tenant=a', protocol: 'dataspace-protocol-http' }
 
-  it('asks a partner with unknown DSP versions in DSP 2025-1 and then in v0.8, and keeps the one that answered', async () => {
+  it.each(['', '/2025-1', '/v0.8', '/2024/1'])('asks a partner with unknown DSP versions at …/dsp%s in DSP 2025-1 and then in v0.8, and keeps the one that answered', async versionPath => {
     const proxy = createProxyConfig()
     const { fetchMock, catalogRequests } = catalogFetch(['dataspace-protocol-http'])
 
     for (let request = 0; request < 2; request++) {
-      const { response, dsp } = await requestCatalog(proxy, 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a', catalogBody, fetchMock as typeof fetch)
+      const { response, dsp } = await requestCatalog(proxy, `https://counterparty-dsp.test/api/v1/dsp${versionPath}?tenant=a`, catalogBody, fetchMock as typeof fetch)
       expect(response.status).toBe(200)
       expect(dsp).toEqual(dsp08)
     }
     // DSP 2024/1 isn't tried, and the second request goes to v0.8 at once
     expect(catalogRequests).toEqual([dsp2025, dsp08, dsp08])
+  })
+
+  it('asks only at fallback addresses on the allowlist', async () => {
+    const address = 'https://counterparty-dsp.test/api/v1/dsp'
+    const { fetchMock, catalogRequests } = catalogFetch([])
+
+    // DSP v0.8 is served at `…/dsp`, above the allowed address
+    const dsp2025Proxy = { ...createProxyConfig(), allowedCounterPartyAddresses: [`${address}/2025-1`] }
+    const { response } = await requestCatalog(dsp2025Proxy, `${address}/2025-1?tenant=a`, catalogBody, fetchMock as typeof fetch)
+    expect(response.status).toBe(502)
+    expect(catalogRequests).toEqual([dsp2025])
+
+    const dsp08Proxy = { ...createProxyConfig(), allowedCounterPartyAddresses: [`${address}/v0.8`] }
+    await expect(requestCatalog(dsp08Proxy, `${address}/v0.8?tenant=a`, catalogBody, fetchMock as typeof fetch))
+      .rejects
+      .toMatchObject({ status: 400, code: 'EDC_COUNTER_PARTY_ADDRESS_NOT_ALLOWED' })
+    expect(catalogRequests).toEqual([dsp2025])
   })
 
   it('returns the last failed catalog response if no fallback DSP version answers', async () => {
