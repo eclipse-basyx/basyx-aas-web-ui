@@ -4,7 +4,7 @@
 
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import EclipseDataspaceConnector from '@/pages/modules/EclipseDataspaceConnector/index.vue'
 import { buildModuleRouteMeta, type ModuleRouteMeta } from '@/utils/ModuleRouteUtils'
@@ -35,6 +35,9 @@ describe('EclipseDataspaceConnector/index.vue', () => {
     expect(wrapper.find('router-view-stub').exists()).toBe(true)
 
     infrastructureStore.getSelectedInfrastructure = { template: 'catena-x', catenaX: { accessMode: 'direct' } }
+    await nextTick()
+    // The tabs unmount before the redirect, so they send no request to the default EDC proxy
+    expect(wrapper.find('router-view-stub').exists()).toBe(false)
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('AASViewer')
