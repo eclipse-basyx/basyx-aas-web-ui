@@ -599,6 +599,27 @@ describe('CatenaXplorer infrastructure switch', () => {
       .toBe('did:web:unknown')
   })
 
+  it('keeps the linked registry when the configuration spells the partner address differently', async () => {
+    mockDeps.routerReplace.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    mockRouteState.route.query = {
+      counterPartyId: 'did:web:two',
+      counterPartyAddress: 'https://TWO.test/api/v1/dsp/',
+      dtrAssetId: 'second-registry',
+    }
+    const wrapper = await createWrapper()
+    mockRouteState.route.query = {}
+    await switchInfrastructure(edcInfrastructure('two'))
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-two', expect.objectContaining({
+      counterPartyAddress: 'https://two.test/api/v1/dsp',
+      dtrAssetId: 'second-registry',
+    }))
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+  })
+
   it('clears the search when switching the infrastructure', async () => {
     mockState.selectedInfrastructure = directInfrastructure
     mockState.aasRegistryURL = 'https://registry.test'

@@ -1066,12 +1066,12 @@ SPDX-License-Identifier: MIT
     }
 
     const partnerKey = getCatenaXPartnerKey({ counterPartyId, counterPartyAddress })
+    const knownPartner = edcPartnerOptions.value.find(partner => getCatenaXPartnerKey(partner) === partnerKey)
     // An unknown partner is used like one entered by hand
-    selectedEdcPartnerId.value = edcPartnerOptions.value
-      .find(partner => getCatenaXPartnerKey(partner) === partnerKey)
-      ?.id ?? ''
+    selectedEdcPartnerId.value = knownPartner?.id ?? ''
     edcCounterPartyId.value = counterPartyId
-    edcCounterPartyAddress.value = counterPartyAddress
+    // The URL may spell the address differently, which would look like a changed partner later
+    edcCounterPartyAddress.value = knownPartner?.counterPartyAddress ?? counterPartyAddress
     edcDtrAssetId.value = dtrAssetId
     linkedEdcPartner.value = ['', '', '']
 
