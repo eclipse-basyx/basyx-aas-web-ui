@@ -10,6 +10,7 @@ import { formStub } from '../../../helpers/vuetifyStubs'
 const mocks = vi.hoisted(() => ({
   createAsset: vi.fn(),
   dispatchSnackbar: vi.fn(),
+  infrastructures: [] as unknown[],
 }))
 
 vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
@@ -18,6 +19,10 @@ vi.mock('@/composables/Client/CatenaXEdcClient', () => ({
 
 vi.mock('@/store/NavigationStore', () => ({
   useNavigationStore: () => ({ getSnackbar: { status: false }, dispatchSnackbar: mocks.dispatchSnackbar }),
+}))
+
+vi.mock('@/store/InfrastructureStore', () => ({
+  useInfrastructureStore: () => ({ getInfrastructures: mocks.infrastructures }),
 }))
 
 const slotStub = { template: '<div><slot /></div>' }
@@ -40,7 +45,15 @@ function mountDialog (fromTemplate = false) {
         'v-text-field': {
           props: ['modelValue', 'label'],
           emits: ['update:modelValue'],
-          template: '<input :data-label="label" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)">',
+          template: '<div><input :data-label="label" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)"><slot name="append" /></div>',
+        },
+        'v-tooltip': { template: '<div><slot name="activator" :props="{}" /></div>' },
+        'v-select': {
+          props: ['modelValue', 'items', 'itemProps'],
+          emits: ['update:modelValue'],
+          template: `<select class="infrastructure" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+            <option v-for="item in items" :key="item.id" :disabled="itemProps(item).disabled" :value="item.id">{{ item.name }}|{{ itemProps(item).subtitle }}</option>
+          </select>`,
         },
         'v-btn': { props: ['text', 'disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')">{{ text }}</button>' },
         'JSONPreview': { props: ['jsonContent'], template: '<pre class="preview">{{ jsonContent }}</pre>' },
@@ -50,7 +63,7 @@ function mountDialog (fromTemplate = false) {
         'EdcTemplateSelect': {
           props: ['modelValue'],
           emits: ['update:modelValue'],
-          template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option value="" /><option value="default" /><option value="digitalTwinRegistry" /><option value="pushAsset" /></select>',
+          template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option value="" /><option value="default" /><option value="digitalTwinRegistry" /><option value="submodelService" /><option value="pushAsset" /></select>',
         },
       },
     },
@@ -60,6 +73,7 @@ function mountDialog (fromTemplate = false) {
 describe('CreateAssetDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.infrastructures = []
     mocks.createAsset.mockResolvedValue({ success: true, data: { '@id': 'dtr"test', 'createdAt': 1 } })
   })
 
@@ -101,6 +115,75 @@ describe('CreateAssetDialog', () => {
 
     await wrapper.find('select').setValue('digitalTwinRegistry')
     expect(wrapper.find('input[data-label="Digital Twin Registry Asset ID *"]').exists()).toBe(true)
+  })
+
+  it.each([
+    ['digitalTwinRegistry', 'Digital Twin Registry', 'https://dtr.test/api', 'http://shell-descriptors'],
+    ['submodelService', 'Submodel Service', 'https://submodels.test/api', 'https://submodels'],
+  ])('fills the endpoint of the %s template from a Catena-X infrastructure with direct access', async (template, label, url, hostUrl) => {
+    const components = (dtr: string, submodelService = dtr) => ({ AASDiscovery: { url: dtr }, AASRegistry: { url: dtr }, SubmodelRepo: { url: submodelService } })
+    mocks.infrastructures = [
+      { id: 'full', name: 'Full', template: 'full', components: components('https://full.test') },
+      { id: 'edc', name: 'EDC', template: 'catena-x', catenaX: { accessMode: 'edc' }, components: components('') },
+      { id: 'direct', name: 'Direct', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://dtr.test/api', 'https://submodels.test/api') },
+      { id: 'path', name: 'Path', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://path.test/shell-descriptors//', 'https://path.test/submodels') },
+      { id: 'no-url', name: 'No URL', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('') },
+      { id: 'host', name: 'Host', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('http://shell-descriptors', 'https://submodels/') },
+    ]
+    const wrapper = mountDialog(true)
+    await wrapper.find('select').setValue(template)
+    await wrapper.find(`input[data-label="${label} Asset ID *"]`).setValue('asset')
+
+    const items = wrapper.findAll('select.infrastructure option')
+    const selectButton = wrapper.findAll('button').find(button => button.text() === 'Select')!
+    // Consumers append the endpoint path themselves, so it is removed from the URL, but not from its host
+    expect(items.map(item => item.text())).toEqual([`Direct|${url}`, 'Path|https://path.test', `No URL|No ${label} URL configured`, `Host|${hostUrl}`])
+    expect(items[2]!.attributes('disabled')).toBeDefined()
+
+    expect(selectButton.attributes('disabled')).toBeDefined()
+
+    await wrapper.find('select.infrastructure').setValue('direct')
+    await selectButton.trigger('click')
+    expect(wrapper.find<HTMLInputElement>(`input[data-label="${label} Endpoint *"]`).element.value).toBe(url)
+    expect(wrapper.find<HTMLInputElement>(`input[data-label="${label} Asset ID *"]`).element.value).toBe('asset')
+  })
+
+  it('uses the AAS Registry URL for the digitalTwinRegistry template if AAS Discovery has its own', async () => {
+    const infrastructure = (id: string, registryUrl: string) => ({
+      id,
+      name: id,
+      template: 'catena-x',
+      catenaX: { accessMode: 'direct' },
+      components: { AASDiscovery: { url: 'https://discovery.test' }, AASRegistry: { url: registryUrl }, SubmodelRepo: { url: '' } },
+    })
+    mocks.infrastructures = [infrastructure('separate', 'https://registry.test'), infrastructure('discovery-only', '')]
+    const wrapper = mountDialog(true)
+    await wrapper.find('select').setValue('digitalTwinRegistry')
+    await wrapper.find('input[data-label="Digital Twin Registry Asset ID *"]').setValue('dtr')
+
+    const items = wrapper.findAll('select.infrastructure option')
+    expect(items.map(item => item.text())).toEqual(['separate|https://registry.test', 'discovery-only|No Digital Twin Registry URL configured'])
+    expect(items[1]!.attributes('disabled')).toBeDefined()
+
+    await wrapper.find('select.infrastructure').setValue('separate')
+    await wrapper.findAll('button').find(button => button.text() === 'Select')!.trigger('click')
+    expect(JSON.parse(wrapper.find('pre.preview').text()).dataAddress.baseUrl).toBe('https://registry.test')
+
+    await createButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mocks.createAsset.mock.calls[0]![1].dataAddress.baseUrl).toBe('https://registry.test')
+  })
+
+  it('offers no infrastructures for the endpoint of other templates', async () => {
+    const url = 'https://dtr.test/api'
+    mocks.infrastructures = [
+      { id: 'dtr', name: 'DTR', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: { AASDiscovery: { url }, AASRegistry: { url } } },
+    ]
+    const wrapper = mountDialog(true)
+    await wrapper.find('select').setValue('pushAsset')
+
+    expect(wrapper.find('input[data-label="Push Endpoint *"]').exists()).toBe(true)
+    expect(wrapper.find('select.infrastructure').exists()).toBe(false)
   })
 
   it('creates a push asset that POSTs the body of a push to its endpoint, without method, path or query of the consumer', async () => {

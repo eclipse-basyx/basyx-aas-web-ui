@@ -15,7 +15,8 @@ export function normalizeBaseUrl (url: string, endpoint: string): string | undef
 }
 
 /**
- * Removes `suffix` from the end of `url` if it ends with it, otherwise returns `url` unchanged.
+ * Removes `suffix` from the end of `url` if its path ends with it, otherwise only a trailing slash.
+ * A host named like the suffix is kept, e.g. `https://submodels` with the suffix `/submodels`.
  * @param url url
  * @param suffix suffix to remove
  * @returns updated url
@@ -25,7 +26,8 @@ export function stripLastSegmentOf (url: string, suffix?: string): string {
     return url
   }
   const trimmed = url.endsWith('/') ? url.slice(0, -1) : url
-  return trimmed.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : trimmed
+  const path = trimmed.replace(/^(?:[^/]*:)?\/\/[^/]*/, '') // Without scheme and host
+  return path.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : trimmed
 }
 
 /**
