@@ -280,7 +280,9 @@ SPDX-License-Identifier: MIT
   }
 
   function isSamePartnerConfig (partner: CatenaXPartner, other: CatenaXPartner): boolean {
-    return getCatenaXPartnerKey(partner) === getCatenaXPartnerKey(other) && partner.name === other.name
+    return partner.id === other.id
+      && getCatenaXPartnerKey(partner) === getCatenaXPartnerKey(other)
+      && partner.name === other.name
   }
 
   function selectCatalogDataset (dataset: any): void {
