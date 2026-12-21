@@ -1070,7 +1070,7 @@ SPDX-License-Identifier: MIT
     // An unknown partner is used like one entered by hand
     selectedEdcPartnerId.value = knownPartner?.id ?? ''
     edcCounterPartyId.value = counterPartyId
-    // The URL may spell the address differently, which would look like a changed partner later
+    // Data transfers are remembered by address, so use the configured spelling
     edcCounterPartyAddress.value = knownPartner?.counterPartyAddress ?? counterPartyAddress
     edcDtrAssetId.value = dtrAssetId
     linkedEdcPartner.value = ['', '', '']
