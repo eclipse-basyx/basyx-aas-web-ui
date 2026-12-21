@@ -418,10 +418,9 @@ SPDX-License-Identifier: MIT
 
   // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset.
   // One watcher for both modes, so a switch between them loads the descriptors once.
-  // The ID only in EDC mode: in direct mode the DTR URL decides which descriptors are shown.
   watch(
     [
-      () => isEdcAccessMode.value ? selectedInfrastructure.value?.id : undefined,
+      () => selectedInfrastructure.value?.id,
       edcProxyId,
       isEdcAccessMode,
       dtrUrl,
@@ -489,6 +488,8 @@ SPDX-License-Identifier: MIT
     inlineError.value = ''
 
     if (!isDescriptorSourceConfigured()) {
+      descriptorPaginationGeneration.value += 1 // Discards the response of a pending request
+      isLoading.value = false
       descriptors.value = []
       selectedDescriptorId.value = ''
       selectedDescriptorFallback.value = null

@@ -508,6 +508,30 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual(descriptors)
   })
 
+  it('ignores a pending EDC response after switching to a direct infrastructure without registry URL', async () => {
+    let resolveRequest!: (value: unknown) => void
+    mockDeps.fetchDtrShellDescriptors.mockImplementationOnce(() => new Promise(resolve => {
+      resolveRequest = resolve
+    }))
+    const wrapper = await createWrapper()
+    await switchInfrastructure(directInfrastructure)
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    expect(drawer.props('isLoading')).toBe(false)
+
+    resolveRequest({ data: { result: descriptors }, edc: {} })
+    await flushPromises()
+
+    expect(shownDescriptors(wrapper)).toEqual([])
+  })
+
+  it('reloads the descriptors when the new direct infrastructure has the same registry URL', async () => {
+    await createWrapper()
+    await switchInfrastructure(directInfrastructure, 'https://registry.test')
+    await switchInfrastructure({ ...directInfrastructure, id: 'catena-x-direct-2' }, 'https://registry.test')
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+  })
+
   it('requests no partner when the new EDC infrastructure has none', async () => {
     const wrapper = await createWrapper()
     await switchInfrastructure(edcInfrastructure('two', false))
