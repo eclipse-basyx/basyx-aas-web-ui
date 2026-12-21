@@ -1172,7 +1172,7 @@ SPDX-License-Identifier: MIT
       return
     }
     // A partner from the URL or entered by hand has no ID and is not in the configuration
-    if (selectedEdcPartnerId.value === '' && edcCounterPartyId.value !== '') {
+    if (selectedEdcPartnerId.value === '' && (edcCounterPartyId.value !== '' || edcCounterPartyAddress.value !== '')) {
       return
     }
 
@@ -1186,8 +1186,8 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    const connectionChanged = selectedPartner.counterPartyId !== edcCounterPartyId.value
-      || selectedPartner.counterPartyAddress !== edcCounterPartyAddress.value
+    const connectionChanged = getCatenaXPartnerKey(selectedPartner)
+      !== getCatenaXPartnerKey(currentEdcPartner.value as CatenaXPartner)
     edcCounterPartyId.value = selectedPartner.counterPartyId
     edcCounterPartyAddress.value = selectedPartner.counterPartyAddress
     if (connectionChanged) {

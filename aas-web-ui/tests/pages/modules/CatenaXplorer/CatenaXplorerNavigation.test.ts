@@ -620,6 +620,40 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual(descriptors)
   })
 
+  it('keeps the descriptors when saving a partner entered with a trailing space', async () => {
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:edcPartnerId', '')
+    drawer.vm.$emit('update:edcCounterPartyId', 'did:web:new')
+    drawer.vm.$emit('update:edcCounterPartyAddress', 'https://new.test/api/v1/dsp ')
+    drawer.vm.$emit('load-partner')
+    await flushPromises()
+
+    // The dialog trims the address, and saving replaces the infrastructure object
+    const savedPartner = { id: 'new', name: 'New', counterPartyId: 'did:web:new', counterPartyAddress: 'https://new.test/api/v1/dsp' }
+    wrapper.findComponent({ name: 'CatenaXPartnerDialog' }).vm.$emit('save', savedPartner, false)
+    const infrastructure = edcInfrastructure('one')
+    infrastructure.catenaX.edc.partners.push(savedPartner)
+    mockState.selectedInfrastructure = infrastructure
+    await flushPromises()
+
+    expect(drawer.props('edcPartnerId')).toBe('new')
+    expect(drawer.props('edcCounterPartyAddress')).toBe('https://new.test/api/v1/dsp')
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+  })
+
+  it('keeps a partner address entered without an ID when the infrastructure is saved', async () => {
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:edcPartnerId', '')
+    drawer.vm.$emit('update:edcCounterPartyAddress', 'https://new.test/api/v1/dsp')
+    mockState.selectedInfrastructure = { ...edcInfrastructure('one'), name: 'Renamed' }
+    await flushPromises()
+
+    expect(drawer.props('edcCounterPartyId')).toBe('')
+    expect(drawer.props('edcCounterPartyAddress')).toBe('https://new.test/api/v1/dsp')
+  })
+
   it('clears the search when switching the infrastructure', async () => {
     mockState.selectedInfrastructure = directInfrastructure
     mockState.aasRegistryURL = 'https://registry.test'
