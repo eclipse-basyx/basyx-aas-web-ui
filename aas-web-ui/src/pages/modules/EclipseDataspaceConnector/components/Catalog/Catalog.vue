@@ -55,9 +55,9 @@ SPDX-License-Identifier: MIT
         </template>
 
         <!-- Without a name, the ID is the title instead of the subtitle -->
-        <template #item-title="{ item }">{{ abbreviateAasTerms(edcCatalogDatasetName(item)) || item['@id'] }}</template>
+        <template #item-title="{ item }">{{ abbreviateAasTerms(edcCatalogDatasetName(item)) || edcResourceId(item) }}</template>
 
-        <template #item-subtitle="{ item }">{{ edcCatalogDatasetName(item) ? item['@id'] : '' }}</template>
+        <template #item-subtitle="{ item }">{{ edcCatalogDatasetName(item) ? edcResourceId(item) : '' }}</template>
 
         <template #item-tooltip="{ item }">
           <div v-if="edcPropertyText(item, 'displayName')" class="text-body-small mt-1">
@@ -152,7 +152,7 @@ SPDX-License-Identifier: MIT
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import { type EdcVirtualScroll, useEdcPagedList } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
-  import { isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
+  import { edcResourceId, isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { useEdcWritePermissions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcWritePermissions'
   import { assetTypeFilterItems, type AssetTypeFilterValue, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { EDC_TAB_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
@@ -175,7 +175,7 @@ SPDX-License-Identifier: MIT
   const sendDataDialog = dialogOpen('send-data', () => ({
     proxy: edcProxyId.value,
     partner: selectedBusinessPartner.value?.id,
-    dataset: selectedCatalogDataset.value?.['@id'],
+    dataset: edcResourceId(selectedCatalogDataset.value),
   }))
   const sendDataProxyId = dialogState('proxy')
   const sendDataPartnerId = dialogState('partner')
@@ -268,7 +268,7 @@ SPDX-License-Identifier: MIT
     const datasetId = sendDataDatasetId.value
     let catalogDataset = null
     if (partner?.counterPartyAddress && datasetId && partner.id === sendDataPartnerId.value && edcProxyId.value === sendDataProxyId.value) {
-      catalogDataset = catalogList.value.find(dataset => dataset['@id'] === datasetId)
+      catalogDataset = catalogList.value.find(dataset => edcResourceId(dataset) === datasetId)
         ?? await findCatalogDataset(edcProxyId.value, partner, datasetId)
     }
     if (catalogDataset && isPushAsset(catalogDataset)) {

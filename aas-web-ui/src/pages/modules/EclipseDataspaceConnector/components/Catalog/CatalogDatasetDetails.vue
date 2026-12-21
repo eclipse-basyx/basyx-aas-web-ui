@@ -90,6 +90,21 @@ SPDX-License-Identifier: MIT
         </v-tooltip>
       </div>
 
+      <!-- Use case: browse the shell descriptors of a Digital Twin Registry -->
+      <div v-else-if="catenaXplorerLink" class="d-flex mt-2">
+        <v-spacer />
+
+        <v-btn
+          class="text-buttonText"
+          color="primary"
+          prepend-icon="mdi-open-in-app"
+          rounded="lg"
+          text="Open in CatenaXplorer"
+          :to="catenaXplorerLink"
+          variant="flat"
+        />
+      </div>
+
       <!-- Use case: Fetch Data -->
       <template v-else-if="isFetchAsset(dataset)">
         <div class="d-flex mt-2">
@@ -113,7 +128,7 @@ SPDX-License-Identifier: MIT
         <JSONPreview
           v-if="dataFetched"
           class="mt-2"
-          :download-file-name="dataset['@id']"
+          :download-file-name="edcResourceId(dataset)"
           :height="jsonPreviewHalfHeight"
           :icon="fetchedDataTypeInfo?.icon ?? 'mdi-download'"
           :json-content="fetchedData"
@@ -142,11 +157,14 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import type { CatenaXPartner } from '@/types/Infrastructure'
+  import type { RouteLocationRaw } from 'vue-router'
   import { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
   import { useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
+  import { useModuleHandling } from '@/composables/ModuleHandling'
   import ImportSubmodelDialog from '@/pages/modules/EclipseDataspaceConnector/components/Catalog/Dialogs/ImportSubmodelDialog.vue'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
-  import { isFetchAsset, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
+  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
+  import { hasDigitalTwinRegistryType, isFetchAsset, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { fetchedDataType } from '@/pages/modules/EclipseDataspaceConnector/data/fetchedDataType'
   import {
     EDC_JSON_PREVIEW_HEIGHT,
@@ -155,6 +173,8 @@ SPDX-License-Identifier: MIT
     EDC_JSON_PREVIEW_WITH_TWO_ACTIONS_HALF_HEIGHT,
     EDC_MAIN_HEIGHT,
   } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
+  import { useInfrastructureStore } from '@/store/InfrastructureStore'
+  import { getCatenaXAccessMode } from '@/utils/InfrastructureUtils'
 
   // The selected Catalog Dataset with its use case: send data to it or fetch its data
   const props = defineProps<{
@@ -173,6 +193,8 @@ SPDX-License-Identifier: MIT
   // Composables
   const { fetchData } = useCatenaXEdcClient()
   const { showFailureMessage } = useEdcRequestFailureMessage()
+  const { getModuleRouteLocation } = useModuleHandling()
+  const infrastructureStore = useInfrastructureStore()
 
   // Data
   const importSubmodelDialog = ref(false)
@@ -184,6 +206,27 @@ SPDX-License-Identifier: MIT
   // The BFF reports the permission of the signed-in user: the proxy's flag and, with JWT auth, one of its roles
   const dataPushDisabledText = computed(() => `You may not send data through the EDC proxy "${props.proxyId}". `
     + 'The EDC BFF allows it when allowDataPush is set for this proxy and, with JWT auth, you have one of its dataPushRoles.')
+  // The CatenaXplorer opens the partner and its Digital Twin Registry from these query parameters.
+  // It reaches partners through the EDC only in the EDC access mode, otherwise it shows the registry of the infrastructure.
+  // The EDC BFF negotiates only a dataset of the Digital Twin Registry type, a name alone is not enough.
+  const catenaXplorerLink = computed<RouteLocationRaw | undefined>(() => {
+    const location = getModuleRouteLocation('CatenaXplorer')
+    const partner = props.businessPartner
+    const dtrAssetId = edcResourceId(props.dataset)
+    if (typeof location !== 'object' || !partner || !dtrAssetId || !hasDigitalTwinRegistryType(props.dataset)
+      || getCatenaXAccessMode(infrastructureStore.getSelectedInfrastructure) !== 'edc') {
+      return undefined
+    }
+    return {
+      ...location,
+      query: {
+        ...('query' in location ? location.query : {}),
+        counterPartyId: partner.counterPartyId,
+        counterPartyAddress: partner.counterPartyAddress,
+        dtrAssetId,
+      },
+    }
+  })
   const dataFetched = computed(() => fetchedData.value !== undefined)
   const fetchedDataTypeInfo = computed(() => fetchedDataType(fetchedData.value)) // AAS or Submodel, if the fetched data is one
   const fetchedSubmodel = computed(() => {
@@ -198,7 +241,7 @@ SPDX-License-Identifier: MIT
     if (dataFetched.value) {
       return jsonPreviewHalfHeight.value
     }
-    return isPushAsset(props.dataset) || isFetchAsset(props.dataset)
+    return isPushAsset(props.dataset) || catenaXplorerLink.value || isFetchAsset(props.dataset)
       ? EDC_JSON_PREVIEW_WITH_ACTIONS_HEIGHT
       : EDC_JSON_PREVIEW_HEIGHT
   })
@@ -212,14 +255,15 @@ SPDX-License-Identifier: MIT
   async function fetchCatalogDatasetData (): Promise<void> {
     const businessPartner = props.businessPartner
     const catalogDataset = props.dataset
-    if (!businessPartner || !catalogDataset?.['@id']) return
+    const assetId = edcResourceId(catalogDataset)
+    if (!businessPartner || !assetId) return
 
     fetchingData.value = true
     // The BFF negotiates the asset and fetches the data from the data plane given by the EDR
     const result = await fetchData(props.proxyId, {
       counterPartyId: businessPartner.counterPartyId,
       counterPartyAddress: businessPartner.counterPartyAddress,
-      assetId: catalogDataset['@id'],
+      assetId,
     })
     fetchingData.value = false
 

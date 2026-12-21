@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
   <InfrastructureDialog
     v-model="sendDataDialog"
     :show-empty-state="!selectedAas || submodelListFailed"
-    :title="`Send Data to ${edcCatalogDatasetName(catalogDataset) || catalogDataset?.['@id']}`"
+    :title="`Send Data to ${edcCatalogDatasetName(catalogDataset) || edcResourceId(catalogDataset)}`"
   >
     <template #drawers>
       <InfrastructureSelectionDrawers
@@ -118,6 +118,7 @@ SPDX-License-Identifier: MIT
   import { edcCatalogDatasetName } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetName'
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import { edcBffPushFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
+  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { withoutEmptyLists } from '@/utils/AAS/EmptyLists'
   import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
@@ -223,7 +224,7 @@ SPDX-License-Identifier: MIT
     const result = await pushData(props.proxyId, {
       counterPartyId: props.businessPartner.counterPartyId,
       counterPartyAddress: props.businessPartner.counterPartyAddress,
-      assetId: props.catalogDataset?.['@id'],
+      assetId: edcResourceId(props.catalogDataset),
       data: json,
     })
     sendingData.value = null

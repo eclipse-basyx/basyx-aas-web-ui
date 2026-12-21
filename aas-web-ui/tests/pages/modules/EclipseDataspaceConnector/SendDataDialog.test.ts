@@ -34,14 +34,15 @@ vi.mock('@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute', 
 }))
 
 const slotStub = { template: '<div><slot /></div>' }
+const defaultCatalogDataset = { '@id': 'push-asset' }
 
-function mountDialog () {
+function mountDialog (catalogDataset: Record<string, unknown> = defaultCatalogDataset) {
   return mount(SendDataDialog, {
     props: {
       modelValue: true,
       proxyId: 'proxy-a',
       businessPartner: { id: 'provider-a', name: 'Provider A', counterPartyId: 'BPNL-A', counterPartyAddress: 'https://provider-a.test/api/v1/dsp' } as any,
-      catalogDataset: { '@id': 'push-asset' },
+      catalogDataset,
     },
     global: {
       stubs: {
@@ -115,6 +116,16 @@ describe('SendDataDialog', () => {
       assetId: 'push-asset',
       data: { modelType: 'Submodel', id: 'urn:sm:1', idShort: 'Nameplate' }, // Without the empty list
     }))
+  })
+
+  it('sends to a dataset of a compacted catalog by its id', async () => {
+    const wrapper = mountDialog({ id: 'push-asset' })
+    await flushPromises()
+
+    await clickButton(wrapper, 'Send Submodel')
+
+    expect(wrapper.text()).toContain('Send Data to push-asset')
+    expect(mocks.pushData).toHaveBeenCalledWith('proxy-a', expect.objectContaining({ assetId: 'push-asset' }))
   })
 
   it('sends the AAS Environment without the internal repository URLs, with only the selected Submodels', async () => {

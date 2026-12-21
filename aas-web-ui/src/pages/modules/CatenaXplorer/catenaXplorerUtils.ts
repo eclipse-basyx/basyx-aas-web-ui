@@ -121,11 +121,16 @@ export function buildEdcShellDescriptorsCurlCommand (
   assetIdValue: string,
   transferProcessId?: string,
   authorizationHeader?: string,
+  dtrAssetId?: string,
 ): string {
   const requestBody: Record<string, unknown> = {
     counterPartyId: toTrimmedString(counterPartyId),
     counterPartyAddress: toTrimmedString(counterPartyAddress),
     limit: 100,
+  }
+  const normalizedDtrAssetId = toTrimmedString(dtrAssetId)
+  if (normalizedDtrAssetId !== '') {
+    requestBody.dtrAssetId = normalizedDtrAssetId
   }
   const name = toTrimmedString(assetIdName)
   const value = toTrimmedString(assetIdValue)

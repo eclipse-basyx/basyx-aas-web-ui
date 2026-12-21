@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
+import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
 import { CX_TAXO_NAMESPACE, DCT_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
 
 // Values of the filter presets, `all` filters nothing
@@ -75,10 +76,11 @@ function textMatcher (...searchTerms: Array<string | RegExp>): (asset: any) => b
   const patterns = searchTerms.map(searchTerm => typeof searchTerm === 'string'
     ? new RegExp(searchTerm.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`), 'i')
     : searchTerm)
-  // Catalog datasets have their texts on top level, assets of the management API in `properties`
-  return asset => Object.entries({ ...asset, ...asset?.properties })
-    .filter(([key]) => key === '@id' || ['description', 'displayName'].includes(key.split(/[#/:]/).pop() ?? ''))
-    .flatMap(([, value]) => textValues(value))
+  // Catalog datasets have their texts on top level, assets of the management API in `properties`.
+  // The ID is the one the catalog shows, so a second ID, e.g. `id` next to `@id`, can't change the asset type
+  return asset => [edcResourceId(asset), ...Object.entries({ ...asset, ...asset?.properties })
+    .filter(([key]) => ['description', 'displayName'].includes(key.split(/[#/:]/).pop() ?? ''))
+    .flatMap(([, value]) => textValues(value))]
     .some(text => patterns.some(pattern => pattern.test(text)))
 }
 
@@ -124,14 +126,21 @@ function isSubmodel (asset: any): boolean {
   return hasSubmodelType(asset) || hasSubmodelName(asset)
 }
 const isAssetAdministrationShell = textMatcher('AAS', 'Asset Administration Shell')
-const hasDigitalTwinRegistryType = taxonomyTypeMatcher('DigitalTwinRegistry')
-const isDigitalTwinRegistry = textMatcher('dt-registry', /digital[ -]?twin[ -]?registry/i)
+export const hasDigitalTwinRegistryType = taxonomyTypeMatcher('DigitalTwinRegistry')
+const hasDigitalTwinRegistryName = textMatcher('dt-registry', /digital[ -]?twin[ -]?registry/i)
+function isDigitalTwinRegistry (asset: any): boolean {
+  return hasDigitalTwinRegistryType(asset) || hasDigitalTwinRegistryName(asset)
+}
 // Push assets receive data, e.g. an AAS or Submodel posted to their data plane. Push is matched as a whole word only,
-// so a "Pushbutton assembly" is no push asset.
-export const isPushAsset = textMatcher(wordPattern('push'))
+// so a "Pushbutton assembly" is no push asset. An asset typed as Digital Twin Registry is none, even if its text
+// mentions push, e.g. "Registry for push notifications".
+const hasPushText = textMatcher(wordPattern('push'))
+export function isPushAsset (asset: any): boolean {
+  return !hasDigitalTwinRegistryType(asset) && hasPushText(asset)
+}
 // Data of all other assets can be fetched from their data plane, services and registries are queried by their own API
 export function isFetchAsset (asset: any): boolean {
-  return !isPushAsset(asset) && !isService(asset) && !hasDigitalTwinRegistryType(asset) && !isDigitalTwinRegistry(asset)
+  return !isPushAsset(asset) && !isService(asset) && !isDigitalTwinRegistry(asset)
 }
 
 export const assetTypeFilterItems: AssetTypeFilterItem[] = [
