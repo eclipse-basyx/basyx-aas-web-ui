@@ -50,6 +50,7 @@ const mockState = await vi.hoisted(async () => (await import('vue')).reactive({
   } as any,
   smViewerEditor: true,
   snackbar: { status: false } as Record<string, unknown>,
+  triggerAASListReload: 0,
 }))
 
 const mockRouteState = vi.hoisted(() => ({
@@ -164,6 +165,9 @@ vi.mock('@/store/NavigationStore', () => ({
     },
     get getSnackbar () {
       return mockState.snackbar
+    },
+    get getTriggerAASListReload () {
+      return mockState.triggerAASListReload
     },
   }),
 }))
@@ -598,5 +602,38 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual([])
     const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
     expect(drawer.props('edcCounterPartyAddress')).toBe('')
+  })
+
+  it('reloads the descriptors with the current search after a login or logout in direct mode', async () => {
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:assetIdValue', '4711')
+    drawer.vm.$emit('search')
+    await flushPromises()
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+    mockDeps.fetchAasDescriptorListPage.mockResolvedValue({ items: [], hasMore: false })
+
+    mockState.triggerAASListReload += 1
+    await flushPromises()
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledWith(expect.objectContaining({
+      assetIds: [{ name: 'manufacturerPartId', value: '4711' }],
+    }))
+    expect(shownDescriptors(wrapper)).toEqual([])
+  })
+
+  it('clears the descriptors without a new request after a login or logout in EDC mode', async () => {
+    const wrapper = await createWrapper()
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+    mockDeps.fetchDtrShellDescriptors.mockClear()
+
+    mockState.triggerAASListReload += 1
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).not.toHaveBeenCalled()
+    expect(shownDescriptors(wrapper)).toEqual([])
   })
 })

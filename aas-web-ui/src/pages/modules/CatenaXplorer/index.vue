@@ -446,6 +446,19 @@ SPDX-License-Identifier: MIT
     },
   )
 
+  // Sent after a login or logout, which changes the visible descriptors
+  watch(
+    () => navigationStore.getTriggerAASListReload,
+    () => {
+      if (isEdcAccessMode.value) {
+        // Only clears the list, as a request may start a contract negotiation
+        prepareEdcPartnerChange()
+        return
+      }
+      void loadDescriptors(activeAssetIds.value)
+    },
+  )
+
   watch(
     () => configuredEdcPartners.value.map(partner => [
       partner.id,
