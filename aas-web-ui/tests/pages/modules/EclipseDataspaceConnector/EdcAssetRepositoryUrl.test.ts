@@ -28,6 +28,9 @@ describe('EdcAssetRepositoryUrl.ts', () => {
     expect(normalizeEdcAssetRepositoryUrl(' https://repo.test/api/ ')).toBe('https://repo.test/api')
     expect(normalizeEdcAssetRepositoryUrl('https://repo.test/shells/')).toBe('https://repo.test')
     expect(normalizeEdcAssetRepositoryUrl('https://repo.test/submodels')).toBe('https://repo.test')
+    // A host named like the endpoint path is kept
+    expect(normalizeEdcAssetRepositoryUrl('http://submodels/')).toBe('http://submodels')
+    expect(normalizeEdcAssetRepositoryUrl('http://shells/shells')).toBe('http://shells')
     expect(normalizeEdcAssetRepositoryUrl('')).toBe('')
   })
 

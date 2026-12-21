@@ -118,9 +118,9 @@ describe('CreateAssetDialog', () => {
   })
 
   it.each([
-    ['digitalTwinRegistry', 'Digital Twin Registry', 'https://dtr.test/api'],
-    ['submodelService', 'Submodel Service', 'https://submodels.test/api'],
-  ])('fills the endpoint of the %s template from a Catena-X infrastructure with direct access', async (template, label, url) => {
+    ['digitalTwinRegistry', 'Digital Twin Registry', 'https://dtr.test/api', 'http://shell-descriptors'],
+    ['submodelService', 'Submodel Service', 'https://submodels.test/api', 'https://submodels'],
+  ])('fills the endpoint of the %s template from a Catena-X infrastructure with direct access', async (template, label, url, hostUrl) => {
     const components = (dtr: string, submodelService = dtr) => ({ AASDiscovery: { url: dtr }, AASRegistry: { url: dtr }, SubmodelRepo: { url: submodelService } })
     mocks.infrastructures = [
       { id: 'full', name: 'Full', template: 'full', components: components('https://full.test') },
@@ -128,6 +128,7 @@ describe('CreateAssetDialog', () => {
       { id: 'direct', name: 'Direct', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://dtr.test/api', 'https://submodels.test/api') },
       { id: 'path', name: 'Path', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('https://path.test/shell-descriptors/', 'https://path.test/submodels') },
       { id: 'no-url', name: 'No URL', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('') },
+      { id: 'host', name: 'Host', template: 'catena-x', catenaX: { accessMode: 'direct' }, components: components('http://shell-descriptors', 'https://submodels/') },
     ]
     const wrapper = mountDialog(true)
     await wrapper.find('select').setValue(template)
@@ -135,8 +136,8 @@ describe('CreateAssetDialog', () => {
 
     const items = wrapper.findAll('select.infrastructure option')
     const selectButton = wrapper.findAll('button').find(button => button.text() === 'Select')!
-    // Consumers append the endpoint path themselves, so it is removed from the URL
-    expect(items.map(item => item.text())).toEqual([`Direct|${url}`, 'Path|https://path.test', `No URL|No ${label} URL configured`])
+    // Consumers append the endpoint path themselves, so it is removed from the URL, but not from its host
+    expect(items.map(item => item.text())).toEqual([`Direct|${url}`, 'Path|https://path.test', `No URL|No ${label} URL configured`, `Host|${hostUrl}`])
     expect(items[2]!.attributes('disabled')).toBeDefined()
 
     expect(selectButton.attributes('disabled')).toBeDefined()

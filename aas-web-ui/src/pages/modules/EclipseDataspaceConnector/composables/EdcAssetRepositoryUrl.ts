@@ -6,6 +6,7 @@ import type { BaSyxComponentKey } from '@/types/BaSyx'
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import { AAS_REPOSITORY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH } from '@/utils/EndpointUrls'
 import { getActiveComponentUrlForTemplate } from '@/utils/InfrastructureUtils'
+import { normalizeEndpointUrl, stripLastSegmentOf } from '@/utils/url'
 
 /**
  * Repository URL offered for the start of the baseUrl of an Asset, with the infrastructures configuring it.
@@ -27,11 +28,9 @@ const REPOSITORY_COMPONENTS: Array<{ key: BaSyxComponentKey, label: string }> = 
  * e.g. 'https://repo.test/api' of 'https://repo.test/api/shells/'.
  */
 export function normalizeEdcAssetRepositoryUrl (repositoryUrl: string): string {
-  return (repositoryUrl ?? '')
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(new RegExp(`(?:${AAS_REPOSITORY_ENDPOINT_PATH}|${SUBMODEL_REPOSITORY_ENDPOINT_PATH})$`), '')
-    .replace(/\/+$/, '')
+  const url = normalizeEndpointUrl(repositoryUrl)
+  const endpointPath = [AAS_REPOSITORY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH].find(path => url.endsWith(path))
+  return normalizeEndpointUrl(stripLastSegmentOf(url, endpointPath))
 }
 
 // Index of the endpoint path in the path of the endpoint, so a host like 'submodels' is no match
