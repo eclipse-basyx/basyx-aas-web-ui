@@ -431,6 +431,7 @@ SPDX-License-Identifier: MIT
     ],
     () => {
       resetEdcSessionState()
+      edcDtrAssetId.value = ''
       assetIdName.value = defaultAssetIdName
       assetIdValue.value = ''
       // Otherwise the partner of the previous infrastructure could be requested instead of the default one
@@ -446,16 +447,29 @@ SPDX-License-Identifier: MIT
     },
   )
 
-  // Sent after a login or logout, which changes the visible descriptors
+  // Sent after a login, which changes the visible descriptors
   watch(
     () => navigationStore.getTriggerAASListReload,
     () => {
       if (isEdcAccessMode.value) {
         // Only clears the list, as a request may start a contract negotiation
-        prepareEdcPartnerChange()
+        clearDescriptors()
         return
       }
       void loadDescriptors(activeAssetIds.value)
+    },
+  )
+
+  // A logout sends no reload signal and may leave the page open. A request without a token would ask for a login.
+  watch(
+    [
+      () => selectedInfrastructure.value?.id,
+      () => selectedInfrastructure.value?.token?.accessToken,
+    ],
+    ([id, accessToken], [previousId, previousAccessToken]) => {
+      if (id === previousId && previousAccessToken && !accessToken) {
+        clearDescriptors()
+      }
     },
   )
 
@@ -991,13 +1005,9 @@ SPDX-License-Identifier: MIT
   function resetEdcSessionState (): void {
     edcTransferProcessIds.value = {}
     edcSubmodels.value = {}
-    edcDtrAssetId.value = ''
   }
 
-  function prepareEdcPartnerChange (): void {
-    const hadSelectedDescriptor = selectedDescriptorId.value !== ''
-      || getRouteQueryString(descriptorEndpointQueryParam) !== ''
-      || getRouteQueryString(legacyDescriptorIdQueryParam) !== ''
+  function clearDescriptors (): void {
     descriptorPaginationGeneration.value += 1
     isLoading.value = false
     isLoadingMoreDescriptors.value = false
@@ -1009,6 +1019,14 @@ SPDX-License-Identifier: MIT
     selectedDescriptorFallback.value = null
     inlineError.value = ''
     resetDescriptorPaginationState()
+  }
+
+  function prepareEdcPartnerChange (): void {
+    const hadSelectedDescriptor = selectedDescriptorId.value !== ''
+      || getRouteQueryString(descriptorEndpointQueryParam) !== ''
+      || getRouteQueryString(legacyDescriptorIdQueryParam) !== ''
+    clearDescriptors()
+    edcDtrAssetId.value = ''
     if (hadSelectedDescriptor) {
       updateSelectedDescriptorRoute('')
     }

@@ -604,7 +604,7 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(drawer.props('edcCounterPartyAddress')).toBe('')
   })
 
-  it('reloads the descriptors with the current search after a login or logout in direct mode', async () => {
+  it('reloads the descriptors with the current search after a login in direct mode', async () => {
     mockState.selectedInfrastructure = directInfrastructure
     mockState.aasRegistryURL = 'https://registry.test'
     const wrapper = await createWrapper()
@@ -625,8 +625,15 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual([])
   })
 
-  it('clears the descriptors without a new request after a login or logout in EDC mode', async () => {
+  it('clears the descriptors after a login in EDC mode and keeps the registry for the next request', async () => {
+    mockDeps.routerReplace.mockResolvedValue(undefined)
+    mockRouteState.route.query = {
+      counterPartyId: 'did:web:one',
+      counterPartyAddress: 'https://one.test/api/v1/dsp',
+      dtrAssetId: 'second-registry',
+    }
     const wrapper = await createWrapper()
+    mockRouteState.route.query = {}
     expect(shownDescriptors(wrapper)).toEqual(descriptors)
     mockDeps.fetchDtrShellDescriptors.mockClear()
 
@@ -635,5 +642,36 @@ describe('CatenaXplorer infrastructure switch', () => {
 
     expect(mockDeps.fetchDtrShellDescriptors).not.toHaveBeenCalled()
     expect(shownDescriptors(wrapper)).toEqual([])
+
+    wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).vm.$emit('load-partner')
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-one', expect.objectContaining({
+      dtrAssetId: 'second-registry',
+    }))
+  })
+
+  // A logout sends no reload signal and may leave the page open
+  it.each([
+    ['direct', directInfrastructure, 'https://registry.test'],
+    ['EDC', edcInfrastructure('one'), ''],
+  ])('clears the descriptors without a new request or navigation after a logout in %s mode', async (_mode, infrastructure, registryURL) => {
+    mockState.selectedInfrastructure = { ...infrastructure, token: { accessToken: 'token' } }
+    mockState.aasRegistryURL = registryURL
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    drawer.vm.$emit('select', descriptors[0])
+    await flushPromises()
+    expect(drawer.props('selectedDescriptorId')).toBe(descriptors[0].id)
+    mockDeps.routerPush.mockClear()
+
+    await switchInfrastructure({ ...infrastructure, token: undefined }, registryURL)
+
+    expect(shownDescriptors(wrapper)).toEqual([])
+    expect(drawer.props('selectedDescriptorId')).toBe('')
+    expect(mockDeps.fetchAasDescriptorListPage).not.toHaveBeenCalled()
+    expect(mockDeps.fetchDtrShellDescriptors).not.toHaveBeenCalled()
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
   })
 })
