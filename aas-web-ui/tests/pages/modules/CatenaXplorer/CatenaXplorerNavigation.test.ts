@@ -590,6 +590,7 @@ describe('CatenaXplorer infrastructure switch', () => {
       counterPartyAddress: 'https://unknown.test/api/v1/dsp',
     }
     const wrapper = await createWrapper()
+    mockRouteState.route.query = {} // Cleared by the infrastructure selector before the switch
     await switchInfrastructure(edcInfrastructure('two'))
 
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
@@ -620,6 +621,7 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(shownDescriptors(wrapper)).toEqual([])
     const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
     expect(drawer.props('edcCounterPartyAddress')).toBe('')
+    expect(drawer.props('inlineError')).toBe('Enter an EDC counterparty ID and DSP address.')
   })
 
   it('reloads the descriptors with the current search after a login in direct mode', async () => {

@@ -304,6 +304,8 @@ SPDX-License-Identifier: MIT
   const edcCounterPartyId = ref('')
   const edcCounterPartyAddress = ref('')
   const edcDtrAssetId = ref('') // Empty for the first Digital Twin Registry in the catalog of the partner
+  // Kept from opening the page, as the infrastructure selector clears the URL before a switch to EDC access
+  const linkedEdcPartner = ref(partnerQueryParams.map(param => getRouteQueryString(param)))
   const runtimePartnerLoaded = ref(false)
   const edcPartnerReady = ref(false)
   const savePartnerDialog = ref(false)
@@ -430,7 +432,7 @@ SPDX-License-Identifier: MIT
       dtrUrl,
     ],
     () => {
-      resetEdcSessionState()
+      clearDescriptors()
       edcDtrAssetId.value = ''
       assetIdName.value = defaultAssetIdName
       assetIdValue.value = ''
@@ -438,8 +440,6 @@ SPDX-License-Identifier: MIT
       selectedEdcPartnerId.value = ''
       edcCounterPartyId.value = ''
       edcCounterPartyAddress.value = ''
-      edcPartnerReady.value = false
-      runtimePartnerLoaded.value = false
       loadRecentEdcPartners()
       selectRouteOrDefaultEdcPartner()
       selectedDescriptorId.value = getRouteDescriptorId()
@@ -1002,16 +1002,12 @@ SPDX-License-Identifier: MIT
     return new URL(relativeUrl, window.location.origin).toString()
   }
 
-  function resetEdcSessionState (): void {
-    edcTransferProcessIds.value = {}
-    edcSubmodels.value = {}
-  }
-
   function clearDescriptors (): void {
     descriptorPaginationGeneration.value += 1 // Discards the response of a pending request
     isLoading.value = false
     isLoadingMoreDescriptors.value = false
-    resetEdcSessionState()
+    edcTransferProcessIds.value = {}
+    edcSubmodels.value = {}
     runtimePartnerLoaded.value = false
     edcPartnerReady.value = false
     descriptors.value = []
@@ -1062,9 +1058,9 @@ SPDX-License-Identifier: MIT
   }
 
   // Selects the business partner and Digital Twin Registry given in the URL and removes them from it,
-  // so a later reload keeps the partner selected in the UI. Without EDC access the URL keeps them for later.
+  // so a later reload keeps the partner selected in the UI. Without EDC access they are kept for later.
   function selectRouteEdcPartner (): boolean {
-    const [counterPartyId, counterPartyAddress, dtrAssetId] = partnerQueryParams.map(param => getRouteQueryString(param))
+    const [counterPartyId, counterPartyAddress, dtrAssetId] = linkedEdcPartner.value
     if (!isEdcAccessMode.value || counterPartyId === '' || counterPartyAddress === '') {
       return false
     }
@@ -1077,6 +1073,7 @@ SPDX-License-Identifier: MIT
     edcCounterPartyId.value = counterPartyId
     edcCounterPartyAddress.value = counterPartyAddress
     edcDtrAssetId.value = dtrAssetId
+    linkedEdcPartner.value = ['', '', '']
 
     const query = { ...route.query }
     for (const param of partnerQueryParams) {
@@ -1182,7 +1179,10 @@ SPDX-License-Identifier: MIT
     const selectedPartner = edcPartnerOptions.value.find(partner => partner.id === selectedEdcPartnerId.value)
     if (!selectedPartner) {
       selectDefaultEdcPartner()
-      prepareEdcPartnerChange()
+      // Without any partner there is nothing to clear except the hint to enter one
+      if (edcCounterPartyId.value !== '') {
+        prepareEdcPartnerChange()
+      }
       return
     }
 
