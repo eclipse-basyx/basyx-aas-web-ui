@@ -484,6 +484,7 @@ describe('CatenaXplorer infrastructure switch', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear() // Holds the recent partners
     mockRouteState.route.query = {}
     mockState.aasRegistryURL = ''
     mockState.selectedInfrastructure = edcInfrastructure('one')
@@ -580,6 +581,23 @@ describe('CatenaXplorer infrastructure switch', () => {
     }))
   })
 
+  it('keeps an unknown partner from the URL when switching from direct to EDC', async () => {
+    mockDeps.routerReplace.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    mockRouteState.route.query = {
+      counterPartyId: 'did:web:unknown',
+      counterPartyAddress: 'https://unknown.test/api/v1/dsp',
+    }
+    const wrapper = await createWrapper()
+    await switchInfrastructure(edcInfrastructure('two'))
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+    expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('edcCounterPartyId'))
+      .toBe('did:web:unknown')
+  })
+
   it('clears the search when switching the infrastructure', async () => {
     mockState.selectedInfrastructure = directInfrastructure
     mockState.aasRegistryURL = 'https://registry.test'
@@ -649,6 +667,25 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-one', expect.objectContaining({
       dtrAssetId: 'second-registry',
     }))
+  })
+
+  it('clears the search when loading the partner again after a login in EDC mode', async () => {
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:assetIdName', 'batchId')
+    drawer.vm.$emit('update:assetIdValue', '4711')
+    mockState.triggerAASListReload += 1
+    await flushPromises()
+    mockDeps.fetchDtrShellDescriptors.mockClear()
+
+    drawer.vm.$emit('load-partner')
+    await flushPromises()
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-one', expect.objectContaining({
+      assetIds: undefined,
+    }))
+    expect(drawer.props('assetIdName')).toBe('manufacturerPartId')
+    expect(drawer.props('assetIdValue')).toBe('')
   })
 
   // A logout sends no reload signal and may leave the page open

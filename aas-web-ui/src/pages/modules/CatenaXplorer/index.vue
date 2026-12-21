@@ -515,6 +515,9 @@ SPDX-License-Identifier: MIT
   }
 
   async function loadCurrentEdcPartner (): Promise<void> {
+    // Loads without a filter, so a remaining search text would make all descriptors look like matches
+    assetIdName.value = defaultAssetIdName
+    assetIdValue.value = ''
     await loadDescriptors()
   }
 
@@ -1172,6 +1175,10 @@ SPDX-License-Identifier: MIT
   function syncSelectedEdcPartnerAfterConfigChange (): void {
     // Switching to direct mode empties the partners; a reset would discard the descriptors being loaded
     if (!isEdcAccessMode.value) {
+      return
+    }
+    // A partner from the URL or entered by hand has no ID and is not in the configuration
+    if (selectedEdcPartnerId.value === '' && edcCounterPartyId.value !== '') {
       return
     }
 
