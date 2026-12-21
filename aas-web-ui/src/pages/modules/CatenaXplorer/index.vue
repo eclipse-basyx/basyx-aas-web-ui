@@ -525,12 +525,9 @@ SPDX-License-Identifier: MIT
     inlineError.value = ''
 
     if (!isDescriptorSourceConfigured()) {
-      descriptorPaginationGeneration.value += 1 // Discards the response of a pending request
-      isLoading.value = false
-      descriptors.value = []
-      selectedDescriptorId.value = ''
-      selectedDescriptorFallback.value = null
-      resetDescriptorPaginationState()
+      const configurationError = inlineError.value
+      clearDescriptors()
+      inlineError.value = configurationError
       return
     }
 
@@ -1011,7 +1008,7 @@ SPDX-License-Identifier: MIT
   }
 
   function clearDescriptors (): void {
-    descriptorPaginationGeneration.value += 1
+    descriptorPaginationGeneration.value += 1 // Discards the response of a pending request
     isLoading.value = false
     isLoadingMoreDescriptors.value = false
     resetEdcSessionState()
