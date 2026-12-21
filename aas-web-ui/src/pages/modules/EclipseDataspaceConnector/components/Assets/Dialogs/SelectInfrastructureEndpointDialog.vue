@@ -74,7 +74,7 @@ SPDX-License-Identifier: MIT
   import type { InfrastructureEndpointFieldKey } from '@/utils/InfrastructureUtils'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { AAS_REGISTRY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH } from '@/utils/EndpointUrls'
-  import { getEndpointFieldByKey, getEndpointFieldValue } from '@/utils/InfrastructureUtils'
+  import { getActiveComponentUrlForTemplate, getEndpointFieldByKey } from '@/utils/InfrastructureUtils'
   import { stripLastSegmentOf } from '@/utils/url'
 
   const props = defineProps<{
@@ -94,15 +94,18 @@ SPDX-License-Identifier: MIT
 
   // Computed properties
   const endpointLabel = computed(() => getEndpointFieldByKey('catena-x', props.endpointKey)?.label ?? '')
+  // The Digital Twin Registry also covers AAS Discovery, which may have its own URL, but consumers request the AAS Registry
+  const componentKey = computed(() => props.endpointKey === 'DigitalTwinRegistry' ? 'AASRegistry' : 'SubmodelRepo')
   // Consumers of the Asset append the endpoint path themselves, a configured URL may end in it already
   const endpointPath = computed(() => props.endpointKey === 'DigitalTwinRegistry' ? AAS_REGISTRY_ENDPOINT_PATH : SUBMODEL_REPOSITORY_ENDPOINT_PATH)
   // Only Catena-X infrastructures with direct access have the endpoint fields of the Catena-X services
-  const endpoints = computed(() => infrastructureStore.getInfrastructures.flatMap(infrastructure => {
-    const field = getEndpointFieldByKey(infrastructure, props.endpointKey)
-    return field
-      ? [{ id: infrastructure.id, name: infrastructure.name, url: stripLastSegmentOf(getEndpointFieldValue(infrastructure.components, field), endpointPath.value) }]
-      : []
-  }))
+  const endpoints = computed(() => infrastructureStore.getInfrastructures
+    .filter(infrastructure => getEndpointFieldByKey(infrastructure, props.endpointKey))
+    .map(infrastructure => ({
+      id: infrastructure.id,
+      name: infrastructure.name,
+      url: stripLastSegmentOf(getActiveComponentUrlForTemplate(infrastructure, componentKey.value), endpointPath.value),
+    })))
   const selectedUrl = computed(() => endpoints.value.find(endpoint => endpoint.id === selectedInfrastructureId.value)?.url ?? '')
 
   // Methods

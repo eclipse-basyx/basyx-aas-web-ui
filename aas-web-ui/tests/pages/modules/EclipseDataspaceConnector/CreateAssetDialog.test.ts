@@ -147,6 +147,32 @@ describe('CreateAssetDialog', () => {
     expect(wrapper.find<HTMLInputElement>(`input[data-label="${label} Asset ID *"]`).element.value).toBe('asset')
   })
 
+  it('uses the AAS Registry URL for the digitalTwinRegistry template if AAS Discovery has its own', async () => {
+    const infrastructure = (id: string, registryUrl: string) => ({
+      id,
+      name: id,
+      template: 'catena-x',
+      catenaX: { accessMode: 'direct' },
+      components: { AASDiscovery: { url: 'https://discovery.test' }, AASRegistry: { url: registryUrl }, SubmodelRepo: { url: '' } },
+    })
+    mocks.infrastructures = [infrastructure('separate', 'https://registry.test'), infrastructure('discovery-only', '')]
+    const wrapper = mountDialog(true)
+    await wrapper.find('select').setValue('digitalTwinRegistry')
+    await wrapper.find('input[data-label="Digital Twin Registry Asset ID *"]').setValue('dtr')
+
+    const items = wrapper.findAll('select.infrastructure option')
+    expect(items.map(item => item.text())).toEqual(['separate|https://registry.test', 'discovery-only|No Digital Twin Registry URL configured'])
+    expect(items[1]!.attributes('disabled')).toBeDefined()
+
+    await wrapper.find('select.infrastructure').setValue('separate')
+    await wrapper.findAll('button').find(button => button.text() === 'Select')!.trigger('click')
+    expect(JSON.parse(wrapper.find('pre.preview').text()).dataAddress.baseUrl).toBe('https://registry.test')
+
+    await createButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mocks.createAsset.mock.calls[0]![1].dataAddress.baseUrl).toBe('https://registry.test')
+  })
+
   it('offers no infrastructures for the endpoint of other templates', async () => {
     const url = 'https://dtr.test/api'
     mocks.infrastructures = [
