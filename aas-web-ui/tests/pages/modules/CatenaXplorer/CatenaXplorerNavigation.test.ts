@@ -673,6 +673,26 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(drawer.props('edcCounterPartyAddress')).toBe('https://new.test/api/v1/dsp')
   })
 
+  it('forgets a partner deleted in the settings and selects the one added next', async () => {
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    const infrastructure = edcInfrastructure('one', false)
+    await switchInfrastructure(infrastructure)
+
+    expect(drawer.props('edcCounterPartyId')).toBe('')
+    expect(drawer.props('edcCounterPartyAddress')).toBe('')
+    expect(shownDescriptors(wrapper)).toEqual([])
+
+    const { partners } = edcInfrastructure('two').catenaX.edc
+    await switchInfrastructure({
+      ...infrastructure,
+      catenaX: { accessMode: 'edc', edc: { proxyId: 'proxy-one', partners } },
+    })
+
+    expect(drawer.props('edcPartnerId')).toBe('two')
+    expect(drawer.props('edcCounterPartyId')).toBe('did:web:two')
+  })
+
   it('clears the search when switching the infrastructure', async () => {
     mockState.selectedInfrastructure = directInfrastructure
     mockState.aasRegistryURL = 'https://registry.test'

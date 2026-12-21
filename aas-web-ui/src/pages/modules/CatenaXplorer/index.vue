@@ -1179,9 +1179,13 @@ SPDX-License-Identifier: MIT
 
     const selectedPartner = edcPartnerOptions.value.find(partner => partner.id === selectedEdcPartnerId.value)
     if (!selectedPartner) {
+      const hadPartner = selectedEdcPartnerId.value !== ''
+      // Otherwise a deleted partner would look like one entered by hand and be kept
+      edcCounterPartyId.value = ''
+      edcCounterPartyAddress.value = ''
       selectDefaultEdcPartner()
       // Without any partner there is nothing to clear except the hint to enter one
-      if (edcCounterPartyId.value !== '') {
+      if (hadPartner || edcCounterPartyId.value !== '') {
         prepareEdcPartnerChange()
       }
       return
