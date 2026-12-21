@@ -416,24 +416,21 @@ SPDX-License-Identifier: MIT
     },
   )
 
-  watch(
-    () => dtrUrl.value,
-    () => {
-      selectedDescriptorId.value = getRouteDescriptorId()
-      reloadDescriptors()
-    },
-  )
-
   // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset.
-  // The ID only in EDC mode: in direct mode the dtrUrl watcher reloads the descriptors.
+  // One watcher for both modes, so a switch between them loads the descriptors once.
+  // The ID only in EDC mode: in direct mode the DTR URL decides which descriptors are shown.
   watch(
     [
       () => isEdcAccessMode.value ? selectedInfrastructure.value?.id : undefined,
       edcProxyId,
       isEdcAccessMode,
+      dtrUrl,
     ],
     () => {
       resetEdcSessionState()
+      // Otherwise an infrastructure without partners would request the partner of the previous one
+      edcCounterPartyId.value = ''
+      edcCounterPartyAddress.value = ''
       edcPartnerReady.value = false
       runtimePartnerLoaded.value = false
       loadRecentEdcPartners()

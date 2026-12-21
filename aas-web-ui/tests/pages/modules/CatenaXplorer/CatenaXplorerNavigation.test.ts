@@ -435,23 +435,6 @@ describe('CatenaXplorer business partner from the URL', () => {
     }))
   })
 
-  it('shows the descriptors after switching to a direct infrastructure', async () => {
-    mockState.aasRegistryURL = ''
-    mockDeps.fetchAasDescriptorListPage.mockResolvedValue({ items: descriptors, hasMore: false })
-    const wrapper = await createWrapper()
-    mockState.selectedInfrastructure = {
-      id: 'catena-x-direct',
-      template: 'catena-x',
-      catenaX: { accessMode: 'direct' },
-    }
-    mockState.aasRegistryURL = 'https://registry.test'
-    await flushPromises()
-
-    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
-    expect(drawer.props('edcAccessEnabled')).toBe(false)
-    expect(drawer.props('descriptors')).toEqual(descriptors)
-  })
-
   it('keeps the Digital Twin Registry of the linked partner when the infrastructure is renamed', async () => {
     await createWrapper()
     mockRouteState.route.query = {}
@@ -462,5 +445,76 @@ describe('CatenaXplorer business partner from the URL', () => {
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith('test-proxy', expect.objectContaining({
       dtrAssetId: 'dtr-2',
     }))
+  })
+})
+
+describe('CatenaXplorer infrastructure switch', () => {
+  const directInfrastructure = {
+    id: 'catena-x-direct',
+    template: 'catena-x',
+    catenaX: { accessMode: 'direct' },
+  }
+
+  function edcInfrastructure (name: string, hasPartner = true) {
+    const partners = hasPartner
+      ? [{ id: name, name, counterPartyId: `did:web:${name}`, counterPartyAddress: `https://${name}.test/api/v1/dsp` }]
+      : []
+    return {
+      id: `edc-${name}`,
+      template: 'catena-x',
+      catenaX: { accessMode: 'edc', edc: { proxyId: `proxy-${name}`, partners } },
+    }
+  }
+
+  async function switchInfrastructure (infrastructure: unknown, aasRegistryURL = ''): Promise<void> {
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+    mockDeps.fetchDtrShellDescriptors.mockClear()
+    mockState.selectedInfrastructure = infrastructure
+    mockState.aasRegistryURL = aasRegistryURL
+    await flushPromises()
+  }
+
+  function shownDescriptors (wrapper: VueWrapper): unknown {
+    return wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('descriptors')
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockRouteState.route.query = {}
+    mockState.aasRegistryURL = ''
+    mockState.selectedInfrastructure = edcInfrastructure('one')
+    mockDeps.fetchAasDescriptorListPage.mockResolvedValue({ items: descriptors, hasMore: false })
+    mockDeps.fetchDtrShellDescriptors.mockResolvedValue({ data: { result: descriptors }, edc: {} })
+  })
+
+  it('loads the descriptors once when switching from EDC to direct', async () => {
+    const wrapper = await createWrapper()
+    await switchInfrastructure(directInfrastructure, 'https://registry.test')
+
+    expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+  })
+
+  it('requests only the partner of the new infrastructure when switching from direct to EDC', async () => {
+    const wrapper = await createWrapper()
+    await switchInfrastructure(directInfrastructure, 'https://registry.test')
+    await switchInfrastructure(edcInfrastructure('two'))
+
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledWith('proxy-two', expect.objectContaining({
+      counterPartyId: 'did:web:two',
+      counterPartyAddress: 'https://two.test/api/v1/dsp',
+    }))
+    expect(shownDescriptors(wrapper)).toEqual(descriptors)
+  })
+
+  it('requests no partner when the new EDC infrastructure has none', async () => {
+    const wrapper = await createWrapper()
+    await switchInfrastructure(edcInfrastructure('two', false))
+
+    expect(mockDeps.fetchDtrShellDescriptors).not.toHaveBeenCalled()
+    expect(shownDescriptors(wrapper)).toEqual([])
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    expect(drawer.props('edcCounterPartyAddress')).toBe('')
   })
 })
