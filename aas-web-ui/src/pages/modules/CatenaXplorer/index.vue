@@ -52,7 +52,10 @@ SPDX-License-Identifier: MIT
       :class="{ 'catena-xplorer-page--desktop': mdAndUp }"
     >
       <template v-if="mdAndUp">
-        <main class="catena-xplorer-details">
+        <main
+          class="catena-xplorer-details"
+          :class="{ 'catena-xplorer-details--empty': !selectedDescriptor }"
+        >
           <DescriptorDetails
             :descriptor="selectedDescriptor"
             :edc-access-enabled="isEdcAccessMode"
@@ -1561,5 +1564,10 @@ SPDX-License-Identifier: MIT
 
 .catena-xplorer-details {
   min-width: 0;
+}
+
+/* Viewport minus content offset (65px), footer (40px) and container padding (16px) */
+.catena-xplorer-details--empty {
+  height: calc(100svh - 121px);
 }
 </style>
