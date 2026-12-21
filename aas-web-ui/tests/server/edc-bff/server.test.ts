@@ -678,6 +678,22 @@ describe('EDC BFF server', () => {
     expect(upstream.requests).toHaveLength(0)
   })
 
+  it('refuses an invalid catalog request with 400 before asking the partner for its DSP versions', async () => {
+    const upstream = await startUpstreamServer(() => undefined)
+    const counterPartyAddress = `http://127.0.0.1:${upstream.port}/api/v1/dsp`
+    const baseUrl = await startBffServer(upstream.port, [counterPartyAddress], { allowInsecureCounterPartyAddresses: true })
+
+    const response = await fetch(`${baseUrl}/catalog/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ counterPartyAddress }),
+    })
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ error: 'counterPartyId is required for catalog requests' })
+    expect(upstream.requests).toEqual([])
+  })
+
   it('rejects management writes without a bearer token in JWT auth mode', async () => {
     const upstream = await startUpstreamServer(() => undefined)
     const baseUrl = await startBffServer(upstream.port, [], {

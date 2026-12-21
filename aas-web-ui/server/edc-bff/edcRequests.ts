@@ -347,21 +347,19 @@ export function buildDspVersionParamsRequestBody (
 export function buildCatalogRequestBody (
   proxy: EdcProxyConfig,
   request: EdcCatalogRequest,
-  dsp?: DspParams,
 ): Record<string, unknown> {
   const querySpec = trimString(request.assetId) || !request.querySpec ? undefined : buildCatalogQuerySpec(request.querySpec)
-  return catalogRequestBody(proxy, request, querySpec, dsp)
+  return catalogRequestBody(proxy, request, querySpec)
 }
 
 /**
  * Builds a catalog request with the given query spec, e.g. the one of the BFF for the DTR.
- * Without `dsp` it speaks DSP 2025-1, as for a partner whose versions are unknown.
+ * It speaks DSP 2025-1, `requestCatalog` replaces that by the version of the partner.
  */
 function catalogRequestBody (
   proxy: EdcProxyConfig,
   request: EdcCatalogRequest,
   querySpec: Record<string, unknown> | undefined,
-  dsp?: DspParams,
 ): Record<string, unknown> {
   const counterPartyId = trimString(request.counterPartyId)
   const counterPartyAddress = trimString(request.counterPartyAddress)
@@ -381,7 +379,7 @@ function catalogRequestBody (
     '@context': edcVocabContext,
     '@type': 'CatalogRequest',
     counterPartyId,
-    ...(dsp ?? fallbackDspParams(counterPartyAddress)),
+    ...fallbackDspParams(counterPartyAddress),
     ...(datasetQuerySpec ? { querySpec: datasetQuerySpec } : {}),
   }
 }
@@ -584,16 +582,17 @@ export async function resolveDspParams (
  * Requests the catalog of a partner in the DSP version `resolveDspParams` picks. A partner whose versions are unknown is
  * asked in each of `dspFallbackVersions` until one answers or fails for another reason than the version, see
  * `dspVersionMismatchPattern`; the one that answered is then cached like a listed version.
+ * `catalogBody` is built, and so validated, before the partner is asked for its versions; each request sets its DSP params.
  * Returns the response of the EDC, the last one if none answered, and the DSP params it was asked with.
  */
 export async function requestCatalog (
   proxy: EdcProxyConfig,
   counterPartyAddress: unknown,
-  buildBody: (dsp: DspParams) => Record<string, unknown>,
+  catalogBody: Record<string, unknown>,
   fetchFn: typeof fetch = fetch,
 ): Promise<{ response: EdcForwardResult, dsp: DspParams }> {
   const ask = async (dsp: DspParams) =>
-    ({ response: await forwardToEdc(proxy, 'POST', '/v3/catalog/request', buildBody(dsp), fetchFn), dsp })
+    ({ response: await forwardToEdc(proxy, 'POST', '/v3/catalog/request', { ...catalogBody, ...dsp }, fetchFn), dsp })
   const known = await resolveDspParams(proxy, counterPartyAddress, fetchFn)
   if (known) {
     return ask(known)
@@ -1149,7 +1148,7 @@ async function negotiateCatalogOffer (
   const { response: catalogResponse, dsp } = await requestCatalog(
     proxy,
     catalogRequest.counterPartyAddress,
-    dsp => catalogRequestBody(proxy, catalogRequest, catalogRequest.querySpec, dsp), // Built by the BFF, not by the client
+    catalogRequestBody(proxy, catalogRequest, catalogRequest.querySpec), // Built by the BFF, not by the client
     fetchFn,
   )
   assertSuccessfulEdcResponse(catalogResponse, 'Catalog request failed')

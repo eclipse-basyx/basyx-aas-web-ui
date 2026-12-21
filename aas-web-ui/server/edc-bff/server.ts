@@ -403,7 +403,7 @@ async function handleCatalogRequest (
 ): Promise<void> {
   assertProxyConfigured(proxy)
   const body = await readJsonBody<EdcCatalogRequest>(request)
-  const { response: edcResponse } = await requestCatalog(proxy, body.counterPartyAddress, dsp => buildCatalogRequestBody(proxy, body, dsp))
+  const { response: edcResponse } = await requestCatalog(proxy, body.counterPartyAddress, buildCatalogRequestBody(proxy, body))
   writeEdcResponse(response, proxy, edcResponse)
 }
 

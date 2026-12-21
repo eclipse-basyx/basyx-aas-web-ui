@@ -1445,7 +1445,7 @@ describe('EDC BFF DSP version lookup', () => {
     })
     return { fetchMock, catalogRequests }
   }
-  const catalogBody = (dsp: DspParams) => buildCatalogRequestBody(createProxyConfig(), { counterPartyId: 'TEST_COUNTERPARTY_ID', counterPartyAddress: dsp.counterPartyAddress }, dsp)
+  const catalogBody = buildCatalogRequestBody(createProxyConfig(), { counterPartyId: 'TEST_COUNTERPARTY_ID', counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp' })
   const dsp2025 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp/2025-1?tenant=a', protocol: 'dataspace-protocol-http:2025-1' }
   const dsp08 = { counterPartyAddress: 'https://counterparty-dsp.test/api/v1/dsp?tenant=a', protocol: 'dataspace-protocol-http' }
 
