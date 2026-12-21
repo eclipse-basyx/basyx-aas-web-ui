@@ -61,6 +61,7 @@ const mockRouteState = await vi.hoisted(async () => (await import('vue')).reacti
 const mockDeps = vi.hoisted(() => ({
   consumeFailureDetails: vi.fn(),
   consumeFailureStatus: vi.fn(),
+  deleteAasDescriptor: vi.fn(),
   dispatchSnackbar: vi.fn(),
   fetchAasDescriptorListPage: vi.fn(),
   fetchDtrShellDescriptorById: vi.fn(),
@@ -89,7 +90,7 @@ vi.mock('vuetify', () => ({
 
 vi.mock('@/composables/Client/AASRegistryClient', () => ({
   useAASRegistryClient: () => ({
-    deleteAasDescriptor: vi.fn(),
+    deleteAasDescriptor: mockDeps.deleteAasDescriptor,
     fetchAasDescriptorById: vi.fn(),
     fetchAasDescriptorListPage: mockDeps.fetchAasDescriptorListPage,
     postAasDescriptor: mockDeps.postAasDescriptor,
@@ -713,6 +714,71 @@ describe('CatenaXplorer infrastructure switch', () => {
 
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+
+  it('shows no error for a descriptor that could not be saved in the previous infrastructure', async () => {
+    let resolveSave!: (saved: boolean) => void
+    mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSave = resolve
+    }))
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('duplicate', descriptors[0])
+    await flushPromises()
+    await switchInfrastructure(edcInfrastructure('two'))
+
+    resolveSave(false)
+    await flushPromises()
+
+    expect(mockDeps.postAasDescriptor).toHaveBeenCalledTimes(1)
+    expect(drawer.props('inlineError')).toBe('')
+  })
+
+  it('selects no saved descriptor after a switch during the reload', async () => {
+    mockDeps.postAasDescriptor.mockResolvedValueOnce(true)
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    let resolveReload!: (page: unknown) => void
+    mockDeps.fetchAasDescriptorListPage.mockImplementationOnce(() => new Promise(resolve => {
+      resolveReload = resolve
+    }))
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('duplicate', descriptors[0])
+    await flushPromises()
+    mockDeps.routerPush.mockClear()
+    await switchInfrastructure({ ...directInfrastructure, id: 'catena-x-direct-2' }, 'https://registry-2.test')
+
+    resolveReload({ items: descriptors, hasMore: false })
+    await flushPromises()
+
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+    expect(drawer.props('selectedDescriptorId')).toBe('')
+  })
+
+  it.each([true, false])('ignores a descriptor deletion of the previous infrastructure (deleted: %s)', async deleted => {
+    let resolveDelete!: (deleted: boolean) => void
+    mockDeps.deleteAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveDelete = resolve
+    }))
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('delete', descriptors[0])
+    wrapper.findComponent({ name: 'DeleteDescriptorDialog' }).vm.$emit('delete')
+    await flushPromises()
+    await switchInfrastructure(edcInfrastructure('two'))
+
+    resolveDelete(deleted)
+    await flushPromises()
+
+    expect(mockDeps.deleteAasDescriptor).toHaveBeenCalledTimes(1)
+    expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenCalledTimes(1)
+    expect(drawer.props('inlineError')).toBe('')
   })
 
   it('clears the search when switching the infrastructure', async () => {

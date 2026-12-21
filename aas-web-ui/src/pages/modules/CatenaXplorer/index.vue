@@ -1423,15 +1423,16 @@ SPDX-License-Identifier: MIT
         ? await putAasDescriptor(descriptor as any)
         : await postAasDescriptor(descriptor as any)
 
+      if (selectedInfrastructure.value?.id !== infrastructureId) {
+        return
+      }
+
       if (!saved) {
         inlineError.value = `Could not ${descriptorDialogMode.value === 'edit' ? 'update' : 'create'} AAS descriptor in the Digital Twin Registry.`
         return
       }
 
       descriptorDialog.value = false
-      if (selectedInfrastructure.value?.id !== infrastructureId) {
-        return
-      }
       assetIdName.value = defaultAssetIdName
       assetIdValue.value = ''
       if (descriptorIdToSelect !== '') {
@@ -1439,6 +1440,9 @@ SPDX-License-Identifier: MIT
         updateSelectedDescriptorRoute(descriptorIdToSelect)
       }
       await loadDescriptors()
+      if (selectedInfrastructure.value?.id !== infrastructureId) {
+        return
+      }
       setSelectedDescriptorById(descriptorIdToSelect)
       if (smAndDown.value && descriptorIdToSelect !== '') {
         mobileView.value = 'details'
@@ -1475,9 +1479,14 @@ SPDX-License-Identifier: MIT
 
     isDeletingDescriptor.value = true
     inlineError.value = ''
+    const infrastructureId = selectedInfrastructure.value?.id
 
     try {
       const deleted = await deleteAasDescriptor(descriptorId)
+      if (selectedInfrastructure.value?.id !== infrastructureId) {
+        return
+      }
+
       if (!deleted) {
         inlineError.value = 'Could not delete AAS descriptor from the Digital Twin Registry.'
         return
