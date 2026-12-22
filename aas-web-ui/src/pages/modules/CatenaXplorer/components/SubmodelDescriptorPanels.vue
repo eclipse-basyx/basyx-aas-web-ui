@@ -103,7 +103,7 @@ SPDX-License-Identifier: MIT
             v-else
             :endpoints="getEndpointRows(submodelDescriptor.endpoints)"
             :loadable="edcAccessEnabled"
-            :loading-href="getLoadingHref(submodelDescriptor)"
+            :loading-endpoint-key="getLoadingEndpointKey(submodelDescriptor)"
             @load="emit('load-edc-submodel', submodelDescriptor, $event)"
           />
 
@@ -257,8 +257,8 @@ SPDX-License-Identifier: MIT
     return asArray(submodelDescriptor?.endpoints).some(endpoint => isDspEndpoint(endpoint))
   }
 
-  function getLoadingHref (submodelDescriptor: any): string {
-    return getSubmodelState(submodelDescriptor).loadingHref ?? ''
+  function getLoadingEndpointKey (submodelDescriptor: any): string {
+    return getSubmodelState(submodelDescriptor).loadingEndpointKey ?? ''
   }
 
   function getLoadedViaText (submodelDescriptor: any): string {

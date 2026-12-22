@@ -5,6 +5,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { computed, defineComponent } from 'vue'
+import { getEndpointKey } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
 import SubmodelDescriptorPanels from '@/pages/modules/CatenaXplorer/components/SubmodelDescriptorPanels.vue'
 
 const submodelDescriptor = {
@@ -199,13 +200,32 @@ describe('SubmodelDescriptorPanels.vue', () => {
       edcAccessEnabled: true,
       descriptors: [{ ...submodelDescriptor, endpoints: [dspEndpoint, other] }],
       edcSubmodels: {
-        'urn:example:submodel:1': { loadingHref: 'https://other.test/submodel' },
+        'urn:example:submodel:1': { loadingEndpointKey: getEndpointKey('https://other.test/submodel', dspBody) },
       },
     })
     const buttons = wrapper.findAllComponents({ name: 'VBtn' }).filter(button => button.attributes('data-testid') === 'load-submodel')
 
     expect(buttons.map(button => button.props('loading'))).toEqual([false, true])
     expect(buttons[0]!.props('disabled')).toBe(true)
+  })
+
+  it('tells DSP endpoints with the same href apart by their body', () => {
+    const second = {
+      ...dspEndpoint,
+      protocolInformation: { ...dspEndpoint.protocolInformation, subprotocolBody: 'id=asset-2;dspEndpoint=https://dsp.test/api/v1/dsp' },
+    }
+    const wrapper = createWrapper({
+      edcAccessEnabled: true,
+      descriptors: [{ ...submodelDescriptor, endpoints: [dspEndpoint, second] }],
+      edcSubmodels: {
+        'urn:example:submodel:1': {
+          loadingEndpointKey: getEndpointKey(second.protocolInformation.href, second.protocolInformation.subprotocolBody),
+        },
+      },
+    })
+    const buttons = wrapper.findAllComponents({ name: 'VBtn' }).filter(button => button.attributes('data-testid') === 'load-submodel')
+
+    expect(buttons.map(button => button.props('loading'))).toEqual([false, true])
   })
 
   it('keeps naming the previous endpoint while another one loads', () => {
@@ -215,7 +235,7 @@ describe('SubmodelDescriptorPanels.vue', () => {
         'urn:example:submodel:1': {
           data: { id: 'x', submodelElements: [] },
           endpointHref: 'https://old.test/submodel',
-          loadingHref: 'https://new.test/submodel',
+          loadingEndpointKey: getEndpointKey('https://new.test/submodel', dspBody),
         },
       },
     })

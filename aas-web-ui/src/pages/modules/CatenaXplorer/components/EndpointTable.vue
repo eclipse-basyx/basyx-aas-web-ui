@@ -17,7 +17,7 @@ SPDX-License-Identifier: MIT
       </thead>
 
       <tbody>
-        <tr v-for="endpoint in endpoints" :key="`${endpoint.interfaceName}-${endpoint.href}`">
+        <tr v-for="endpoint in endpoints" :key="`${endpoint.interfaceName}-${getRowKey(endpoint)}`">
           <td class="text-body-small text-break">{{ endpoint.interfaceName }}</td>
 
           <td class="text-body-small text-break">
@@ -42,8 +42,8 @@ SPDX-License-Identifier: MIT
                 <span v-bind="tooltipProps">
                   <v-btn
                     data-testid="load-submodel"
-                    :disabled="!endpoint.dsp.isComplete || (loadingHref !== '' && loadingHref !== endpoint.href)"
-                    :loading="loadingHref === endpoint.href"
+                    :disabled="!endpoint.dsp.isComplete || (loadingEndpointKey !== '' && loadingEndpointKey !== getRowKey(endpoint))"
+                    :loading="loadingEndpointKey === getRowKey(endpoint)"
                     prepend-icon="mdi-download-network-outline"
                     size="small"
                     variant="tonal"
@@ -63,18 +63,23 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import type { DspEndpointInfo, EndpointRow } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import { getEndpointKey } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
 
   withDefaults(defineProps<{
     endpoints?: EndpointRow[]
     loadable?: boolean
-    loadingHref?: string
+    loadingEndpointKey?: string
   }>(), {
     endpoints: () => [],
     loadable: false,
-    loadingHref: '',
+    loadingEndpointKey: '',
   })
 
   const emit = defineEmits<{
     load: [dsp: DspEndpointInfo]
   }>()
+
+  function getRowKey (endpoint: EndpointRow): string {
+    return getEndpointKey(endpoint.href, endpoint.dsp?.subprotocolBody)
+  }
 </script>

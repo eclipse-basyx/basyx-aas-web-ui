@@ -215,6 +215,7 @@ SPDX-License-Identifier: MIT
     buildShellDescriptorsCurlCommand,
     getAssetIdNameSuggestions,
     getDescriptorKey,
+    getEndpointKey,
     getOpenSubmodelHref,
     withReplacedSubmodelDescriptor,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
@@ -684,6 +685,7 @@ SPDX-License-Identifier: MIT
 
     const generation = descriptorPaginationGeneration.value
     const stateKey = getDescriptorKey(submodelDescriptor)
+    const endpointKey = getEndpointKey(endpoint.href, endpoint.subprotocolBody)
     if (!endpoint.isComplete) {
       return
     }
@@ -693,7 +695,7 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    updateEdcSubmodelState(stateKey, { loadingHref: endpoint.href })
+    updateEdcSubmodelState(stateKey, { loadingEndpointKey: endpointKey })
 
     try {
       const response = await fetchSubmodel(edcProxyId.value, {
@@ -705,7 +707,7 @@ SPDX-License-Identifier: MIT
         transferProcessId: getEdcTransferProcessId(endpoint.assetId, endpoint.dspEndpoint),
       })
 
-      if (generation !== descriptorPaginationGeneration.value || edcSubmodels.value[stateKey]?.loadingHref !== endpoint.href) {
+      if (generation !== descriptorPaginationGeneration.value || edcSubmodels.value[stateKey]?.loadingEndpointKey !== endpointKey) {
         return
       }
 
@@ -720,10 +722,10 @@ SPDX-License-Identifier: MIT
         data: response.data,
         endpointHref: endpoint.href,
         error: '',
-        loadingHref: '',
+        loadingEndpointKey: '',
       })
     } catch (error) {
-      if (generation !== descriptorPaginationGeneration.value || edcSubmodels.value[stateKey]?.loadingHref !== endpoint.href) {
+      if (generation !== descriptorPaginationGeneration.value || edcSubmodels.value[stateKey]?.loadingEndpointKey !== endpointKey) {
         return
       }
       console.warn(error)
@@ -1014,7 +1016,7 @@ SPDX-License-Identifier: MIT
 
   function setEdcSubmodelError (key: string, endpointHref: string, error: string): void {
     const { data: _data, ...state } = edcSubmodels.value[key] ?? {}
-    edcSubmodels.value = { ...edcSubmodels.value, [key]: { ...state, endpointHref, error, loadingHref: '' } }
+    edcSubmodels.value = { ...edcSubmodels.value, [key]: { ...state, endpointHref, error, loadingEndpointKey: '' } }
   }
 
   function loadRecentEdcPartners (): void {

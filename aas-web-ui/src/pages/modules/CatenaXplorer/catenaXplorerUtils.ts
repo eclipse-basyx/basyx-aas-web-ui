@@ -36,7 +36,7 @@ export interface EdcSubmodelViewState {
   data?: unknown
   endpointHref?: string
   error?: string
-  loadingHref?: string
+  loadingEndpointKey?: string
 }
 
 export const defaultAssetIdNameSuggestions = [
@@ -305,6 +305,11 @@ export function getDescriptorTimestampInfo (descriptor: any): DescriptorTimestam
         label: 'Created',
         value: createdAt,
       }
+}
+
+// Two DSP endpoints may share an href and differ only in the body
+export function getEndpointKey (href: string, subprotocolBody = ''): string {
+  return `${href}\n${subprotocolBody}`
 }
 
 export function getEndpointRows (endpoints: unknown): EndpointRow[] {
