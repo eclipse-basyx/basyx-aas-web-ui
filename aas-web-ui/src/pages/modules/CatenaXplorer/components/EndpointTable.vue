@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
           <th class="text-titleText">Interface</th>
           <th class="text-titleText">Endpoint</th>
           <th class="text-titleText">Protocol</th>
-          <th v-if="loadable" class="text-titleText" />
+          <th v-if="hasActions" class="text-titleText" />
         </tr>
       </thead>
 
@@ -28,19 +28,56 @@ SPDX-License-Identifier: MIT
           <td class="text-body-small text-break">
             <div>{{ endpoint.href }}</div>
 
-            <dl v-if="endpoint.dsp" class="dsp-details mt-2">
-              <dt class="text-medium-emphasis">EDC Asset:</dt>
-              <dd>{{ endpoint.dsp.assetId }}</dd>
-              <dt class="text-medium-emphasis">DSP:</dt>
-              <dd>{{ endpoint.dsp.dspEndpoint }}</dd>
-            </dl>
+            <LabeledList
+              v-if="endpoint.dsp"
+              class="mt-2"
+              :items="[{ label: 'EDC Asset', value: endpoint.dsp.assetId }, { label: 'DSP', value: endpoint.dsp.dspEndpoint }]"
+            />
           </td>
 
           <td class="text-body-small text-break">{{ endpoint.endpointProtocol || '-' }}</td>
 
-          <td v-if="loadable" class="text-body-small text-right">
+          <td v-if="hasActions" class="text-body-small text-right text-no-wrap">
+            <v-btn
+              v-if="openable && endpoint.openHref"
+              :aria-label="`Open Submodel via ${endpoint.openHref}`"
+              data-testid="open-submodel"
+              :disabled="isBlocked(endpoint)"
+              :loading="isLoading(endpoint)"
+              prepend-icon="mdi-arrow-right-circle-outline"
+              size="small"
+              variant="tonal"
+              @click="emit('open', endpoint.openHref)"
+            >
+              Open Submodel
+            </v-btn>
+
+            <div v-if="editable && endpoint.dsp" class="d-flex flex-column align-end ga-2">
+              <v-btn
+                :aria-label="`Edit DSP Endpoint ${endpoint.href}`"
+                data-testid="edit-dsp-endpoint"
+                prepend-icon="mdi-pencil-outline"
+                size="small"
+                variant="tonal"
+                @click="emit('edit', endpoint.index)"
+              >
+                Edit DSP Endpoint
+              </v-btn>
+
+              <v-btn
+                :aria-label="`Delete DSP Endpoint ${endpoint.href}`"
+                data-testid="delete-dsp-endpoint"
+                prepend-icon="mdi-delete-outline"
+                size="small"
+                variant="tonal"
+                @click="emit('delete', endpoint.index)"
+              >
+                Delete DSP Endpoint
+              </v-btn>
+            </div>
+
             <v-tooltip
-              v-if="endpoint.dsp"
+              v-if="loadable && endpoint.dsp"
               :disabled="endpoint.dsp.isComplete"
               text="This DSP endpoint has no asset ID or DSP endpoint."
             >
@@ -48,8 +85,8 @@ SPDX-License-Identifier: MIT
                 <span v-bind="tooltipProps">
                   <v-btn
                     data-testid="load-submodel"
-                    :disabled="!endpoint.dsp.isComplete || (loadingEndpointKey !== '' && loadingEndpointKey !== getRowKey(endpoint))"
-                    :loading="loadingEndpointKey === getRowKey(endpoint)"
+                    :disabled="!endpoint.dsp.isComplete || isBlocked(endpoint)"
+                    :loading="isLoading(endpoint)"
                     prepend-icon="mdi-download-network-outline"
                     size="small"
                     variant="tonal"
@@ -70,34 +107,44 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import type { DspEndpointInfo, EndpointRow } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import { getEndpointKey } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import LabeledList from '@/pages/modules/CatenaXplorer/components/LabeledList.vue'
 
-  withDefaults(defineProps<{
+  const props = withDefaults(defineProps<{
     endpoints?: EndpointRow[]
     loadable?: boolean
+    openable?: boolean
+    editable?: boolean
     loadingEndpointKey?: string
+    busy?: boolean
   }>(), {
     endpoints: () => [],
     loadable: false,
+    openable: false,
+    editable: false,
     loadingEndpointKey: '',
+    busy: false,
   })
 
   const emit = defineEmits<{
     load: [dsp: DspEndpointInfo]
+    open: [href: string]
+    edit: [index: number]
+    delete: [index: number]
   }>()
+
+  const hasActions = computed(() => props.endpoints.some(endpoint =>
+    (props.openable && endpoint.openHref !== '') || ((props.loadable || props.editable) && endpoint.dsp !== null)))
 
   function getRowKey (endpoint: EndpointRow): string {
     return getEndpointKey(endpoint.href, endpoint.dsp?.subprotocolBody)
   }
+
+  function isLoading (endpoint: EndpointRow): boolean {
+    return props.loadingEndpointKey !== '' && props.loadingEndpointKey === getRowKey(endpoint)
+  }
+
+  // While one row loads, the others wait
+  function isBlocked (endpoint: EndpointRow): boolean {
+    return props.busy && !isLoading(endpoint)
+  }
 </script>
-
-<style scoped>
-.dsp-details {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 16px;
-}
-
-.dsp-details dd {
-  margin: 0;
-}
-</style>

@@ -251,85 +251,100 @@ describe('SubmodelDescriptorPanels.vue', () => {
     expect(createWrapper({ edcAccessEnabled: true }).text()).not.toContain(warning)
   })
 
-  it('shows and emits the direct Submodel action when a Submodel href is available', async () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [{ ...submodelDescriptor, endpoints: [directEndpoint] }] })
-    const openButton = wrapper.find('[data-testid="open-submodel"]')
+  it('shows Open Submodel in each openable non-DSP row in direct mode', async () => {
+    const secondDirect = { interface: 'SUBMODEL-REPOSITORY-3.0', protocolInformation: { href: 'https://second.test/submodels' } }
+    const descriptor = { ...submodelDescriptor, endpoints: [directEndpoint, dspEndpoint, secondDirect] }
+    const wrapper = createWrapper({ descriptors: [descriptor] })
+    const buttons = wrapper.findAll('[data-testid="open-submodel"]')
 
-    expect(openButton.exists()).toBe(true)
-    expect(openButton.text()).toContain('Open Submodel')
-    expect(openButton.attributes('aria-label')).toBe(
-      'Open Submodel TechnicalData (urn:example:submodel:1)',
-    )
+    expect(buttons).toHaveLength(2)
+    expect(buttons[1]!.attributes('aria-label')).toBe('Open Submodel via https://second.test/submodels')
 
-    await openButton.trigger('click')
+    await buttons[1]!.trigger('click')
 
-    expect(wrapper.emitted('open-submodel')?.[0]).toEqual([{ ...submodelDescriptor, endpoints: [directEndpoint] }])
+    expect(wrapper.emitted('open-submodel')?.[0]).toEqual([descriptor, 'https://second.test/submodels'])
   })
 
-  it('shows Add DSP Endpoint left of Open Submodel in direct mode', () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
-    const buttons = wrapper.findAll('[data-testid="add-dsp-endpoint"], [data-testid="open-submodel"]')
-
-    expect(buttons.map(button => button.attributes('data-testid'))).toEqual(['add-dsp-endpoint', 'open-submodel'])
-    expect(buttons[0]!.attributes('aria-label')).toBe('Add DSP Endpoint TechnicalData (urn:example:submodel:1)')
+  it('shows no Open Submodel in EDC mode', () => {
+    expect(createWrapper({ edcAccessEnabled: true, descriptors: [mixedDescriptor] }).find('[data-testid="open-submodel"]').exists())
+      .toBe(false)
   })
 
-  it('hides Add DSP Endpoint in EDC mode and without submodel id', () => {
-    expect(createWrapper({ edcAccessEnabled: true }).find('[data-testid="add-dsp-endpoint"]').exists()).toBe(false)
-    expect(
-      createWrapper({ edcAccessEnabled: false, descriptors: [{ ...mixedDescriptor, id: undefined }] })
-        .find('[data-testid="add-dsp-endpoint"]').exists(),
-    ).toBe(false)
+  it.each([
+    { editable: true },
+    { editable: false },
+  ])('offers Add, Edit and Delete only when editable is $editable', ({ editable }) => {
+    const wrapper = createWrapper({ editable, descriptors: [mixedDescriptor] })
+
+    for (const testId of ['add-dsp-endpoint', 'edit-dsp-endpoint', 'delete-dsp-endpoint']) {
+      expect(wrapper.find(`[data-testid="${testId}"]`).exists()).toBe(editable)
+    }
+    expect(wrapper.find('[data-testid="open-submodel"]').exists()).toBe(true)
   })
 
-  it('emits add-dsp-endpoint with the descriptor', async () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
+  it('labels Add DSP Endpoint with the descriptor', () => {
+    expect(createWrapper({ editable: true, descriptors: [mixedDescriptor] }).find('[data-testid="add-dsp-endpoint"]').attributes('aria-label'))
+      .toBe('Add DSP Endpoint TechnicalData (urn:example:submodel:1)')
+  })
+
+  it('hides Add DSP Endpoint without submodel id', () => {
+    expect(createWrapper({ editable: true, descriptors: [{ ...mixedDescriptor, id: undefined }] }).find('[data-testid="add-dsp-endpoint"]').exists())
+      .toBe(false)
+  })
+
+  it('hides Edit and Delete without submodel id', () => {
+    const wrapper = createWrapper({ editable: true, descriptors: [{ ...mixedDescriptor, id: undefined }] })
+
+    expect(wrapper.find('[data-testid="edit-dsp-endpoint"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="delete-dsp-endpoint"]').exists()).toBe(false)
+  })
+
+  it('labels Edit and Delete with text and names the endpoint for screen readers', () => {
+    const wrapper = createWrapper({ editable: true, descriptors: [mixedDescriptor] })
+    const href = dspEndpoint.protocolInformation.href
+    const edit = wrapper.find('[data-testid="edit-dsp-endpoint"]')
+    const remove = wrapper.find('[data-testid="delete-dsp-endpoint"]')
+
+    expect(edit.text()).toBe('Edit DSP Endpoint')
+    expect(remove.text()).toBe('Delete DSP Endpoint')
+    expect(edit.attributes('aria-label')).toBe(`Edit DSP Endpoint ${href}`)
+    expect(remove.attributes('aria-label')).toBe(`Delete DSP Endpoint ${href}`)
+  })
+
+  it('shows Add DSP Endpoint without endpoints', () => {
+    expect(createWrapper({ editable: true, descriptors: [{ ...submodelDescriptor, endpoints: [] }] }).find('[data-testid="add-dsp-endpoint"]').exists())
+      .toBe(true)
+  })
+
+  it('emits add, edit and delete with the index in endpoints', async () => {
+    const descriptor = { ...submodelDescriptor, endpoints: [{ interface: 'SUBMODEL-3.0' }, dspEndpoint] }
+    const wrapper = createWrapper({ editable: true, descriptors: [descriptor] })
 
     await wrapper.find('[data-testid="add-dsp-endpoint"]').trigger('click')
+    await wrapper.find('[data-testid="edit-dsp-endpoint"]').trigger('click')
+    await wrapper.find('[data-testid="delete-dsp-endpoint"]').trigger('click')
 
-    expect(wrapper.emitted('add-dsp-endpoint')?.[0]).toEqual([mixedDescriptor])
+    expect(wrapper.emitted('add-dsp-endpoint')?.[0]).toEqual([descriptor])
+    expect(wrapper.emitted('edit-dsp-endpoint')?.[0]).toEqual([descriptor, 1])
+    expect(wrapper.emitted('delete-dsp-endpoint')?.[0]).toEqual([descriptor, 1])
   })
 
-  it('opens the submodel through the non-DSP endpoint', () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
-
-    expect(wrapper.find<HTMLButtonElement>('[data-testid="open-submodel"]').element.disabled).toBe(false)
-    expect(wrapper.text()).not.toContain('has only DSP endpoints')
-  })
-
-  it('disables Open Submodel with only DSP endpoints', () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false })
-
-    expect(wrapper.find<HTMLButtonElement>('[data-testid="open-submodel"]').element.disabled).toBe(true)
-    expect(wrapper.text()).toContain('This submodel descriptor has only DSP endpoints.')
-  })
-
-  it('hides the direct Submodel action when no Submodel href is available', () => {
+  it('shows progress only on the opening row of the opening descriptor', () => {
+    const second = { ...mixedDescriptor, id: 'urn:example:submodel:2', idShort: 'Documentation' }
     const wrapper = createWrapper({
-      edcAccessEnabled: false,
-      descriptors: [{ ...submodelDescriptor, endpoints: [] }],
+      descriptors: [mixedDescriptor, second],
+      openingSubmodel: { descriptorKey: submodelDescriptor.id, href: directEndpoint.protocolInformation.href },
     })
+    const buttons = wrapper.findAllComponents({ name: 'VBtn' }).filter(button => button.attributes('data-testid') === 'open-submodel')
 
-    expect(wrapper.find('[data-testid="open-submodel"]').exists()).toBe(false)
+    expect(buttons.map(button => button.props('loading'))).toEqual([true, false])
+    expect(buttons[1]!.props('disabled')).toBe(true)
   })
 
-  it('shows progress while the direct Submodel endpoint is being resolved', () => {
-    const wrapper = createWrapper({
-      edcAccessEnabled: false,
-      openingSubmodelKey: submodelDescriptor.id,
-      descriptors: [
-        mixedDescriptor,
-        {
-          ...mixedDescriptor,
-          id: 'urn:example:submodel:2',
-          idShort: 'Documentation',
-        },
-      ],
-    })
+  it('hides the action column without any action', () => {
+    const wrapper = createWrapper({ edcAccessEnabled: true, descriptors: [{ ...submodelDescriptor, endpoints: [directEndpoint] }] })
 
-    const openButtons = wrapper.findAll<HTMLButtonElement>('[data-testid="open-submodel"]')
-    expect(openButtons).toHaveLength(2)
-    expect(openButtons.every(button => button.element.disabled)).toBe(true)
+    expect(wrapper.findAll('th')).toHaveLength(4)
   })
 
   it('renders loaded submodel elements with the generic table view', () => {

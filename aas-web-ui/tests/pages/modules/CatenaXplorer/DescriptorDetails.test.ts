@@ -111,4 +111,16 @@ describe('DescriptorDetails.vue', () => {
 
     expect(wrapper.emitted('add-dsp-endpoint')?.[0]).toEqual([descriptor])
   })
+
+  it.each([
+    { event: 'edit-dsp-endpoint', args: [{ id: 'sm' }, 1] },
+    { event: 'delete-dsp-endpoint', args: [{ id: 'sm' }, 1] },
+    { event: 'open-submodel', args: [{ id: 'sm' }, 'https://sm.test/submodels/x'] },
+  ])('passes the $event event of the submodel panels through', ({ event, args }) => {
+    const wrapper = createWrapper({ id: 'urn:example:aas:1', idShort: 'ExampleShell' })
+
+    wrapper.findComponent({ name: 'SubmodelDescriptorPanels' }).vm.$emit(event, ...args)
+
+    expect(wrapper.emitted(event)?.[0]).toEqual(args)
+  })
 })

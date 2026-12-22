@@ -9,6 +9,7 @@ import { formatEdcErrorDetails } from '@/composables/Client/CatenaXEdcClient'
 import { buildDspEndpoint } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
 import AddDspEndpointDialog from '@/pages/modules/CatenaXplorer/components/AddDspEndpointDialog.vue'
 import { CX_TAXO_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
+import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
 const mocks = vi.hoisted(() => ({
   queryAssets: vi.fn(),
@@ -43,7 +44,7 @@ const stubs = {
   'v-card-actions': slotStub,
   'v-divider': true,
   'v-spacer': true,
-  'v-alert': { props: ['text'], template: '<div role="alert">{{ text }}</div>' },
+  'v-alert': { props: ['text'], template: '<div role="alert">{{ text }}<slot /></div>' },
   'v-text-field': {
     props: ['modelValue', 'label', 'errorMessages'],
     emits: ['update:modelValue'],
@@ -57,6 +58,12 @@ const stubs = {
     template: `<label>{{ label }}<select :aria-label="label" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
       <option v-for="item in items" :key="itemValue(item)" :disabled="itemProps?.(item).disabled" :value="itemValue(item)">{{ itemValue(item) }}</option>
       </select><span class="field-error">{{ [errorMessages ?? []].flat().join(' ') }}</span></label>`,
+  },
+  'v-combobox': {
+    props: ['modelValue', 'label', 'errorMessages'],
+    emits: ['update:modelValue'],
+    template: `<label>{{ label }}<input :aria-label="label" :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">
+      <span class="field-error">{{ [errorMessages ?? []].flat().join(' ') }}</span></label>`,
   },
   'v-btn': { props: ['text', 'disabled', 'loading'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')">{{ text }}</button>' },
   'JSONPreview': JSONPreviewStub,
@@ -218,12 +225,12 @@ describe('AddDspEndpointDialog.vue', () => {
     expect(preview(wrapper).endpoints.at(-1).protocolInformation.subprotocolBody).toContain('id=asset-c;')
   })
 
-  it('emits add with the extended descriptor', async () => {
+  it('emits save with the extended descriptor', async () => {
     const wrapper = mountDialog()
     await selectInfrastructure(wrapper, 'a')
     await addButton(wrapper).trigger('click')
 
-    expect((wrapper.emitted('add')![0][0] as any).endpoints.at(-1)).toEqual(buildDspEndpoint({
+    expect((wrapper.emitted('save')![0][0] as any).endpoints.at(-1)).toEqual(buildDspEndpoint({
       dataplaneUrl: 'https://dp-a.test/api/public',
       submodelId: 'urn:sm:1',
       assetId: 'asset-1',
@@ -246,5 +253,126 @@ describe('AddDspEndpointDialog.vue', () => {
 
     expect(wrapper.text()).toContain('Asset query failed')
     expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+  })
+
+  it('explains a failed asset query without details', async () => {
+    mocks.queryAssets.mockResolvedValue({ success: false, status: 404, details: 'Status: 404' })
+    const wrapper = mountDialog()
+    await selectInfrastructure(wrapper, 'a')
+
+    expect(wrapper.text()).toContain('Could not load the submodel service assets of EDC proxy "pa" (HTTP 404).')
+    expect(wrapper.text()).toContain('The EDC BFF knows no EDC proxy with this ID, or the EDC behind it has no Management API at the configured URL.')
+    expect(wrapper.text()).not.toContain('Status: 404')
+  })
+
+  describe('edit mode', () => {
+    const dsp = buildDspEndpoint({
+      dataplaneUrl: 'https://dp.test/api/public',
+      submodelId: 'urn:sm:1',
+      assetId: 'asset-1',
+      dspEndpoint: 'https://edc.test/api/v1/dsp',
+      interfaceName: 'SUBMODEL-3.2',
+    }) as any
+    const other = buildDspEndpoint({
+      dataplaneUrl: 'https://dp.test/api/public',
+      submodelId: 'urn:sm:1',
+      assetId: 'asset-2',
+      dspEndpoint: 'https://edc.test/api/v1/dsp',
+    })
+    const editedDescriptor = { ...submodelDescriptor, endpoints: [...submodelDescriptor.endpoints, dsp, other] }
+
+    function mountEdit (endpoints: unknown[] = editedDescriptor.endpoints) {
+      return mountDialog({ submodelDescriptor: { ...editedDescriptor, endpoints }, endpointIndex: 1 })
+    }
+
+    function field (wrapper: ReturnType<typeof mountDialog>, label: string): string {
+      return (wrapper.get(`input[aria-label="${label}"]`).element as HTMLInputElement).value
+    }
+
+    function saveButton (wrapper: ReturnType<typeof mountDialog>) {
+      return wrapper.findAll('button').find(button => button.text() === 'Save')!
+    }
+
+    it('prefills the fields from the endpoint', () => {
+      const wrapper = mountEdit()
+
+      expect(wrapper.text()).toContain('Edit DSP Endpoint')
+      expect(field(wrapper, 'Data Plane URL')).toBe('https://dp.test/api/public')
+      expect(field(wrapper, 'DSP Endpoint')).toBe('https://edc.test/api/v1/dsp')
+      expect(field(wrapper, 'Asset ID')).toBe('asset-1')
+      expect(mocks.queryAssets).not.toHaveBeenCalled()
+    })
+
+    it('disables Save until something changes', async () => {
+      const wrapper = mountEdit()
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+
+      await wrapper.get('input[aria-label="DSP Endpoint"]').setValue('https://edc.test/api/v1/dsp/')
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+
+      await wrapper.get('input[aria-label="Asset ID"]').setValue('asset-3')
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it('emits save with the endpoint replaced in place', async () => {
+      const wrapper = mountEdit()
+      await wrapper.get('input[aria-label="Data Plane URL"]').setValue('https://dp2.test/api/public')
+      await saveButton(wrapper).trigger('click')
+
+      const saved = wrapper.emitted('save')![0][0] as any
+      expect(saved.endpoints).toHaveLength(3)
+      expect(saved.endpoints[1]).toEqual({
+        ...dsp,
+        protocolInformation: { ...dsp.protocolInformation, href: `https://dp2.test/api/public/submodels/${base64Encode('urn:sm:1')}` },
+      })
+      expect(saved.endpoints[2]).toEqual(other)
+    })
+
+    it('flags values equal to another DSP endpoint', async () => {
+      const wrapper = mountEdit()
+      await wrapper.get('input[aria-label="Asset ID"]').setValue('asset-2')
+
+      expect(wrapper.text()).toContain('This DSP endpoint already exists.')
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('explains a href that does not follow the data plane schema', async () => {
+      const odd = { ...dsp, protocolInformation: { ...dsp.protocolInformation, href: 'https://dp.test/other' } }
+      const wrapper = mountEdit([submodelDescriptor.endpoints[0], odd])
+
+      expect(field(wrapper, 'Data Plane URL')).toBe('')
+      expect(wrapper.text()).toContain('Could not derive the data plane URL from the current href: https://dp.test/other')
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+
+      await wrapper.get('input[aria-label="Data Plane URL"]').setValue('https://dp.test/api/public')
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it('keeps the asset ID of the endpoint when an infrastructure is chosen', async () => {
+      mocks.queryAssets.mockResolvedValue({ success: true, data: [asset('asset-other', 'https://repo.test')] })
+      const wrapper = mountEdit()
+      await selectInfrastructure(wrapper, 'a')
+
+      expect(field(wrapper, 'Asset ID')).toBe('asset-1')
+    })
+
+    it('keeps the asset ID field valid when the asset query fails', async () => {
+      mocks.queryAssets.mockResolvedValue({ success: false, status: 404, details: 'Status: 404' })
+      const wrapper = mountEdit()
+      await selectInfrastructure(wrapper, 'a')
+
+      expect(wrapper.get('input[aria-label="Asset ID"]').element.parentElement!.querySelector('.field-error')!.textContent).toBe('')
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it('overwrites the fields when an infrastructure is chosen', async () => {
+      const wrapper = mountEdit()
+      await selectInfrastructure(wrapper, 'a')
+
+      expect(field(wrapper, 'Data Plane URL')).toBe('https://dp-a.test/api/public')
+      expect(field(wrapper, 'DSP Endpoint')).toBe('https://edc-a.test/api/v1/dsp')
+      expect(field(wrapper, 'Asset ID')).toBe('asset-1')
+      expect(mocks.queryAssets).toHaveBeenCalledWith('pa', expect.anything())
+    })
   })
 })

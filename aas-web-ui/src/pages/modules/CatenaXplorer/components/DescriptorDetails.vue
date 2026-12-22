@@ -86,10 +86,13 @@ SPDX-License-Identifier: MIT
         :descriptors="submodelDescriptors"
         :edc-access-enabled="edcAccessEnabled"
         :edc-submodels="edcSubmodels"
-        :opening-submodel-key="openingSubmodelKey"
+        :editable="editable"
+        :opening-submodel="openingSubmodel"
         @add-dsp-endpoint="emit('add-dsp-endpoint', $event)"
+        @delete-dsp-endpoint="(descriptor, index) => emit('delete-dsp-endpoint', descriptor, index)"
+        @edit-dsp-endpoint="(descriptor, index) => emit('edit-dsp-endpoint', descriptor, index)"
         @load-edc-submodel="(descriptor, endpoint) => emit('load-edc-submodel', descriptor, endpoint)"
-        @open-submodel="emit('open-submodel', $event)"
+        @open-submodel="(descriptor, href) => emit('open-submodel', descriptor, href)"
       />
     </template>
 
@@ -101,7 +104,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { DspEndpointInfo, EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import type { DspEndpointInfo, EdcSubmodelViewState, OpeningSubmodel } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import {
     displayValue,
     formatDateTime,
@@ -119,13 +122,16 @@ SPDX-License-Identifier: MIT
     descriptor: any | null
     edcAccessEnabled?: boolean
     edcSubmodels?: Record<string, EdcSubmodelViewState>
-    openingSubmodelKey?: string
+    editable?: boolean
+    openingSubmodel?: OpeningSubmodel | null
   }>()
 
   const emit = defineEmits<{
     'add-dsp-endpoint': [descriptor: any]
+    'edit-dsp-endpoint': [descriptor: any, index: number]
+    'delete-dsp-endpoint': [descriptor: any, index: number]
     'load-edc-submodel': [descriptor: any, endpoint: DspEndpointInfo]
-    'open-submodel': [descriptor: any]
+    'open-submodel': [descriptor: any, href: string]
   }>()
 
   const descriptorViewMode = ref<'details' | 'json'>('details')

@@ -14,21 +14,24 @@ import {
   formatDateTime,
   getAssetBaseUrl,
   getAssetIdNameSuggestions,
+  getDataplaneUrl,
   getDescriptorKey,
   getDescriptorLastUpdatedAt,
   getDescriptorStats,
   getDescriptorTimestampInfo,
   getDspEndpointInfo,
-  getOpenSubmodelHref,
+  getEndpointRows,
   getSpecificAssetIdNameSuggestions,
   getSubmodelInterface,
   getSubmodelMarkerValues,
   hasDspEndpoint,
-  hasSubmodelEndpoint,
   isHttpUrl,
   normalizeSupplementalSemanticIds,
   parseSubprotocolBody,
   pickSubmodelServiceAsset,
+  withDspValues,
+  withoutEndpoint,
+  withReplacedEndpoint,
 } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
@@ -377,17 +380,6 @@ describe('catenaXplorerUtils.ts', () => {
     expect(hasDspEndpoint({ endpoints: [variant({ subprotocol: undefined })] }, existing)).toBe(false)
   })
 
-  it('finds the open submodel href outside DSP endpoints', () => {
-    const dsp = buildDspEndpoint(input)
-    const direct = { interface: 'SUBMODEL-3.0', protocolInformation: { href: ' https://sm.test/submodels/x ' } }
-
-    expect(getOpenSubmodelHref({ endpoints: [dsp, direct] })).toBe('https://sm.test/submodels/x')
-    expect(getOpenSubmodelHref({ endpoints: [dsp] })).toBe('')
-    expect(getOpenSubmodelHref({})).toBe('')
-    expect(hasSubmodelEndpoint({ endpoints: [dsp] })).toBe(true)
-    expect(hasSubmodelEndpoint({})).toBe(false)
-  })
-
   it('reads the base URL of an asset by local name', () => {
     expect(getAssetBaseUrl({ dataAddress: { baseUrl: 'https://sm.test' } })).toBe('https://sm.test')
     expect(getAssetBaseUrl({ dataAddress: { 'edc:baseUrl': 'https://sm.test' } })).toBe('https://sm.test')
@@ -409,5 +401,87 @@ describe('catenaXplorerUtils.ts', () => {
     expect(isHttpUrl('ftp://x')).toBe(false)
     expect(isHttpUrl('')).toBe(false)
     expect(isHttpUrl('https://x.test')).toBe(true)
+  })
+
+  it('keeps the index of each endpoint in its row', () => {
+    const dsp = buildDspEndpoint(input)
+    const direct = { interface: 'SUBMODEL-3.0', protocolInformation: { href: 'https://sm.test/submodels/x' } }
+
+    expect(getEndpointRows([{ interface: 'SUBMODEL-3.0' }, dsp, direct]).map(row => row.index)).toEqual([1, 2])
+  })
+
+  it('gives only openable non-DSP rows an open href', () => {
+    const dsp = buildDspEndpoint(input)
+    const direct = { interface: 'SUBMODEL-3.0', protocolInformation: { href: ' https://sm.test/submodels/x ' } }
+    const repository = { interface: 'SUBMODEL-REPOSITORY-3.0', protocolInformation: { href: 'https://sm.test/submodels' } }
+    const aas = { interface: 'AAS-3.0', protocolInformation: { href: 'https://aas.test' } }
+
+    expect(getEndpointRows([direct, dsp, repository, aas]).map(row => row.openHref))
+      .toEqual(['https://sm.test/submodels/x', '', 'https://sm.test/submodels', ''])
+  })
+
+  it('derives the data plane URL from a DSP href', () => {
+    const href = `https://dp.test/api/public/submodels/${base64Encode('urn:x:1')}`
+
+    expect(getDataplaneUrl(href, 'urn:x:1')).toBe('https://dp.test/api/public')
+    expect(getDataplaneUrl(` ${href}/ `, 'urn:x:1')).toBe('https://dp.test/api/public')
+    expect(getDataplaneUrl(href, 'urn:x:2')).toBe('')
+    expect(getDataplaneUrl('https://dp.test/other', 'urn:x:1')).toBe('')
+  })
+
+  it('sets the DSP values and keeps everything else', () => {
+    const securityAttributes = [{ type: 'NONE', key: 'k', value: 'v' }]
+    const endpoint = {
+      interface: 'SUBMODEL-3.2',
+      protocolInformation: {
+        href: 'https://old.test/submodels/x',
+        endpointProtocol: 'https',
+        subprotocol: 'DSP',
+        subprotocolBody: 'dspEndpoint=https://a.test/dsp;foo=bar;id=old',
+        securityAttributes,
+      },
+    }
+
+    // eslint-disable-next-line unicorn/prefer-https -- A switch from HTTPS to HTTP must change endpointProtocol.
+    expect(withDspValues(endpoint, { ...input, dataplaneUrl: 'http://dp.test/', assetId: 'new', dspEndpoint: 'https://b.test/dsp' }))
+      .toEqual({
+        interface: 'SUBMODEL-3.2',
+        protocolInformation: {
+          // eslint-disable-next-line unicorn/prefer-https -- See above.
+          href: `http://dp.test/submodels/${base64Encode('urn:x:1')}`,
+          endpointProtocol: 'http',
+          subprotocol: 'DSP',
+          subprotocolBody: 'dspEndpoint=https://b.test/dsp;foo=bar;id=new',
+          securityAttributes,
+        },
+      })
+    expect(endpoint.protocolInformation.subprotocolBody).toBe('dspEndpoint=https://a.test/dsp;foo=bar;id=old')
+  })
+
+  it('appends missing DSP values to the body', () => {
+    const endpoint = { protocolInformation: { href: 'h', subprotocol: 'DSP', subprotocolBody: 'foo=bar' } }
+
+    expect((withDspValues(endpoint, input) as any).protocolInformation.subprotocolBody)
+      .toBe('foo=bar;id=asset-1;dspEndpoint=https://dsp.test/api/v1/dsp')
+  })
+
+  it('replaces and removes an endpoint by index', () => {
+    const dsp = buildDspEndpoint(input)
+    const other = buildDspEndpoint({ ...input, assetId: 'asset-2' })
+    const direct = { interface: 'SUBMODEL-3.0', protocolInformation: { href: 'https://sm.test/submodels/x' } }
+    const descriptor = { id: 'sm', endpoints: [direct, dsp] }
+
+    expect(withReplacedEndpoint(descriptor, 1, other)).toEqual({ id: 'sm', endpoints: [direct, other] })
+    expect(withoutEndpoint(descriptor, 0)).toEqual({ id: 'sm', endpoints: [dsp] })
+    expect(descriptor.endpoints).toEqual([direct, dsp])
+  })
+
+  it('ignores the endpoint being edited when checking for duplicates', () => {
+    const dsp = buildDspEndpoint(input)
+    const descriptor = { endpoints: [dsp] }
+
+    expect(hasDspEndpoint(descriptor, dsp, 0)).toBe(false)
+    expect(hasDspEndpoint(descriptor, dsp)).toBe(true)
+    expect(hasDspEndpoint({ endpoints: [dsp, dsp] }, dsp, 0)).toBe(true)
   })
 })

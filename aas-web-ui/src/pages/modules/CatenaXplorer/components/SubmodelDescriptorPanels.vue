@@ -101,18 +101,22 @@ SPDX-License-Identifier: MIT
 
           <EndpointTable
             v-else
+            :busy="getLoadingEndpointKey(submodelDescriptor) !== '' || (!edcAccessEnabled && openingSubmodel !== null)"
+            :editable="editable && hasId(submodelDescriptor)"
             :endpoints="getEndpointRows(submodelDescriptor.endpoints)"
             :loadable="edcAccessEnabled"
             :loading-endpoint-key="getLoadingEndpointKey(submodelDescriptor)"
+            :openable="!edcAccessEnabled"
+            @delete="emit('delete-dsp-endpoint', submodelDescriptor, $event)"
+            @edit="emit('edit-dsp-endpoint', submodelDescriptor, $event)"
             @load="emit('load-edc-submodel', submodelDescriptor, $event)"
+            @open="emit('open-submodel', submodelDescriptor, $event)"
           />
 
           <SubmodelDescriptorActions
-            v-if="!edcAccessEnabled"
+            v-if="editable"
             :descriptor="submodelDescriptor"
-            :opening-submodel-key="openingSubmodelKey"
             @add-dsp-endpoint="emit('add-dsp-endpoint', $event)"
-            @open-submodel="emit('open-submodel', $event)"
           />
 
           <template v-if="edcAccessEnabled">
@@ -216,11 +220,12 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { DspEndpointInfo, EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import type { DspEndpointInfo, EdcSubmodelViewState, OpeningSubmodel } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import {
     asArray,
     getDescriptorKey,
     getDescriptorTitle,
+    getEndpointKey,
     getEndpointRows,
     getReferenceKeyValues,
     getSubmodelMarkerValues,
@@ -234,21 +239,30 @@ SPDX-License-Identifier: MIT
   const props = withDefaults(defineProps<{
     descriptors: any[]
     edcAccessEnabled?: boolean
+    editable?: boolean
     edcSubmodels?: Record<string, EdcSubmodelViewState>
-    openingSubmodelKey?: string
+    openingSubmodel?: OpeningSubmodel | null
   }>(), {
     edcAccessEnabled: false,
+    editable: false,
     edcSubmodels: () => ({}),
-    openingSubmodelKey: '',
+    openingSubmodel: null,
   })
 
   const emit = defineEmits<{
     'add-dsp-endpoint': [descriptor: any]
+    'edit-dsp-endpoint': [descriptor: any, index: number]
+    'delete-dsp-endpoint': [descriptor: any, index: number]
     'load-edc-submodel': [descriptor: any, endpoint: DspEndpointInfo]
-    'open-submodel': [descriptor: any]
+    'open-submodel': [descriptor: any, href: string]
   }>()
 
   const submodelViewModes = ref<Record<string, 'table' | 'json'>>({})
+
+  // The Digital Twin Registry addresses a Submodel descriptor by its ID
+  function hasId (submodelDescriptor: any): boolean {
+    return typeof submodelDescriptor?.id === 'string' && submodelDescriptor.id.trim() !== ''
+  }
 
   function getSubmodelState (submodelDescriptor: any): EdcSubmodelViewState {
     return props.edcSubmodels[getDescriptorKey(submodelDescriptor)] ?? {}
@@ -258,8 +272,14 @@ SPDX-License-Identifier: MIT
     return asArray(submodelDescriptor?.endpoints).some(endpoint => isDspEndpoint(endpoint))
   }
 
+  // EDC mode loads through DSP rows, direct mode opens through the other rows
   function getLoadingEndpointKey (submodelDescriptor: any): string {
-    return getSubmodelState(submodelDescriptor).loadingEndpointKey ?? ''
+    if (props.edcAccessEnabled) {
+      return getSubmodelState(submodelDescriptor).loadingEndpointKey ?? ''
+    }
+    return props.openingSubmodel?.descriptorKey === getDescriptorKey(submodelDescriptor)
+      ? getEndpointKey(props.openingSubmodel.href)
+      : ''
   }
 
   function getLoadedViaText (submodelDescriptor: any): string {

@@ -13,10 +13,19 @@ export interface AssetIdFilterOption {
 }
 
 export interface EndpointRow {
+  // Position in the `endpoints` of the descriptor, rows without href are left out
+  index: number
   interfaceName: string
   href: string
   endpointProtocol: string
   dsp: DspEndpointInfo | null
+  // The href "Open Submodel" uses, empty for DSP endpoints and interfaces other than Submodel ones
+  openHref: string
+}
+
+export interface OpeningSubmodel {
+  descriptorKey: string
+  href: string
 }
 
 export interface DescriptorTimestampInfo {
@@ -314,12 +323,17 @@ export function getEndpointKey (href: string, subprotocolBody = ''): string {
 
 export function getEndpointRows (endpoints: unknown): EndpointRow[] {
   return asArray<any>(endpoints)
-    .map(endpoint => ({
-      interfaceName: toTrimmedString(endpoint?.interface) || '-',
-      href: toTrimmedString(endpoint?.protocolInformation?.href),
-      endpointProtocol: toTrimmedString(endpoint?.protocolInformation?.endpointProtocol),
-      dsp: getDspEndpointInfo(endpoint),
-    }))
+    .map((endpoint, index) => {
+      const dsp = getDspEndpointInfo(endpoint)
+      return {
+        index,
+        interfaceName: toTrimmedString(endpoint?.interface) || '-',
+        href: toTrimmedString(endpoint?.protocolInformation?.href),
+        endpointProtocol: toTrimmedString(endpoint?.protocolInformation?.endpointProtocol),
+        dsp,
+        openHref: dsp ? '' : extractEndpointHref({ endpoints: [endpoint] }, 'SUBMODEL-3.0').trim(),
+      }
+    })
     .filter(endpoint => endpoint.href !== '')
 }
 
@@ -394,21 +408,6 @@ export function getDspEndpointInfo (endpoint: unknown): DspEndpointInfo | null {
   }
 }
 
-function withoutDspEndpoints (submodelDescriptor: any): any {
-  return {
-    ...submodelDescriptor,
-    endpoints: asArray(submodelDescriptor?.endpoints).filter(endpoint => !isDspEndpoint(endpoint)),
-  }
-}
-
-export function getOpenSubmodelHref (submodelDescriptor: any): string {
-  return extractEndpointHref(withoutDspEndpoints(submodelDescriptor), 'SUBMODEL-3.0').trim()
-}
-
-export function hasSubmodelEndpoint (submodelDescriptor: any): boolean {
-  return extractEndpointHref({ ...submodelDescriptor, endpoints: asArray(submodelDescriptor?.endpoints) }, 'SUBMODEL-3.0').trim() !== ''
-}
-
 // The interface of the first non-DSP Submodel endpoint, e.g. `SUBMODEL-3.2`, so a DSP endpoint offers the same API version
 export function getSubmodelInterface (submodelDescriptor: any): string {
   const endpoint = asArray(submodelDescriptor?.endpoints)
@@ -436,14 +435,14 @@ export function buildDspEndpoint (input: {
   }
 }
 
-export function hasDspEndpoint (submodelDescriptor: any, endpoint: Record<string, unknown>): boolean {
+export function hasDspEndpoint (submodelDescriptor: any, endpoint: Record<string, unknown>, ignoredIndex?: number): boolean {
   const wanted = getDspEndpointInfo(endpoint)
   if (!wanted) {
     return false
   }
 
-  return asArray(submodelDescriptor?.endpoints).some(candidate => {
-    const info = getDspEndpointInfo(candidate)
+  return asArray(submodelDescriptor?.endpoints).some((candidate, index) => {
+    const info = index === ignoredIndex ? null : getDspEndpointInfo(candidate)
     return info !== null
       && normalizeEndpointUrl(info.href) === normalizeEndpointUrl(wanted.href)
       && info.assetId === wanted.assetId
@@ -455,6 +454,46 @@ export function withAddedEndpoint (submodelDescriptor: any, endpoint: Record<str
   return {
     ...submodelDescriptor,
     endpoints: [...asArray(submodelDescriptor?.endpoints), endpoint],
+  }
+}
+
+export function withReplacedEndpoint (submodelDescriptor: any, index: number, endpoint: Record<string, unknown>): any {
+  return {
+    ...submodelDescriptor,
+    endpoints: asArray(submodelDescriptor?.endpoints).map((candidate, candidateIndex) => candidateIndex === index ? endpoint : candidate),
+  }
+}
+
+export function withoutEndpoint (submodelDescriptor: any, index: number): any {
+  return {
+    ...submodelDescriptor,
+    endpoints: asArray(submodelDescriptor?.endpoints).filter((_, candidateIndex) => candidateIndex !== index),
+  }
+}
+
+// The reverse of the href `buildDspEndpoint` builds; empty if the href doesn't follow it
+export function getDataplaneUrl (href: string, submodelId: string): string {
+  const url = normalizeEndpointUrl(href)
+  const suffix = `/submodels/${base64Encode(submodelId)}`
+  return url.endsWith(suffix) ? url.slice(0, -suffix.length) : ''
+}
+
+// Sets only href, protocol and the DSP values of the body, so other fields of the endpoint survive an edit
+export function withDspValues (
+  endpoint: any,
+  input: { dataplaneUrl: string, submodelId: string, assetId: string, dspEndpoint: string },
+): Record<string, unknown> {
+  const built = buildDspEndpoint(input) as { protocolInformation: Record<string, string> }
+  const body = { ...parseSubprotocolBody(endpoint?.protocolInformation?.subprotocolBody), id: input.assetId, dspEndpoint: input.dspEndpoint }
+
+  return {
+    ...endpoint,
+    protocolInformation: {
+      ...endpoint?.protocolInformation,
+      href: built.protocolInformation.href,
+      endpointProtocol: built.protocolInformation.endpointProtocol,
+      subprotocolBody: Object.entries(body).map(([key, value]) => `${key}=${value}`).join(';'),
+    },
   }
 }
 

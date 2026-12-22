@@ -16,7 +16,7 @@ SPDX-License-Identifier: MIT
       :rounded="smAndDown ? undefined : 'lg'"
       :style="smAndDown ? { height: '100vh' } : undefined"
     >
-      <v-card-title class="bg-cardHeader">Add DSP Endpoint</v-card-title>
+      <v-card-title class="bg-cardHeader">{{ isEdit ? 'Edit DSP Endpoint' : 'Add DSP Endpoint' }}</v-card-title>
 
       <v-divider />
 
@@ -49,7 +49,25 @@ SPDX-License-Identifier: MIT
           variant="outlined"
         />
 
-        <template v-if="infrastructureId">
+        <v-alert
+          v-if="assetsError"
+          density="comfortable"
+          icon="mdi-alert-circle-outline"
+          type="error"
+          variant="tonal"
+        >
+          <div v-for="line in assetsError.split('\n')" :key="line">{{ line }}</div>
+        </v-alert>
+
+        <template v-if="infrastructureId || isEdit">
+          <v-alert
+            v-if="hrefHint"
+            density="comfortable"
+            :text="hrefHint"
+            type="info"
+            variant="tonal"
+          />
+
           <v-text-field
             v-model="dspEndpoint"
             density="compact"
@@ -68,7 +86,7 @@ SPDX-License-Identifier: MIT
             variant="outlined"
           />
 
-          <v-select
+          <v-combobox
             v-model="assetId"
             density="compact"
             :error-messages="assetError"
@@ -88,10 +106,10 @@ SPDX-License-Identifier: MIT
           />
 
           <JSONPreview
-            v-if="extendedDescriptor"
+            v-if="changedDescriptor"
             download-file-name="submodel-descriptor"
             height="auto"
-            :json-content="extendedDescriptor"
+            :json-content="changedDescriptor"
             title="Submodel Descriptor"
           />
         </template>
@@ -106,12 +124,12 @@ SPDX-License-Identifier: MIT
         <v-btn
           class="text-buttonText"
           color="primary"
-          :disabled="!extendedDescriptor"
+          :disabled="!changedDescriptor"
           :loading="saving"
           rounded="lg"
-          text="Add"
+          :text="isEdit ? 'Save' : 'Add'"
           variant="flat"
-          @click="emit('add', extendedDescriptor)"
+          @click="emit('save', changedDescriptor)"
         />
       </v-card-actions>
     </v-sheet>
@@ -119,17 +137,21 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { CatenaXEdcAsset } from '@/composables/Client/CatenaXEdcClient'
+  import type { CatenaXEdcAsset, CatenaXEdcFailure } from '@/composables/Client/CatenaXEdcClient'
   import { useDisplay } from 'vuetify'
   import { useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
   import {
     buildDspEndpoint,
+    getDataplaneUrl,
     getDescriptorTitle,
+    getDspEndpointInfo,
     getSubmodelInterface,
     hasDspEndpoint,
     isHttpUrl,
     pickSubmodelServiceAsset,
     withAddedEndpoint,
+    withDspValues,
+    withReplacedEndpoint,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { assetTypeQuerySpec } from '@/utils/Edc/EdcAssetTypeQuerySpec'
@@ -142,10 +164,13 @@ SPDX-License-Identifier: MIT
       modelValue: boolean
       submodelDescriptor: any
       submodelRepoUrl: string
+      // The endpoint to edit, as index in `endpoints`; without it the dialog adds one
+      endpointIndex?: number | null
       saving?: boolean
       error?: string
     }>(),
     {
+      endpointIndex: null,
       saving: false,
       error: '',
     },
@@ -153,7 +178,7 @@ SPDX-License-Identifier: MIT
 
   const emit = defineEmits<{
     'update:model-value': [value: boolean]
-    'add': [submodelDescriptor: any]
+    'save': [submodelDescriptor: any]
   }>()
 
   const { smAndDown } = useDisplay()
@@ -176,6 +201,17 @@ SPDX-License-Identifier: MIT
     set: value => emit('update:model-value', value),
   })
 
+  const isEdit = computed(() => props.endpointIndex !== null)
+
+  const originalEndpoint = computed(() => isEdit.value ? props.submodelDescriptor?.endpoints?.[props.endpointIndex!] : undefined)
+
+  const hrefHint = computed(() => {
+    const href = getDspEndpointInfo(originalEndpoint.value)?.href ?? ''
+    return isEdit.value && getDataplaneUrl(href, props.submodelDescriptor.id) === ''
+      ? `Could not derive the data plane URL from the current href: ${href}`
+      : ''
+  })
+
   const submodelLabel = computed(() => {
     const title = getDescriptorTitle(props.submodelDescriptor)
     const id = props.submodelDescriptor?.id?.trim() ?? ''
@@ -195,31 +231,39 @@ SPDX-License-Identifier: MIT
 
   const assetError = computed(() => {
     if (assetsError.value) {
-      return assetsError.value
+      return ''
     }
-    return !assetsLoading.value && assetIds.value.length === 0 ? 'No submodel service asset found in this EDC.' : ''
+    // Without an infrastructure no assets were queried, the asset ID of the edited endpoint is typed in
+    return infrastructureId.value && !assetsLoading.value && assetIds.value.length === 0 ? 'No submodel service asset found in this EDC.' : ''
   })
 
   const newEndpoint = computed(() => {
     const dsp = dspEndpoint.value.trim()
     const dataplane = dataplaneUrl.value.trim()
-    if (!isHttpUrl(dsp) || !isHttpUrl(dataplane) || !assetId.value || assetsLoading.value) {
+    const asset = assetId.value?.trim() ?? ''
+    if (!isHttpUrl(dsp) || !isHttpUrl(dataplane) || asset === '' || assetsLoading.value) {
       return null
     }
-    return buildDspEndpoint({
-      dataplaneUrl: dataplane,
-      submodelId: props.submodelDescriptor.id,
-      assetId: assetId.value,
-      dspEndpoint: dsp,
-      interfaceName: getSubmodelInterface(props.submodelDescriptor),
-    })
+    const values = { dataplaneUrl: dataplane, submodelId: props.submodelDescriptor.id, assetId: asset, dspEndpoint: dsp }
+    return isEdit.value
+      ? withDspValues(originalEndpoint.value, values)
+      : buildDspEndpoint({ ...values, interfaceName: getSubmodelInterface(props.submodelDescriptor) })
   })
 
-  const endpointExists = computed(() => !!newEndpoint.value && hasDspEndpoint(props.submodelDescriptor, newEndpoint.value))
+  const endpointExists = computed(() => !!newEndpoint.value
+    && hasDspEndpoint(props.submodelDescriptor, newEndpoint.value, props.endpointIndex ?? undefined))
 
-  const extendedDescriptor = computed(() => newEndpoint.value && !endpointExists.value
-    ? withAddedEndpoint(props.submodelDescriptor, newEndpoint.value)
-    : null)
+  const unchanged = computed(() => isEdit.value && !!newEndpoint.value
+    && hasDspEndpoint({ endpoints: [originalEndpoint.value] }, newEndpoint.value))
+
+  const changedDescriptor = computed(() => {
+    if (!newEndpoint.value || endpointExists.value || unchanged.value) {
+      return null
+    }
+    return isEdit.value
+      ? withReplacedEndpoint(props.submodelDescriptor, props.endpointIndex!, newEndpoint.value)
+      : withAddedEndpoint(props.submodelDescriptor, newEndpoint.value)
+  })
 
   // Another infrastructure resets the fields to its values, the edits of the user are kept only in the descriptor
   watch(infrastructureId, async id => {
@@ -228,7 +272,10 @@ SPDX-License-Identifier: MIT
     dspEndpoint.value = edc?.dspEndpoint ?? ''
     dataplaneUrl.value = edc?.dataplaneUrl ?? ''
     assets.value = []
-    assetId.value = null
+    // An edited endpoint keeps its asset ID, the assets of the infrastructure are offered as alternatives
+    if (!isEdit.value) {
+      assetId.value = null
+    }
     assetsError.value = ''
     assetsLoading.value = false
 
@@ -248,18 +295,41 @@ SPDX-License-Identifier: MIT
 
     assetsLoading.value = false
     if (!result.success) {
-      assetsError.value = result.details || 'Could not load the assets of the EDC.'
+      assetsError.value = describeAssetQueryFailure(proxyId, result)
       return
     }
     assets.value = result.data
-    assetId.value = edcResourceId(pickSubmodelServiceAsset(result.data, props.submodelRepoUrl)) || null
+    if (!isEdit.value) {
+      assetId.value = edcResourceId(pickSubmodelServiceAsset(result.data, props.submodelRepoUrl)) || null
+    }
   })
 
   watch(() => props.modelValue, open => {
     if (!open) {
       infrastructureId.value = null
+    } else if (isEdit.value) {
+      prefillFromEndpoint()
     }
-  })
+  }, { immediate: true })
+
+  function prefillFromEndpoint (): void {
+    const info = getDspEndpointInfo(originalEndpoint.value)
+    dataplaneUrl.value = getDataplaneUrl(info?.href ?? '', props.submodelDescriptor.id)
+    dspEndpoint.value = info?.dspEndpoint ?? ''
+    assetId.value = info?.assetId || null
+  }
+
+  function describeAssetQueryFailure (proxyId: string, failure: CatenaXEdcFailure): string {
+    const lines = [`Could not load the submodel service assets of EDC proxy "${proxyId}"${failure.status ? ` (HTTP ${failure.status})` : ''}.`]
+    // Without an error body the request handling reports only the status, which the first line already names
+    const details = failure.details?.trim() ?? ''
+    if (details !== '' && details !== `Status: ${failure.status}`) {
+      lines.push(details)
+    } else if (failure.status === 404) {
+      lines.push('The EDC BFF knows no EDC proxy with this ID, or the EDC behind it has no Management API at the configured URL.')
+    }
+    return lines.join('\n')
+  }
 
   function urlError (value: string): string {
     return isHttpUrl(value.trim()) ? '' : 'Enter an HTTP or HTTPS URL.'
