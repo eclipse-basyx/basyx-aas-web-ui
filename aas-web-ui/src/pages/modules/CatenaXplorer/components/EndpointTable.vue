@@ -42,7 +42,7 @@ SPDX-License-Identifier: MIT
                 <span v-bind="tooltipProps">
                   <v-btn
                     data-testid="load-submodel"
-                    :disabled="!endpoint.dsp.isComplete"
+                    :disabled="!endpoint.dsp.isComplete || (loadingHref !== '' && loadingHref !== endpoint.href)"
                     :loading="loadingHref === endpoint.href"
                     prepend-icon="mdi-download-network-outline"
                     size="small"

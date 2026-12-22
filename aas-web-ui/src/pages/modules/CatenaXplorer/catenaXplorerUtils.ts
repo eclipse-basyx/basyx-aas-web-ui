@@ -36,7 +36,7 @@ export interface EdcSubmodelViewState {
   data?: unknown
   endpointHref?: string
   error?: string
-  isLoading?: boolean
+  loadingHref?: string
 }
 
 export const defaultAssetIdNameSuggestions = [

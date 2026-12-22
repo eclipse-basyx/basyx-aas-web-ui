@@ -275,8 +275,7 @@ SPDX-License-Identifier: MIT
   }
 
   function getLoadingHref (submodelDescriptor: any): string {
-    const state = getSubmodelState(submodelDescriptor)
-    return state.isLoading ? (state.endpointHref ?? '') : ''
+    return getSubmodelState(submodelDescriptor).loadingHref ?? ''
   }
 
   function getLoadedViaText (submodelDescriptor: any): string {

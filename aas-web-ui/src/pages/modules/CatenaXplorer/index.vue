@@ -675,11 +675,7 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    updateEdcSubmodelState(stateKey, {
-      endpointHref: endpoint.href,
-      error: '',
-      isLoading: true,
-    })
+    updateEdcSubmodelState(stateKey, { loadingHref: endpoint.href })
 
     try {
       const response = await fetchSubmodel(edcProxyId.value, {
@@ -691,12 +687,12 @@ SPDX-License-Identifier: MIT
         transferProcessId: getEdcTransferProcessId(endpoint.assetId, endpoint.dspEndpoint),
       })
 
-      if (generation !== descriptorPaginationGeneration.value) {
+      if (generation !== descriptorPaginationGeneration.value || edcSubmodels.value[stateKey]?.loadingHref !== endpoint.href) {
         return
       }
 
       if (!response) {
-        setEdcSubmodelError(stateKey, buildEdcFailureMessage('Could not load the Submodel through EDC.'))
+        setEdcSubmodelError(stateKey, endpoint.href, buildEdcFailureMessage('Could not load the Submodel through EDC.'))
         return
       }
 
@@ -704,15 +700,16 @@ SPDX-License-Identifier: MIT
       rememberEdcTransferProcessId(endpoint.assetId, response.edc, endpoint.dspEndpoint)
       updateEdcSubmodelState(stateKey, {
         data: response.data,
+        endpointHref: endpoint.href,
         error: '',
-        isLoading: false,
+        loadingHref: '',
       })
     } catch (error) {
-      if (generation !== descriptorPaginationGeneration.value) {
+      if (generation !== descriptorPaginationGeneration.value || edcSubmodels.value[stateKey]?.loadingHref !== endpoint.href) {
         return
       }
       console.warn(error)
-      setEdcSubmodelError(stateKey, buildEdcFailureMessage('Could not load the Submodel through EDC.'))
+      setEdcSubmodelError(stateKey, endpoint.href, buildEdcFailureMessage('Could not load the Submodel through EDC.'))
     }
   }
 
@@ -997,9 +994,9 @@ SPDX-License-Identifier: MIT
     }
   }
 
-  function setEdcSubmodelError (key: string, error: string): void {
+  function setEdcSubmodelError (key: string, endpointHref: string, error: string): void {
     const { data: _data, ...state } = edcSubmodels.value[key] ?? {}
-    edcSubmodels.value = { ...edcSubmodels.value, [key]: { ...state, error, isLoading: false } }
+    edcSubmodels.value = { ...edcSubmodels.value, [key]: { ...state, endpointHref, error, loadingHref: '' } }
   }
 
   function loadRecentEdcPartners (): void {

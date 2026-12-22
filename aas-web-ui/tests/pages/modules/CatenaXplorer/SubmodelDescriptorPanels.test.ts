@@ -190,6 +190,40 @@ describe('SubmodelDescriptorPanels.vue', () => {
     expect(wrapper.text()).toContain('https://dp.test/api/public/submodel')
   })
 
+  it('shows loading on the loading row only and disables the other rows', () => {
+    const other = {
+      ...dspEndpoint,
+      protocolInformation: { ...dspEndpoint.protocolInformation, href: 'https://other.test/submodel' },
+    }
+    const wrapper = createWrapper({
+      edcAccessEnabled: true,
+      descriptors: [{ ...submodelDescriptor, endpoints: [dspEndpoint, other] }],
+      edcSubmodels: {
+        'urn:example:submodel:1': { loadingHref: 'https://other.test/submodel' },
+      },
+    })
+    const buttons = wrapper.findAllComponents({ name: 'VBtn' }).filter(button => button.attributes('data-testid') === 'load-submodel')
+
+    expect(buttons.map(button => button.props('loading'))).toEqual([false, true])
+    expect(buttons[0]!.props('disabled')).toBe(true)
+  })
+
+  it('keeps naming the previous endpoint while another one loads', () => {
+    const wrapper = createWrapper({
+      edcAccessEnabled: true,
+      edcSubmodels: {
+        'urn:example:submodel:1': {
+          data: { id: 'x', submodelElements: [] },
+          endpointHref: 'https://old.test/submodel',
+          loadingHref: 'https://new.test/submodel',
+        },
+      },
+    })
+
+    expect(wrapper.text()).toContain('loaded via https://old.test/submodel')
+    expect(wrapper.text()).not.toContain('https://new.test/submodel')
+  })
+
   it('warns only without DSP endpoint', () => {
     const warning = 'This submodel descriptor has no complete DSP endpoint information.'
 
