@@ -144,11 +144,12 @@ SPDX-License-Identifier: MIT
 
             <template v-if="hasSubmodelData(submodelDescriptor)">
               <div class="d-flex flex-column flex-md-row align-start align-md-center justify-space-between ga-2 mt-4 mb-2">
-                <div class="text-subtitle-2">
+                <div class="text-subtitle-2 text-break">
                   {{ getLoadedSubmodelTitle(submodelDescriptor) }}{{ getLoadedViaText(submodelDescriptor) }}
                 </div>
 
                 <v-btn-toggle
+                  class="flex-shrink-0"
                   color="primary"
                   density="compact"
                   divided
