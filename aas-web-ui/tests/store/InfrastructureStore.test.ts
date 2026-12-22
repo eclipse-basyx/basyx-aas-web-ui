@@ -359,6 +359,39 @@ describe('InfrastructureStore', () => {
       expect(store.getSelectedInfrastructureId).toBe('editor')
       expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledOnce()
     })
+
+    it.each(['AASRegistry', 'AASRepo'] as const)('leaves the AAS list reload to its URL watcher when the reset restores another %s URL', async component => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      await store.dispatchSelectInfrastructure('editor', false)
+      const editor = infrastructure('editor', ['allow-editing'])
+      editor.components[component].url = 'https://reset.example'
+      mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce({ selectedInfrastructureId: 'viewer', infrastructures: [editor] })
+
+      await store.dispatchResetToDefaultInfrastructures()
+
+      expect(store.getSelectedInfrastructureId).toBe('editor')
+      expect(mocks.dispatchTriggerAASListReload).not.toHaveBeenCalled()
+    })
+
+    it('reloads the AAS list when the reset changes only the URL of a component its template leaves out', async () => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      const editor = infrastructure('editor', ['allow-editing'])
+      editor.template = 'identifiable' // Without AAS Registry, so the AAS list sees no URL change
+      mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce({ selectedInfrastructureId: 'editor', infrastructures: [editor] })
+      await store.dispatchResetToDefaultInfrastructures()
+      mocks.dispatchTriggerAASListReload.mockClear()
+      const resetEditor = infrastructure('editor', ['allow-editing'])
+      resetEditor.template = 'identifiable'
+      resetEditor.components.AASRegistry.url = 'https://reset.example'
+      mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce({ selectedInfrastructureId: 'editor', infrastructures: [resetEditor] })
+
+      await store.dispatchResetToDefaultInfrastructures()
+
+      expect(store.getAASRegistryURL).toBe('')
+      expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledOnce()
+    })
   })
 
   describe('component connections', () => {
