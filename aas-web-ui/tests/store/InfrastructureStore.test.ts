@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   appliedOverrides: [] as unknown[],
   getRequest: vi.fn(),
   dispatchSnackbar: vi.fn(),
+  dispatchTriggerAASListReload: vi.fn(),
   loadInfrastructuresFromStorage: vi.fn(),
   saveInfrastructuresToStorage: vi.fn(),
   refreshInfrastructureTokens: vi.fn().mockResolvedValue([]),
@@ -53,6 +54,7 @@ vi.mock('@/store/NavigationStore', () => ({
     dispatchSnackbar: mocks.dispatchSnackbar,
     dispatchDismissInfrastructureSnackbar: vi.fn(),
     dispatchClearAASList: vi.fn(),
+    dispatchTriggerAASListReload: mocks.dispatchTriggerAASListReload,
     dispatchClearTreeview: vi.fn(),
   }),
 }))
@@ -344,7 +346,7 @@ describe('InfrastructureStore', () => {
   })
 
   describe('reset to default infrastructures', () => {
-    it('keeps the selected infrastructure without selecting the default one in between', async () => {
+    it('keeps the selected infrastructure without selecting the default one in between and reloads the AAS list', async () => {
       const store = useInfrastructureStore()
       await store.waitForInitialization()
       await store.dispatchSelectInfrastructure('editor', false)
@@ -355,6 +357,7 @@ describe('InfrastructureStore', () => {
 
       expect(selectedIds).toEqual([])
       expect(store.getSelectedInfrastructureId).toBe('editor')
+      expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledOnce()
     })
   })
 

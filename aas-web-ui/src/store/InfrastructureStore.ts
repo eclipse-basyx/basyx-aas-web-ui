@@ -613,8 +613,9 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       CompanyLookupURL.value = selectedInfra.components.CompanyLookup.url
     }
 
-    // Clear AAS list and treeview
+    // Clear AAS list and treeview. Reload the list, as it reloads by itself only when the selection or a URL changes.
     navigationStore.dispatchClearAASList()
+    navigationStore.dispatchTriggerAASListReload()
     navigationStore.dispatchClearTreeview()
 
     // Reconnect to all components
