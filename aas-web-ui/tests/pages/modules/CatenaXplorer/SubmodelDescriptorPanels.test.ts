@@ -126,7 +126,7 @@ function createWrapper (props?: Record<string, unknown>) {
         VRow: PassthroughStub,
         VSheet: PassthroughStub,
         VTable: { template: '<table><slot /></table>' },
-        VTooltip: { template: '<div><slot name="activator" :props="{}" /></div>' },
+        VTooltip: { props: ['text', 'disabled'], template: '<div><slot name="activator" :props="{}" /><span v-if="!disabled">{{ text }}</span></div>' },
       },
     },
   })
@@ -232,7 +232,7 @@ describe('SubmodelDescriptorPanels.vue', () => {
   })
 
   it('shows and emits the direct Submodel action when a Submodel href is available', async () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false })
+    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [{ ...submodelDescriptor, endpoints: [directEndpoint] }] })
     const openButton = wrapper.find('[data-testid="open-submodel"]')
 
     expect(openButton.exists()).toBe(true)
@@ -243,7 +243,21 @@ describe('SubmodelDescriptorPanels.vue', () => {
 
     await openButton.trigger('click')
 
-    expect(wrapper.emitted('open-submodel')?.[0]).toEqual([submodelDescriptor])
+    expect(wrapper.emitted('open-submodel')?.[0]).toEqual([{ ...submodelDescriptor, endpoints: [directEndpoint] }])
+  })
+
+  it('opens the submodel through the non-DSP endpoint', () => {
+    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
+
+    expect(wrapper.find<HTMLButtonElement>('[data-testid="open-submodel"]').element.disabled).toBe(false)
+    expect(wrapper.text()).not.toContain('has only DSP endpoints')
+  })
+
+  it('disables Open Submodel with only DSP endpoints', () => {
+    const wrapper = createWrapper({ edcAccessEnabled: false })
+
+    expect(wrapper.find<HTMLButtonElement>('[data-testid="open-submodel"]').element.disabled).toBe(true)
+    expect(wrapper.text()).toContain('This submodel descriptor has only DSP endpoints.')
   })
 
   it('hides the direct Submodel action when no Submodel href is available', () => {
@@ -260,9 +274,9 @@ describe('SubmodelDescriptorPanels.vue', () => {
       edcAccessEnabled: false,
       openingSubmodelKey: submodelDescriptor.id,
       descriptors: [
-        submodelDescriptor,
+        mixedDescriptor,
         {
-          ...submodelDescriptor,
+          ...mixedDescriptor,
           id: 'urn:example:submodel:2',
           idShort: 'Documentation',
         },

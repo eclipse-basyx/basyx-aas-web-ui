@@ -108,21 +108,30 @@ SPDX-License-Identifier: MIT
           />
 
           <div
-            v-if="!edcAccessEnabled && extractEndpointHref(submodelDescriptor, 'SUBMODEL-3.0').trim()"
+            v-if="!edcAccessEnabled && hasSubmodelEndpoint(submodelDescriptor)"
             class="d-flex justify-end mt-4"
           >
-            <v-btn
-              :aria-label="getOpenSubmodelAriaLabel(submodelDescriptor)"
-              data-testid="open-submodel"
-              :disabled="openingSubmodelKey !== ''"
-              :loading="openingSubmodelKey === getDescriptorKey(submodelDescriptor)"
-              prepend-icon="mdi-arrow-right-circle-outline"
-              size="small"
-              variant="tonal"
-              @click="emit('open-submodel', submodelDescriptor)"
+            <v-tooltip
+              :disabled="getOpenSubmodelHref(submodelDescriptor) !== ''"
+              text="This submodel descriptor has only DSP endpoints."
             >
-              Open Submodel
-            </v-btn>
+              <template #activator="{ props: tooltipProps }">
+                <span v-bind="tooltipProps">
+                  <v-btn
+                    :aria-label="getOpenSubmodelAriaLabel(submodelDescriptor)"
+                    data-testid="open-submodel"
+                    :disabled="openingSubmodelKey !== '' || getOpenSubmodelHref(submodelDescriptor) === ''"
+                    :loading="openingSubmodelKey === getDescriptorKey(submodelDescriptor)"
+                    prepend-icon="mdi-arrow-right-circle-outline"
+                    size="small"
+                    variant="tonal"
+                    @click="emit('open-submodel', submodelDescriptor)"
+                  >
+                    Open Submodel
+                  </v-btn>
+                </span>
+              </template>
+            </v-tooltip>
           </div>
 
           <template v-if="edcAccessEnabled">
@@ -231,14 +240,15 @@ SPDX-License-Identifier: MIT
     getDescriptorKey,
     getDescriptorTitle,
     getEndpointRows,
+    getOpenSubmodelHref,
     getReferenceKeyValues,
     getSubmodelMarkerValues,
+    hasSubmodelEndpoint,
     isDspEndpoint,
     normalizeSupplementalSemanticIds,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import EndpointTable from '@/pages/modules/CatenaXplorer/components/EndpointTable.vue'
   import ReferenceChips from '@/pages/modules/CatenaXplorer/components/ReferenceChips.vue'
-  import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
 
   const props = withDefaults(defineProps<{
     descriptors: any[]
