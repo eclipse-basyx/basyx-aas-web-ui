@@ -173,6 +173,8 @@ export function useInfrastructureYamlParser (): {
 
     const accessMode = normalizeCatenaXAccessMode(yamlConfig.catenaX?.accessMode)
     const proxyId = yamlConfig.catenaX?.edc?.proxyId?.trim()
+    const dspEndpoint = yamlConfig.catenaX?.edc?.dspEndpoint?.trim()
+    const dataplaneUrl = yamlConfig.catenaX?.edc?.dataplaneUrl?.trim()
     const uniquePartners = parseCatenaXPartners(yamlConfig)
     const requestedDefaultPartnerId = yamlConfig.catenaX?.edc?.defaultPartnerId?.trim()
     const defaultPartner = uniquePartners.find(partner => partner.id === requestedDefaultPartnerId)
@@ -190,6 +192,8 @@ export function useInfrastructureYamlParser (): {
       accessMode: 'edc',
       edc: {
         proxyId,
+        ...(dspEndpoint && { dspEndpoint }),
+        ...(dataplaneUrl && { dataplaneUrl }),
         defaultCounterPartyId: defaultPartner?.counterPartyId,
         defaultCounterPartyAddress: defaultPartner?.counterPartyAddress,
         defaultPartnerId: defaultPartner?.id,
