@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
     <v-table class="border rounded" density="comfortable">
       <thead class="bg-tableHeader">
         <tr>
+          <th class="text-titleText pe-0" />
           <th class="text-titleText">Interface</th>
           <th class="text-titleText">Endpoint</th>
           <th class="text-titleText">Protocol</th>
@@ -18,16 +19,21 @@ SPDX-License-Identifier: MIT
 
       <tbody>
         <tr v-for="endpoint in endpoints" :key="`${endpoint.interfaceName}-${getRowKey(endpoint)}`">
+          <td class="pe-0">
+            <v-chip v-if="endpoint.dsp" size="x-small" variant="tonal">DSP</v-chip>
+          </td>
+
           <td class="text-body-small text-break">{{ endpoint.interfaceName }}</td>
 
           <td class="text-body-small text-break">
             <div>{{ endpoint.href }}</div>
 
-            <template v-if="endpoint.dsp">
-              <v-chip class="mt-1" size="x-small" variant="tonal">DSP</v-chip>
-              <div class="text-caption text-medium-emphasis">asset: {{ endpoint.dsp.assetId }}</div>
-              <div class="text-caption text-medium-emphasis">dsp: {{ endpoint.dsp.dspEndpoint }}</div>
-            </template>
+            <dl v-if="endpoint.dsp" class="dsp-details mt-2">
+              <dt class="text-medium-emphasis">EDC Asset:</dt>
+              <dd>{{ endpoint.dsp.assetId }}</dd>
+              <dt class="text-medium-emphasis">DSP:</dt>
+              <dd>{{ endpoint.dsp.dspEndpoint }}</dd>
+            </dl>
           </td>
 
           <td class="text-body-small text-break">{{ endpoint.endpointProtocol || '-' }}</td>
@@ -83,3 +89,15 @@ SPDX-License-Identifier: MIT
     return getEndpointKey(endpoint.href, endpoint.dsp?.subprotocolBody)
   }
 </script>
+
+<style scoped>
+.dsp-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 16px;
+}
+
+.dsp-details dd {
+  margin: 0;
+}
+</style>
