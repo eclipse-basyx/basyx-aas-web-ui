@@ -699,6 +699,39 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(drawer.props('edcCounterPartyId')).toBe('did:web:two')
   })
 
+  it('forgets a partner loaded by hand, saved and then deleted in the settings', async () => {
+    const infrastructure = edcInfrastructure('one', false)
+    mockState.selectedInfrastructure = infrastructure
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('update:edcPartnerId', '')
+    drawer.vm.$emit('update:edcCounterPartyId', 'did:web:new')
+    drawer.vm.$emit('update:edcCounterPartyAddress', 'https://new.test/api/v1/dsp')
+    drawer.vm.$emit('load-partner')
+    await flushPromises()
+
+    // The dialog reuses the ID of the recent partner
+    const savedPartner = {
+      id: drawer.props('edcPartnerId') as string,
+      name: 'New',
+      counterPartyId: 'did:web:new',
+      counterPartyAddress: 'https://new.test/api/v1/dsp',
+    }
+    expect(savedPartner.id).not.toBe('')
+    wrapper.findComponent({ name: 'CatenaXPartnerDialog' }).vm.$emit('save', savedPartner, false)
+    await switchInfrastructure({ ...infrastructure, catenaX: { accessMode: 'edc', edc: { proxyId: 'proxy-one', partners: [savedPartner] } } })
+    await switchInfrastructure(infrastructure)
+
+    expect(drawer.props('edcPartnerId')).toBe('')
+    expect(drawer.props('edcCounterPartyId')).toBe('')
+    expect(shownDescriptors(wrapper)).toEqual([])
+
+    await switchInfrastructure(directInfrastructure, 'https://registry.test')
+    await switchInfrastructure(infrastructure)
+
+    expect(mockDeps.fetchDtrShellDescriptors).not.toHaveBeenCalled()
+  })
+
   it('ignores a descriptor saved in the previous infrastructure', async () => {
     let resolveSave!: (saved: boolean) => void
     mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {

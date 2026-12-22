@@ -483,7 +483,11 @@ SPDX-License-Identifier: MIT
       partner.counterPartyId,
       partner.counterPartyAddress,
     ]),
-    () => syncSelectedEdcPartnerAfterConfigChange(),
+    () => {
+      // A saved partner keeps the ID of its recent entry, which would otherwise outlive its deletion
+      loadRecentEdcPartners()
+      syncSelectedEdcPartnerAfterConfigChange()
+    },
     { deep: true },
   )
 
