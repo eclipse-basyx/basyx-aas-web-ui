@@ -9,7 +9,7 @@ import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import * as descriptorTypes from '@/types/Descriptors'
 import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
-import { AAS_REGISTRY_ENDPOINT_PATH, endpointUrl, resourceUrl } from '@/utils/EndpointUrls'
+import { AAS_REGISTRY_ENDPOINT_PATH, endpointUrl, resourceUrl, SUBMODEL_REGISTRY_ENDPOINT_PATH } from '@/utils/EndpointUrls'
 import { removeNullValues } from '@/utils/generalUtils'
 
 export interface AssetIdFilter {
@@ -290,6 +290,26 @@ export function useAASRegistryClient () {
     return response.success
   }
 
+  // Replaces one Submodel descriptor of an AAS descriptor and leaves the rest of the AAS descriptor untouched
+  async function putSubmodelDescriptorOfAas (aasId: string, submodelDescriptor: descriptorTypes.SubmodelDescriptor): Promise<boolean> {
+    const failResponse = false
+
+    const aasPath = resourceUrl(getEffectiveAasRegistryUrl(), AAS_REGISTRY_ENDPOINT_PATH, aasId)
+    const path = resourceUrl(aasPath, SUBMODEL_REGISTRY_ENDPOINT_PATH, submodelDescriptor.id)
+    if (aasPath === '' || path === '') {
+      return failResponse
+    }
+
+    const context = 'updating Submodel Descriptor'
+    const disableMessage = false
+    const headers = new Headers()
+    headers.append('Content-Type', 'application/json')
+    const body = JSON.stringify(submodelDescriptor)
+
+    const response = await putRequest(path, body, headers, context, disableMessage)
+    return response.success
+  }
+
   async function deleteAasDescriptor (aasId: string): Promise<boolean> {
     const failResponse = false
 
@@ -345,6 +365,7 @@ export function useAASRegistryClient () {
     fetchAasDescriptorById,
     aasDescriptorIsAvailableById,
     putAasDescriptor,
+    putSubmodelDescriptorOfAas,
     postAasDescriptor,
     deleteAasDescriptor,
     createDescriptorFromAAS,

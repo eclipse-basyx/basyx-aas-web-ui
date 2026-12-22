@@ -220,7 +220,6 @@ SPDX-License-Identifier: MIT
     getDescriptorKey,
     getEndpointKey,
     getOpenSubmodelHref,
-    withReplacedSubmodelDescriptor,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import AddDspEndpointDialog from '@/pages/modules/CatenaXplorer/components/AddDspEndpointDialog.vue'
   import CatenaXplorerNavigationDrawer from '@/pages/modules/CatenaXplorer/components/CatenaXplorerNavigationDrawer.vue'
@@ -269,6 +268,7 @@ SPDX-License-Identifier: MIT
     fetchAasDescriptorListPage,
     postAasDescriptor,
     putAasDescriptor,
+    putSubmodelDescriptorOfAas,
   } = useAASRegistryClient()
   const {
     consumeLastRequestFailureDetails: consumeEdcRequestFailureDetails,
@@ -1488,6 +1488,19 @@ SPDX-License-Identifier: MIT
     }
   }
 
+  // Replaces one descriptor in place instead of reloading the list, so the details keep their open panels
+  async function refreshDescriptor (descriptorId: string, generation: number): Promise<void> {
+    const descriptor = await fetchDescriptorById(descriptorId)
+    if (generation !== descriptorSourceGeneration || descriptor?.id !== descriptorId) {
+      return
+    }
+
+    descriptors.value = descriptors.value.map(candidate => candidate?.id === descriptorId ? descriptor : candidate)
+    if (selectedDescriptorFallback.value?.id === descriptorId) {
+      selectedDescriptorFallback.value = descriptor
+    }
+  }
+
   function openAddDspEndpointDialog (submodelDescriptor: any): void {
     addDspEndpointError.value = ''
     submodelDescriptorToExtend.value = submodelDescriptor
@@ -1505,7 +1518,7 @@ SPDX-License-Identifier: MIT
     const generation = descriptorSourceGeneration
 
     try {
-      const saved = await putAasDescriptor(withReplacedSubmodelDescriptor(aasDescriptor, extended))
+      const saved = await putSubmodelDescriptorOfAas(aasDescriptor.id, extended)
 
       if (generation !== descriptorSourceGeneration) {
         return
@@ -1517,7 +1530,7 @@ SPDX-License-Identifier: MIT
       }
 
       addDspEndpointDialog.value = false
-      await reloadAndSelectDescriptor(aasDescriptor.id, generation)
+      await refreshDescriptor(aasDescriptor.id, generation)
     } catch (error) {
       console.warn(error)
       addDspEndpointError.value = addDspEndpointFailure

@@ -70,6 +70,8 @@ const mockDeps = vi.hoisted(() => ({
   fetchSubmodel: vi.fn(),
   postAasDescriptor: vi.fn(),
   putAasDescriptor: vi.fn(),
+  putSubmodelDescriptorOfAas: vi.fn(),
+  fetchAasDescriptorById: vi.fn(),
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
 }))
@@ -93,10 +95,11 @@ vi.mock('vuetify', () => ({
 vi.mock('@/composables/Client/AASRegistryClient', () => ({
   useAASRegistryClient: () => ({
     deleteAasDescriptor: mockDeps.deleteAasDescriptor,
-    fetchAasDescriptorById: vi.fn(),
+    fetchAasDescriptorById: mockDeps.fetchAasDescriptorById,
     fetchAasDescriptorListPage: mockDeps.fetchAasDescriptorListPage,
     postAasDescriptor: mockDeps.postAasDescriptor,
     putAasDescriptor: mockDeps.putAasDescriptor,
+    putSubmodelDescriptorOfAas: mockDeps.putSubmodelDescriptorOfAas,
   }),
 }))
 
@@ -209,7 +212,7 @@ const extendedSubmodelDescriptor = {
 
 const DescriptorDetailsStub = defineComponent({
   name: 'DescriptorDetails',
-  props: { edcSubmodels: { type: Object, default: () => ({}) } },
+  props: { descriptor: { type: Object, default: null }, edcSubmodels: { type: Object, default: () => ({}) } },
   emits: ['add-dsp-endpoint', 'load-edc-submodel', 'open-submodel'],
   template: `
     <div>
@@ -536,8 +539,8 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
       expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
     })
 
-    it('saves the Digital Twin Registry entry with the extended Submodel descriptor and closes the dialog', async () => {
-      mockDeps.putAasDescriptor.mockResolvedValue(true)
+    it('saves only the extended Submodel descriptor in the Digital Twin Registry and closes the dialog', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
       const wrapper = await createWrapper()
 
       await wrapper.find('[data-testid="add-dsp"]').trigger('click')
@@ -545,15 +548,36 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
       await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
       await flushPromises()
 
-      expect(mockDeps.putAasDescriptor).toHaveBeenCalledWith({
-        ...descriptors[0],
-        submodelDescriptors: [extendedSubmodelDescriptor, descriptors[0]!.submodelDescriptors[1]],
-      })
+      expect(mockDeps.putSubmodelDescriptorOfAas).toHaveBeenCalledWith(descriptors[0]!.id, extendedSubmodelDescriptor)
+      expect(mockDeps.putAasDescriptor).not.toHaveBeenCalled()
       expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
     })
 
+    it('replaces only the saved descriptor, so the details keep their open panels', async () => {
+      const refreshed = {
+        ...descriptors[0],
+        submodelDescriptors: [extendedSubmodelDescriptor, descriptors[0]!.submodelDescriptors[1]],
+      }
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      mockDeps.fetchAasDescriptorById.mockResolvedValue(refreshed)
+      const wrapper = await createWrapper()
+      const shownDescriptors: unknown[] = []
+      wrapper.vm.$watch(() => wrapper.findComponent({ name: 'DescriptorDetails' }).props('descriptor'), (descriptor: unknown) => {
+        shownDescriptors.push(descriptor)
+      })
+
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      await flushPromises()
+
+      expect(mockDeps.fetchAasDescriptorById).toHaveBeenCalledWith(descriptors[0]!.id)
+      expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+      expect(shownDescriptors).not.toContain(null)
+      expect(wrapper.findComponent({ name: 'DescriptorDetails' }).props('descriptor')).toEqual(refreshed)
+    })
+
     it('keeps the dialog open with an error when saving fails', async () => {
-      mockDeps.putAasDescriptor.mockResolvedValue(false)
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(false)
       const wrapper = await createWrapper()
 
       await wrapper.find('[data-testid="add-dsp"]').trigger('click')

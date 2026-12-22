@@ -29,7 +29,6 @@ import {
   normalizeSupplementalSemanticIds,
   parseSubprotocolBody,
   pickSubmodelServiceAsset,
-  withReplacedSubmodelDescriptor,
 } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
@@ -404,14 +403,6 @@ describe('catenaXplorerUtils.ts', () => {
     expect(pickSubmodelServiceAsset([a, b], 'https://sm.test/submodels')).toBe(b)
     expect(pickSubmodelServiceAsset([a, b], 'https://none.test/submodels')).toBe(a)
     expect(pickSubmodelServiceAsset([], 'https://sm.test')).toBeUndefined()
-  })
-
-  it('replaces a submodel descriptor by id without mutating the original', () => {
-    const aas = { submodelDescriptors: [{ id: '1', v: 1 }, { id: '2', v: 1 }] }
-    const result = withReplacedSubmodelDescriptor(aas, { id: '2', v: 2 })
-
-    expect(result.submodelDescriptors).toEqual([{ id: '1', v: 1 }, { id: '2', v: 2 }])
-    expect(aas.submodelDescriptors[1]).toEqual({ id: '2', v: 1 })
   })
 
   it('recognises HTTP URLs', () => {

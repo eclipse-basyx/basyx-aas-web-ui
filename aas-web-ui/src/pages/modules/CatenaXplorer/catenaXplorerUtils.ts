@@ -458,14 +458,6 @@ export function withAddedEndpoint (submodelDescriptor: any, endpoint: Record<str
   }
 }
 
-export function withReplacedSubmodelDescriptor (aasDescriptor: any, submodelDescriptor: any): any {
-  return {
-    ...aasDescriptor,
-    submodelDescriptors: getSubmodelDescriptors(aasDescriptor).map(candidate =>
-      candidate?.id === submodelDescriptor?.id ? submodelDescriptor : candidate),
-  }
-}
-
 export function getAssetBaseUrl (asset: unknown): string {
   const getByLocalName = (record: unknown, localName: string): unknown => {
     if (!record || typeof record !== 'object') {
