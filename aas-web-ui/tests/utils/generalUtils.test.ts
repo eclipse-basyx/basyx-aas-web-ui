@@ -330,6 +330,17 @@ describe('generalUtils.ts', () => {
       expect(fn).toHaveBeenNthCalledWith(2, 'second')
     })
 
+    it('should drop a pending call on cancel', () => {
+      const fn = vi.fn()
+      const debouncedFn = debounce(fn, 300)
+
+      debouncedFn()
+      debouncedFn.cancel()
+      vi.advanceTimersByTime(300)
+
+      expect(fn).not.toHaveBeenCalled()
+    })
+
     it('should work with different wait times', () => {
       const fn = vi.fn()
       const debouncedFn100 = debounce(fn, 100)

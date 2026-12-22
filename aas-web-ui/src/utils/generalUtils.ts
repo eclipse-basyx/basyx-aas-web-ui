@@ -117,7 +117,7 @@ export function removeNullValues (obj: any): any {
  *
  * @param func - The function to debounce
  * @param wait - The number of milliseconds to delay
- * @returns A debounced version of the function
+ * @returns A debounced version of the function. Its `cancel()` drops a pending call, e.g. on unmount
  *
  * @example
  * const search = (query: string) => console.log('Searching:', query);
@@ -128,13 +128,19 @@ export function removeNullValues (obj: any): any {
 export function debounce<T extends (...args: any[]) => any> (
   func: T,
   wait: number,
-): (this: ThisParameterType<T>, ...args: Parameters<T>) => void {
+): ((this: ThisParameterType<T>, ...args: Parameters<T>) => void) & { cancel: () => void } {
   let timeout: ReturnType<typeof setTimeout> | null = null
-  return function (this: ThisParameterType<T>, ...args: Parameters<T>) {
+
+  function cancel (): void {
     if (timeout) {
       clearTimeout(timeout)
+      timeout = null
     }
+  }
+
+  return Object.assign(function (this: ThisParameterType<T>, ...args: Parameters<T>) {
+    cancel()
     // eslint-disable-next-line unicorn/no-this-outside-of-class
     timeout = setTimeout(() => func.apply(this, args), wait)
-  }
+  }, { cancel })
 }

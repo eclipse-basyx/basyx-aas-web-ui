@@ -236,6 +236,39 @@ describe('AASListPagination.ts', () => {
     expect(pagination.pageLoading.value).toBe(false)
   })
 
+  it.each([
+    ['loads the next page after a scroll near the end', false, 1],
+    ['loads no page after a scroll once the listener is unbound', true, 0],
+  ])('%s', async (_, unbind, expectedCalls) => {
+    vi.useFakeTimers()
+    const virtualScrollRef = createVirtualScrollRef(560)
+    Object.defineProperty(virtualScrollRef.value!.$el, 'scrollHeight', { value: 600 })
+    const fetchPage = vi.fn().mockResolvedValue({ items: [], hasMore: false })
+
+    const pagination = useAASListPagination({
+      virtualScrollRef,
+      itemHeight: 56,
+      minPageLimit: 1,
+      maxPageLimit: 300,
+      pageSizeMultiplier: 3,
+      prefetchThresholdInRows: 8,
+      scrollLoadDebounceMs: 50,
+      minPageLoadIntervalMs: 0,
+      fetchPage,
+      onPageItems: vi.fn(),
+    })
+
+    pagination.bindVirtualScrollListener()
+    virtualScrollRef.value!.$el.dispatchEvent(new Event('scroll'))
+    if (unbind) {
+      pagination.unbindVirtualScrollListener()
+    }
+    await vi.advanceTimersByTimeAsync(50)
+    vi.useRealTimers()
+
+    expect(fetchPage).toHaveBeenCalledTimes(expectedCalls)
+  })
+
   it('resolves nested virtual scroll container from wrapper root', () => {
     const wrapper = document.createElement('div')
     const nestedContainer = document.createElement('div')
