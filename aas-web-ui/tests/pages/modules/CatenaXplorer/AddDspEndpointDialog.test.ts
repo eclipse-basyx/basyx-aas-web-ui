@@ -65,7 +65,7 @@ const stubs = {
 const submodelDescriptor = {
   id: 'urn:sm:1',
   idShort: 'TechnicalData',
-  endpoints: [{ interface: 'SUBMODEL-3.0', protocolInformation: { href: 'https://repo.test/submodels/x' } }],
+  endpoints: [{ interface: 'SUBMODEL-3.2', protocolInformation: { href: 'https://repo.test/submodels/x' } }],
 }
 
 function edcInfrastructure (id: string, edc: Record<string, unknown>) {
@@ -153,6 +153,7 @@ describe('AddDspEndpointDialog.vue', () => {
         submodelId: 'urn:sm:1',
         assetId: 'asset-1',
         dspEndpoint: 'https://edc-a.test/api/v1/dsp',
+        interfaceName: 'SUBMODEL-3.2',
       }),
     ])
     expect(wrapper.find('textarea').exists()).toBe(false)
@@ -227,6 +228,7 @@ describe('AddDspEndpointDialog.vue', () => {
       submodelId: 'urn:sm:1',
       assetId: 'asset-1',
       dspEndpoint: 'https://edc-a.test/api/v1/dsp',
+      interfaceName: 'SUBMODEL-3.2',
     }))
   })
 

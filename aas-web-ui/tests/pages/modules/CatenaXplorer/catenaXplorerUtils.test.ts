@@ -21,6 +21,7 @@ import {
   getDspEndpointInfo,
   getOpenSubmodelHref,
   getSpecificAssetIdNameSuggestions,
+  getSubmodelInterface,
   getSubmodelMarkerValues,
   hasDspEndpoint,
   hasSubmodelEndpoint,
@@ -314,6 +315,28 @@ describe('catenaXplorerUtils.ts', () => {
     const lastSegment = href.split('/').pop() as string
     expect(href.endsWith(base64Encode('urn:x:ä/1'))).toBe(true)
     expect(lastSegment).not.toMatch(/[+/=]/)
+  })
+
+  it('builds a DSP endpoint with the given interface', () => {
+    expect((buildDspEndpoint({ ...input, interfaceName: 'SUBMODEL-3.2' }) as any).interface).toBe('SUBMODEL-3.2')
+  })
+
+  it('takes the Submodel interface from the first non-DSP endpoint', () => {
+    const dsp = buildDspEndpoint({ ...input, interfaceName: 'SUBMODEL-3.1' })
+    expect(getSubmodelInterface({
+      endpoints: [
+        dsp,
+        { interface: 'AAS-3.0', protocolInformation: { href: 'https://repo.test/shells/x' } },
+        { interface: 'SUBMODEL-3.2', protocolInformation: { href: 'https://repo.test/submodels/x' } },
+        { interface: 'SUBMODEL-3.0', protocolInformation: { href: 'https://other.test/submodels/x' } },
+      ],
+    })).toBe('SUBMODEL-3.2')
+  })
+
+  it('falls back to SUBMODEL-3.0 without a non-DSP Submodel endpoint', () => {
+    expect(getSubmodelInterface({ endpoints: [buildDspEndpoint({ ...input, interfaceName: 'SUBMODEL-3.1' })] })).toBe('SUBMODEL-3.0')
+    expect(getSubmodelInterface({ endpoints: [{ interface: 'SUBMODEL-REPOSITORY-3.0', protocolInformation: { href: 'h' } }] })).toBe('SUBMODEL-3.0')
+    expect(getSubmodelInterface({})).toBe('SUBMODEL-3.0')
   })
 
   it('round-trips a built DSP endpoint', () => {

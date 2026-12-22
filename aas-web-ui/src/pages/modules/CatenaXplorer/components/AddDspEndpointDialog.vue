@@ -125,6 +125,7 @@ SPDX-License-Identifier: MIT
   import {
     buildDspEndpoint,
     getDescriptorTitle,
+    getSubmodelInterface,
     hasDspEndpoint,
     isHttpUrl,
     pickSubmodelServiceAsset,
@@ -210,6 +211,7 @@ SPDX-License-Identifier: MIT
       submodelId: props.submodelDescriptor.id,
       assetId: assetId.value,
       dspEndpoint: dsp,
+      interfaceName: getSubmodelInterface(props.submodelDescriptor),
     })
   })
 

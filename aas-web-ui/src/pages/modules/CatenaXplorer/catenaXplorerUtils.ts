@@ -409,16 +409,24 @@ export function hasSubmodelEndpoint (submodelDescriptor: any): boolean {
   return extractEndpointHref({ ...submodelDescriptor, endpoints: asArray(submodelDescriptor?.endpoints) }, 'SUBMODEL-3.0').trim() !== ''
 }
 
+// The interface of the first non-DSP Submodel endpoint, e.g. `SUBMODEL-3.2`, so a DSP endpoint offers the same API version
+export function getSubmodelInterface (submodelDescriptor: any): string {
+  const endpoint = asArray(submodelDescriptor?.endpoints)
+    .find(endpoint => !isDspEndpoint(endpoint) && /^SUBMODEL-3(?:\.\d+)*$/.test(toTrimmedString(endpoint?.interface)))
+  return endpoint ? toTrimmedString(endpoint.interface) : 'SUBMODEL-3.0'
+}
+
 export function buildDspEndpoint (input: {
   dataplaneUrl: string
   submodelId: string
   assetId: string
   dspEndpoint: string
+  interfaceName?: string
 }): Record<string, unknown> {
   const dataplaneUrl = normalizeEndpointUrl(input.dataplaneUrl)
 
   return {
-    interface: 'SUBMODEL-3.0',
+    interface: input.interfaceName ?? 'SUBMODEL-3.0',
     protocolInformation: {
       href: `${dataplaneUrl}/submodels/${base64Encode(input.submodelId)}`,
       endpointProtocol: dataplaneUrl.split(':', 1)[0].toLowerCase(),
