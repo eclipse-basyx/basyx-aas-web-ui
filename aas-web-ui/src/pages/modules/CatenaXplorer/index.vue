@@ -455,6 +455,7 @@ SPDX-License-Identifier: MIT
     ],
     () => {
       descriptorSourceGeneration += 1
+      addDspEndpointDialog.value = false // Its Submodel descriptor belongs to the previous infrastructure
       clearDescriptors()
       edcDtrAssetId.value = ''
       assetIdName.value = defaultAssetIdName

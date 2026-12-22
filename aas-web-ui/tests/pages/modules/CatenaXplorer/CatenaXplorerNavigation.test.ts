@@ -525,6 +525,17 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
   })
 
   describe('saving', () => {
+    it('closes the dialog when the infrastructure changes', async () => {
+      const wrapper = await createWrapper()
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('true')
+
+      mockState.selectedInfrastructure = { id: 'catena-x-edc', template: 'catena-x', catenaX: { accessMode: 'edc', edc: { proxyId: 'test-proxy', partners } } }
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
+    })
+
     it('saves the Digital Twin Registry entry with the extended Submodel descriptor and closes the dialog', async () => {
       mockDeps.putAasDescriptor.mockResolvedValue(true)
       const wrapper = await createWrapper()
