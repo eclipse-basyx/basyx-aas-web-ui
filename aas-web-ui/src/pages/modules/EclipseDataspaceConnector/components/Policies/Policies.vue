@@ -51,16 +51,16 @@ SPDX-License-Identifier: MIT
   import EdcResourceTab from '@/pages/modules/EclipseDataspaceConnector/components/Shared/EdcResourceTab.vue'
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import {
-    type EdcListPage,
-    type EdcPageResult,
-    queryAllEdcPages,
-    queryEdcPage,
-  } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
-  import {
     type EdcPolicyType,
     edcPolicyTypeLabel,
     edcPolicyTypes,
   } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPolicyType'
+  import {
+    type EdcListPage,
+    type EdcPageResult,
+    queryAllEdcPages,
+    queryEdcPage,
+  } from '@/utils/Edc/EdcPaging'
 
   // Composables
   const { deletePolicyDefinition, queryPolicyDefinitions, updatePolicyDefinition } = useCatenaXEdcClient()

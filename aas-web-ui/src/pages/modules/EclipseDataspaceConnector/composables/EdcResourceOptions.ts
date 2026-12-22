@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: MIT
 
-import type { EdcQuery, EdcQueryOptions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import type { EdcQuery, EdcQueryOptions } from '@/utils/Edc/EdcPaging'
 import type { Ref } from 'vue'
-import { queryAllEdcPages } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import { queryAllEdcPages } from '@/utils/Edc/EdcPaging'
 
 /**
  * All resources of a kind as the items of a select, sorted by their display name, e.g. the assets a contract can offer.

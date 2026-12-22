@@ -163,7 +163,6 @@ SPDX-License-Identifier: MIT
   import { useModuleHandling } from '@/composables/ModuleHandling'
   import ImportSubmodelDialog from '@/pages/modules/EclipseDataspaceConnector/components/Catalog/Dialogs/ImportSubmodelDialog.vue'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
-  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { hasDigitalTwinRegistryType, isFetchAsset, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { fetchedDataType } from '@/pages/modules/EclipseDataspaceConnector/data/fetchedDataType'
   import {
@@ -174,6 +173,7 @@ SPDX-License-Identifier: MIT
     EDC_MAIN_HEIGHT,
   } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
+  import { edcResourceId } from '@/utils/Edc/EdcResourceId'
   import { getCatenaXAccessMode } from '@/utils/InfrastructureUtils'
 
   // The selected Catalog Dataset with its use case: send data to it or fetch its data

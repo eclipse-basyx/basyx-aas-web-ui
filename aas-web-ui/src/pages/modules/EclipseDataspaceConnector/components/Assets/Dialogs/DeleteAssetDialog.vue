@@ -90,11 +90,11 @@ SPDX-License-Identifier: MIT
     otherNamedAssetIds,
     withoutAsset,
   } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetsSelector'
-  import { queryAllEdcPages } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
   import {
     edcRequestFailureText,
     useEdcRequestFailureMessage,
   } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
+  import { queryAllEdcPages } from '@/utils/Edc/EdcPaging'
 
   const props = withDefaults(defineProps<{
     asset: any

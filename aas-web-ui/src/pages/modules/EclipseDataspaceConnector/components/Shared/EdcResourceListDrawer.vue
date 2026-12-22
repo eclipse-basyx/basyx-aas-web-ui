@@ -119,8 +119,8 @@ SPDX-License-Identifier: MIT
   import type { EdcVirtualScroll } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
   import EdcResourceListItem from '@/pages/modules/EclipseDataspaceConnector/components/Shared/EdcResourceListItem.vue'
   import { EDC_LIST_ITEM_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
-  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { EDC_FILTERED_LIST_HEIGHT, EDC_LIST_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
+  import { edcResourceId } from '@/utils/Edc/EdcResourceId'
 
   const props = defineProps<{
     items: any[]

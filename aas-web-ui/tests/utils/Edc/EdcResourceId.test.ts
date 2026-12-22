@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { edcResourceId, isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
+import { edcResourceId, isSameEdcResource } from '@/utils/Edc/EdcResourceId'
 
 describe('edcResourceId', () => {
   it('returns the @id unchanged', () => {

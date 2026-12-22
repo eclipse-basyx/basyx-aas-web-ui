@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 import type { CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
-import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
-import { CX_TAXO_NAMESPACE, DCT_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
+import { assetTypeQuerySpec } from '@/utils/Edc/EdcAssetTypeQuerySpec'
+import { CX_TAXO_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
+import { edcResourceId } from '@/utils/Edc/EdcResourceId'
 
 // Values of the filter presets, `all` filters nothing
 export type AssetTypeFilterValue
@@ -25,22 +26,6 @@ export interface AssetTypeFilterPreset {
 
 // Items of the filter select, dividers are rendered by v-select between the groups of presets
 export type AssetTypeFilterItem = AssetTypeFilterPreset | { type: 'divider' }
-
-/**
- * Returns a query spec that only matches catalog datasets or assets of the given Catena-X taxonomy type (`dct:type`).
- */
-function assetTypeQuerySpec (taxonomyType: string): CatenaXEdcQuerySpec {
-  return {
-    filterExpression: [
-      {
-        '@type': 'Criterion', // An EDC term by the `@vocab` of the query
-        'operandLeft': `'${DCT_NAMESPACE}type'.'@id'`,
-        'operator': '=',
-        'operandRight': `${CX_TAXO_NAMESPACE}${taxonomyType}`,
-      },
-    ],
-  }
-}
 
 /**
  * Returns the string values of a JSON-LD value, e.g. the texts of LangStrings, without their `@type`.

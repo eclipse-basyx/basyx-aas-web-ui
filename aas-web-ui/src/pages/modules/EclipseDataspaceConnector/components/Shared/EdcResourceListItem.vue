@@ -110,7 +110,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import { useTheme } from 'vuetify'
   import { useClipboardUtil } from '@/composables/ClipboardUtil'
-  import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
+  import { edcResourceId } from '@/utils/Edc/EdcResourceId'
 
   const props = defineProps<{
     resource: any
