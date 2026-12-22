@@ -5,7 +5,7 @@
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import { useInfrastructureStore } from '@/store/InfrastructureStore'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   appliedOverrides: [] as unknown[],
   getRequest: vi.fn(),
   dispatchSnackbar: vi.fn(),
+  dispatchTriggerAASListReload: vi.fn(),
   loadInfrastructuresFromStorage: vi.fn(),
   saveInfrastructuresToStorage: vi.fn(),
   refreshInfrastructureTokens: vi.fn().mockResolvedValue([]),
@@ -53,6 +54,7 @@ vi.mock('@/store/NavigationStore', () => ({
     dispatchSnackbar: mocks.dispatchSnackbar,
     dispatchDismissInfrastructureSnackbar: vi.fn(),
     dispatchClearAASList: vi.fn(),
+    dispatchTriggerAASListReload: mocks.dispatchTriggerAASListReload,
     dispatchClearTreeview: vi.fn(),
   }),
 }))
@@ -340,6 +342,55 @@ describe('InfrastructureStore', () => {
 
         expect(store.getHasAuthenticationCredentials, scenario.name).toBe(scenario.expected)
       }
+    })
+  })
+
+  describe('reset to default infrastructures', () => {
+    it('keeps the selected infrastructure without selecting the default one in between and reloads the AAS list', async () => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      await store.dispatchSelectInfrastructure('editor', false)
+      const selectedIds: Array<string | null> = []
+      watch(() => store.getSelectedInfrastructureId, id => selectedIds.push(id), { flush: 'sync' })
+
+      await store.dispatchResetToDefaultInfrastructures()
+
+      expect(selectedIds).toEqual([])
+      expect(store.getSelectedInfrastructureId).toBe('editor')
+      expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledOnce()
+    })
+
+    it.each(['AASRegistry', 'AASRepo'] as const)('leaves the AAS list reload to its URL watcher when the reset restores another %s URL', async component => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      await store.dispatchSelectInfrastructure('editor', false)
+      const editor = infrastructure('editor', ['allow-editing'])
+      editor.components[component].url = 'https://reset.example'
+      mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce({ selectedInfrastructureId: 'viewer', infrastructures: [editor] })
+
+      await store.dispatchResetToDefaultInfrastructures()
+
+      expect(store.getSelectedInfrastructureId).toBe('editor')
+      expect(mocks.dispatchTriggerAASListReload).not.toHaveBeenCalled()
+    })
+
+    it('reloads the AAS list when the reset changes only the URL of a component its template leaves out', async () => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      const editor = infrastructure('editor', ['allow-editing'])
+      editor.template = 'identifiable' // Without AAS Registry, so the AAS list sees no URL change
+      mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce({ selectedInfrastructureId: 'editor', infrastructures: [editor] })
+      await store.dispatchResetToDefaultInfrastructures()
+      mocks.dispatchTriggerAASListReload.mockClear()
+      const resetEditor = infrastructure('editor', ['allow-editing'])
+      resetEditor.template = 'identifiable'
+      resetEditor.components.AASRegistry.url = 'https://reset.example'
+      mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce({ selectedInfrastructureId: 'editor', infrastructures: [resetEditor] })
+
+      await store.dispatchResetToDefaultInfrastructures()
+
+      expect(store.getAASRegistryURL).toBe('')
+      expect(mocks.dispatchTriggerAASListReload).toHaveBeenCalledOnce()
     })
   })
 

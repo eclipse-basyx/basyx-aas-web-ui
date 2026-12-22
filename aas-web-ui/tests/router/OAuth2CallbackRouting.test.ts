@@ -111,6 +111,9 @@ vi.mock('@/utils/ModuleFiles', () => ({
     '/src/pages/modules/Dependent.vue': async () => ({ default: { needsModules: ['AuthModule', 'Missing'] } }),
     '/src/pages/modules/Installed.vue': async () => ({ default: { needsModules: ['AuthModule'] } }),
     '/src/pages/modules/AuthModule.vue': async () => ({ default: { needsAuthentication: true } }),
+    '/src/pages/modules/EdcModule.vue': async () => ({
+      default: { supportedInfrastructureTemplates: ['catena-x'], supportedCatenaXAccessModes: ['edc'] },
+    }),
   },
   moduleFolderIndexFileRecords: {},
   moduleManifestFileRecords: {},
@@ -316,6 +319,22 @@ describe('OAuth2 callback routing', () => {
     await router.push('/')
 
     expect(router.currentRoute.value.name).toBe('AASViewer')
+  })
+
+  it.each([
+    ['/', 'EdcModule', 'direct', 'AASViewer'],
+    ['/', 'EdcModule', 'edc', 'EdcModule'],
+    ['/modules/edcmodule', '', 'direct', 'AASViewer'],
+    ['/modules/edcmodule', '', 'edc', 'EdcModule'],
+  ])('opens an EDC-only module for %s with start page "%s" and access mode %s', async (path, startPage, accessMode, expected) => {
+    mockDeps.envStore.getSingleAas = false
+    mockDeps.envStore.getStartPageRouteName = startPage
+    mockDeps.infrastructureStore.getSelectedInfrastructure = { template: 'catena-x', catenaX: { accessMode } }
+    const router = await createAppRouter()
+
+    await router.push(path)
+
+    expect(router.currentRoute.value.name).toBe(expected)
   })
 
   it.each([

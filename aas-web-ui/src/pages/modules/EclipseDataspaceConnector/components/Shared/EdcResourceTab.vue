@@ -273,25 +273,33 @@ SPDX-License-Identifier: MIT
     loadResources()
   })
 
+  // After switching to direct access the proxy ID is `default`: pending searches and loads must not reach it
+  onBeforeUnmount(() => {
+    reloadForSearch.cancel()
+    resourceLoad.invalidate()
+  })
+
   /**
    * Loads the first page again. The selection points to the reloaded resource, so the JSON view shows updates,
    * also for a resource beyond the first page, and drops deleted resources.
+   * Resolves to `false` if a newer load or the unmount replaced this one.
    */
-  async function loadResources (): Promise<void> {
+  async function loadResources (): Promise<boolean> {
     const generation = resourceLoad.start()
     try {
       const selectedId = selectedResource.value?.['@id']
-      if (!(await reload())) return
+      if (!(await reload()) || !resourceLoad.isCurrent(generation)) return false
 
       if (listRequestFailed.value) {
         selectedResource.value = null // A failed reload drops the previous list, like a failed first load
-        return
+        return true
       }
 
       const reloadedSelection = selectedId ? await findResource(selectedId) : null
-      if (!resourceLoad.isCurrent(generation)) return
+      if (!resourceLoad.isCurrent(generation)) return false
       selectedResource.value = reloadedSelection
       scrollToResource(isSelected)
+      return true
     } finally {
       resourceLoad.finish(generation)
     }
@@ -301,7 +309,7 @@ SPDX-License-Identifier: MIT
   async function onCreated (resourceId?: string, { keepSelection = false }: { keepSelection?: boolean } = {}): Promise<void> {
     const hadSelection = !!selectedResource.value
 
-    await loadResources()
+    if (!(await loadResources())) return
 
     if (!resourceId || (hadSelection && keepSelection)) return
 

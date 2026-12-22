@@ -27,7 +27,7 @@ const mockState = {
   moduleRoutes: ref<Array<ModuleNavigationRoute>>([]),
   selectedAas: ref<Record<string, unknown> | null>(null),
   selectedNode: ref<Record<string, unknown> | null>(null),
-  selectedInfrastructure: ref<{ template: string } | null>({ template: 'full' }),
+  selectedInfrastructure: ref<{ template: string, catenaX?: { accessMode: string } } | null>({ template: 'full' }),
   setEnvVariables: ref<Array<string>>([]),
   setInfrastructureEndpoints: ref<Array<string>>([]),
   hasAuthenticationCredentials: ref(false),
@@ -562,6 +562,29 @@ describe('ModuleHandling.ts', () => {
 
       expect(isModuleAvailable('TargetModule')).toBe(false)
       expect(isModuleVisible('TargetModule')).toBe(false)
+    })
+
+    it.each([
+      ['edc', true],
+      ['direct', false],
+    ])('checks an EDC-only module and its child routes for Catena-X access mode %s', async (accessMode, expected) => {
+      mockState.selectedInfrastructure.value = { template: 'catena-x', catenaX: { accessMode } }
+      const meta = buildModuleRouteMeta('EdcModule', {
+        supportedInfrastructureTemplates: ['catena-x'],
+        supportedCatenaXAccessModes: ['edc'],
+      })
+      const children = buildValidatedModuleChildRoutes('EdcModule', '/modules/edcmodule', meta, {
+        children: [{ path: 'assets', name: 'Assets', component: { template: '<div />' } }],
+      }) as Array<ModuleNavigationRoute>
+      mockState.moduleRoutes.value = [
+        createModuleRoute({ path: '/modules/edcmodule', name: 'EdcModule', meta, children }),
+      ]
+
+      const { useModuleHandling } = await importUseModuleHandling()
+      const { isModuleVisible } = useModuleHandling()
+
+      expect(isModuleVisible('EdcModule')).toBe(expected)
+      expect(isModuleVisible('EdcModule__Assets')).toBe(expected)
     })
 
     it.each([
