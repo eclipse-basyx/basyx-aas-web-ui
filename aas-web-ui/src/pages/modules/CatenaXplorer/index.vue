@@ -198,13 +198,15 @@ SPDX-License-Identifier: MIT
     rememberRecentCatenaXPartner,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerPartners'
   import {
+    asArray,
     buildAssetIdNameSuggestions,
     buildEdcShellDescriptorsCurlCommand,
     buildShellDescriptorEndpointUrl,
     buildShellDescriptorsCurlCommand,
     getAssetIdNameSuggestions,
     getDescriptorKey,
-    getSubmodelEdcEndpointInfo,
+    getDspEndpointInfo,
+    isDspEndpoint,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import CatenaXplorerNavigationDrawer from '@/pages/modules/CatenaXplorer/components/CatenaXplorerNavigationDrawer.vue'
   import DeleteDescriptorDialog from '@/pages/modules/CatenaXplorer/components/DeleteDescriptorDialog.vue'
@@ -667,8 +669,8 @@ SPDX-License-Identifier: MIT
 
     const generation = descriptorPaginationGeneration.value
     const stateKey = getDescriptorKey(submodelDescriptor)
-    const endpoint = getSubmodelEdcEndpointInfo(submodelDescriptor)
-    if (!endpoint) {
+    const endpoint = getDspEndpointInfo(asArray(submodelDescriptor?.endpoints).find(endpoint => isDspEndpoint(endpoint)))
+    if (!endpoint?.isComplete) {
       updateEdcSubmodelState(stateKey, {
         error: 'This submodel descriptor has no complete DSP endpoint information.',
         isLoading: false,

@@ -238,12 +238,14 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import type { EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import {
+    asArray,
     getDescriptorKey,
     getDescriptorTitle,
+    getDspEndpointInfo,
     getEndpointRows,
     getReferenceKeyValues,
-    getSubmodelEdcEndpointInfo,
     getSubmodelMarkerValues,
+    isDspEndpoint,
     normalizeSupplementalSemanticIds,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import EndpointTable from '@/pages/modules/CatenaXplorer/components/EndpointTable.vue'
@@ -281,7 +283,7 @@ SPDX-License-Identifier: MIT
   }
 
   function canLoadSubmodel (submodelDescriptor: any): boolean {
-    return getSubmodelEdcEndpointInfo(submodelDescriptor) !== null
+    return getDspEndpointInfo(asArray(submodelDescriptor?.endpoints).find(endpoint => isDspEndpoint(endpoint)))?.isComplete === true
   }
 
   function getSubmodelData (submodelDescriptor: any): unknown {

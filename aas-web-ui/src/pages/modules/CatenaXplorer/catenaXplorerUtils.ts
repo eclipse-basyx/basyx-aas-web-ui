@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
+import { EDC_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
+import { normalizeEndpointUrl, stripLastSegmentOf } from '@/utils/url'
 
 export interface AssetIdFilterOption {
   name: string
@@ -13,6 +16,7 @@ export interface EndpointRow {
   interfaceName: string
   href: string
   endpointProtocol: string
+  dsp: DspEndpointInfo | null
 }
 
 export interface DescriptorTimestampInfo {
@@ -20,11 +24,12 @@ export interface DescriptorTimestampInfo {
   value: string
 }
 
-export interface SubmodelEdcEndpointInfo {
-  assetId: string
-  dspEndpoint: string
+export interface DspEndpointInfo {
   href: string
   subprotocolBody: string
+  assetId: string
+  dspEndpoint: string
+  isComplete: boolean
 }
 
 export interface EdcSubmodelViewState {
@@ -307,6 +312,7 @@ export function getEndpointRows (endpoints: unknown): EndpointRow[] {
       interfaceName: toTrimmedString(endpoint?.interface) || '-',
       href: toTrimmedString(endpoint?.protocolInformation?.href),
       endpointProtocol: toTrimmedString(endpoint?.protocolInformation?.endpointProtocol),
+      dsp: getDspEndpointInfo(endpoint),
     }))
     .filter(endpoint => endpoint.href !== '')
 }
@@ -357,28 +363,127 @@ export function parseSubprotocolBody (value: unknown): Record<string, string> {
   return params
 }
 
-export function getSubmodelEdcEndpointInfo (submodelDescriptor: any): SubmodelEdcEndpointInfo | null {
-  const endpoints = asArray<any>(submodelDescriptor?.endpoints)
-  const endpoint = endpoints.find(candidate => {
-    const protocolInformation = candidate?.protocolInformation
-    return toTrimmedString(protocolInformation?.subprotocol).toUpperCase() === 'DSP'
-      && toTrimmedString(protocolInformation?.subprotocolBody) !== ''
-  }) ?? endpoints.find(candidate => toTrimmedString(candidate?.protocolInformation?.subprotocolBody) !== '')
-  const protocolInformation = endpoint?.protocolInformation
-  const href = toTrimmedString(protocolInformation?.href)
-  const subprotocolBody = toTrimmedString(protocolInformation?.subprotocolBody)
-  const params = parseSubprotocolBody(subprotocolBody)
-  const assetId = params.id
-  const dspEndpoint = params.dspEndpoint
+export function isDspEndpoint (endpoint: unknown): boolean {
+  return toTrimmedString((endpoint as any)?.protocolInformation?.subprotocol).toUpperCase() === 'DSP'
+}
 
-  if (href === '' || subprotocolBody === '' || !assetId || !dspEndpoint) {
+export function getDspEndpointInfo (endpoint: unknown): DspEndpointInfo | null {
+  if (!isDspEndpoint(endpoint)) {
     return null
   }
 
+  const protocolInformation = (endpoint as any).protocolInformation
+  const href = toTrimmedString(protocolInformation.href)
+  const subprotocolBody = toTrimmedString(protocolInformation.subprotocolBody)
+  const params = parseSubprotocolBody(subprotocolBody)
+  const assetId = toTrimmedString(params.id)
+  const dspEndpoint = toTrimmedString(params.dspEndpoint)
+
   return {
-    assetId,
-    dspEndpoint,
     href,
     subprotocolBody,
+    assetId,
+    dspEndpoint,
+    isComplete: href !== '' && assetId !== '' && dspEndpoint !== '',
+  }
+}
+
+function withoutDspEndpoints (submodelDescriptor: any): any {
+  return {
+    ...submodelDescriptor,
+    endpoints: asArray(submodelDescriptor?.endpoints).filter(endpoint => !isDspEndpoint(endpoint)),
+  }
+}
+
+export function getOpenSubmodelHref (submodelDescriptor: any): string {
+  return extractEndpointHref(withoutDspEndpoints(submodelDescriptor), 'SUBMODEL-3.0').trim()
+}
+
+export function hasSubmodelEndpoint (submodelDescriptor: any): boolean {
+  return extractEndpointHref({ ...submodelDescriptor, endpoints: asArray(submodelDescriptor?.endpoints) }, 'SUBMODEL-3.0').trim() !== ''
+}
+
+export function buildDspEndpoint (input: {
+  dataplaneUrl: string
+  submodelId: string
+  assetId: string
+  dspEndpoint: string
+}): Record<string, unknown> {
+  const dataplaneUrl = normalizeEndpointUrl(input.dataplaneUrl)
+
+  return {
+    interface: 'SUBMODEL-3.0',
+    protocolInformation: {
+      href: `${dataplaneUrl}/submodels/${base64Encode(input.submodelId)}`,
+      endpointProtocol: dataplaneUrl.split(':', 1)[0].toLowerCase(),
+      subprotocol: 'DSP',
+      subprotocolBody: `id=${input.assetId};dspEndpoint=${input.dspEndpoint}`,
+    },
+  }
+}
+
+export function hasDspEndpoint (submodelDescriptor: any, endpoint: Record<string, unknown>): boolean {
+  const wanted = getDspEndpointInfo(endpoint)
+  if (!wanted) {
+    return false
+  }
+
+  return asArray(submodelDescriptor?.endpoints).some(candidate => {
+    const info = getDspEndpointInfo(candidate)
+    return info !== null
+      && normalizeEndpointUrl(info.href) === normalizeEndpointUrl(wanted.href)
+      && info.assetId === wanted.assetId
+      && normalizeEndpointUrl(info.dspEndpoint) === normalizeEndpointUrl(wanted.dspEndpoint)
+  })
+}
+
+export function withAddedEndpoint (submodelDescriptor: any, endpoint: Record<string, unknown>): any {
+  return {
+    ...submodelDescriptor,
+    endpoints: [...asArray(submodelDescriptor?.endpoints), endpoint],
+  }
+}
+
+export function withReplacedSubmodelDescriptor (aasDescriptor: any, submodelDescriptor: any): any {
+  return {
+    ...aasDescriptor,
+    submodelDescriptors: getSubmodelDescriptors(aasDescriptor).map(candidate =>
+      candidate?.id === submodelDescriptor?.id ? submodelDescriptor : candidate),
+  }
+}
+
+export function getAssetBaseUrl (asset: unknown): string {
+  const getByLocalName = (record: unknown, localName: string): unknown => {
+    if (!record || typeof record !== 'object') {
+      return undefined
+    }
+    const entries = Object.entries(record as Record<string, unknown>)
+    const names = new Set([localName, `edc:${localName}`, `${EDC_NAMESPACE}${localName}`])
+    return entries.find(([key]) => names.has(key))?.[1]
+  }
+
+  // JSON-LD values may be wrapped as `{ '@value': … }` or in an array
+  const unwrap = (value: unknown): unknown => {
+    const first = Array.isArray(value) ? value[0] : value
+    return first && typeof first === 'object' && '@value' in first ? (first as any)['@value'] : first
+  }
+
+  const dataAddress = unwrap(getByLocalName(asset, 'dataAddress'))
+  return toTrimmedString(unwrap(getByLocalName(dataAddress, 'baseUrl')))
+}
+
+export function pickSubmodelServiceAsset (assets: any[], submodelRepoUrl: string): any | undefined {
+  const normalize = (url: string): string => stripLastSegmentOf(normalizeEndpointUrl(url), '/submodels')
+  const wanted = normalize(submodelRepoUrl)
+
+  return assets.find(asset => normalize(getAssetBaseUrl(asset)) === wanted) ?? assets[0]
+}
+
+export function isHttpUrl (value: string): boolean {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
   }
 }
