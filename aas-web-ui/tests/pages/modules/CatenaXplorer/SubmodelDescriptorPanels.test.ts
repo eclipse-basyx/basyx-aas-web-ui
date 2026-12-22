@@ -17,10 +17,19 @@ const submodelDescriptor = {
       href: 'https://data-plane.test/api/public/submodel-asset/submodel',
       endpointProtocol: 'HTTP',
       subprotocol: 'DSP',
-      subprotocolBody: 'id=submodel-asset;dspEndpoint=https://counterparty-dsp.test/api/v1/dsp',
+      subprotocolBody: 'id=asset-1;dspEndpoint=https://dsp.test/api/v1/dsp',
     },
   }],
 }
+
+const directEndpoint = {
+  interface: 'SUBMODEL-3.0',
+  protocolInformation: { href: 'https://direct.test/submodel', endpointProtocol: 'HTTP' },
+}
+
+const dspBody = 'id=asset-1;dspEndpoint=https://dsp.test/api/v1/dsp'
+const dspEndpoint = submodelDescriptor.endpoints[0]!
+const mixedDescriptor = { ...submodelDescriptor, endpoints: [directEndpoint, dspEndpoint] }
 
 const PassthroughStub = defineComponent({
   template: '<div><slot /><slot name="prepend" /><slot name="append" /></div>',
@@ -100,7 +109,6 @@ function createWrapper (props?: Record<string, unknown>) {
     },
     global: {
       stubs: {
-        EndpointTable: true,
         GenericDataTableView: GenericDataTableViewStub,
         JSONPreview: JSONPreviewStub,
         ReferenceChips: true,
@@ -118,28 +126,75 @@ function createWrapper (props?: Record<string, unknown>) {
         VRow: PassthroughStub,
         VSheet: PassthroughStub,
         VTable: { template: '<table><slot /></table>' },
+        VTooltip: { template: '<div><slot name="activator" :props="{}" /></div>' },
       },
     },
   })
 }
 
 describe('SubmodelDescriptorPanels.vue', () => {
-  it('shows and emits the EDC submodel load action in EDC mode', async () => {
-    const wrapper = createWrapper({ edcAccessEnabled: true })
-    const loadButton = wrapper.find('[data-testid="load-submodel"]')
+  it('marks DSP endpoints', () => {
+    const wrapper = createWrapper({ edcAccessEnabled: true, descriptors: [mixedDescriptor] })
+    const dspRows = wrapper.findAll('tr').filter(row => row.text().includes('DSP'))
 
-    expect(loadButton.exists()).toBe(true)
-    expect(loadButton.text()).toContain('Load Submodel')
-
-    await loadButton.trigger('click')
-
-    expect(wrapper.emitted('load-edc-submodel')?.[0]).toEqual([submodelDescriptor])
+    expect(dspRows).toHaveLength(1)
+    expect(dspRows[0]!.text()).toContain('asset-1')
+    expect(dspRows[0]!.text()).toContain('https://dsp.test/api/v1/dsp')
   })
 
-  it('does not show EDC submodel actions in direct mode', () => {
-    const wrapper = createWrapper({ edcAccessEnabled: false })
+  it('shows Load Submodel only in DSP rows in EDC mode', () => {
+    const wrapper = createWrapper({ edcAccessEnabled: true, descriptors: [mixedDescriptor] })
+    const buttons = wrapper.findAll('[data-testid="load-submodel"]')
 
-    expect(wrapper.find('[data-testid="load-submodel"]').exists()).toBe(false)
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]!.element.closest('tr')?.textContent).toContain('asset-1')
+
+    const direct = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
+    expect(direct.find('[data-testid="load-submodel"]').exists()).toBe(false)
+  })
+
+  it('disables Load Submodel for an incomplete DSP endpoint', () => {
+    const incomplete = {
+      ...submodelDescriptor,
+      endpoints: [{
+        ...dspEndpoint,
+        protocolInformation: { ...dspEndpoint.protocolInformation, subprotocolBody: 'id=asset-1' },
+      }],
+    }
+    const wrapper = createWrapper({ edcAccessEnabled: true, descriptors: [incomplete] })
+
+    expect(wrapper.find<HTMLButtonElement>('[data-testid="load-submodel"]').element.disabled).toBe(true)
+  })
+
+  it('emits the clicked endpoint', async () => {
+    const wrapper = createWrapper({ edcAccessEnabled: true, descriptors: [mixedDescriptor] })
+
+    await wrapper.find('[data-testid="load-submodel"]').trigger('click')
+
+    const [descriptor, endpoint] = wrapper.emitted('load-edc-submodel')![0]
+    expect(descriptor).toEqual(mixedDescriptor)
+    expect(endpoint).toMatchObject({ href: dspEndpoint.protocolInformation.href, subprotocolBody: dspBody })
+  })
+
+  it('names the endpoint of the loaded submodel', () => {
+    const wrapper = createWrapper({
+      edcAccessEnabled: true,
+      edcSubmodels: {
+        'urn:example:submodel:1': {
+          data: { id: 'x', submodelElements: [] },
+          endpointHref: 'https://dp.test/api/public/submodel',
+        },
+      },
+    })
+
+    expect(wrapper.text()).toContain('https://dp.test/api/public/submodel')
+  })
+
+  it('warns only without DSP endpoint', () => {
+    const warning = 'This submodel descriptor has no complete DSP endpoint information.'
+
+    expect(createWrapper({ edcAccessEnabled: true, descriptors: [{ ...submodelDescriptor, endpoints: [directEndpoint] }] }).text()).toContain(warning)
+    expect(createWrapper({ edcAccessEnabled: true }).text()).not.toContain(warning)
   })
 
   it('shows and emits the direct Submodel action when a Submodel href is available', async () => {
@@ -199,7 +254,6 @@ describe('SubmodelDescriptorPanels.vue', () => {
     })
 
     expect(wrapper.find('[data-testid="generic-table"]').text()).toBe('1')
-    expect(wrapper.text()).toContain('Reload Submodel')
   })
 
   it('renders value-only submodel payloads with the value-only view', () => {

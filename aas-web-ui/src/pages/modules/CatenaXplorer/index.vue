@@ -181,7 +181,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import type { AasListPageResult, AssetIdFilter } from '@/composables/Client/AASRegistryClient'
   import type { CatenaXEdcTransferMetadata } from '@/composables/Client/CatenaXEdcClient'
-  import type { EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import type { DspEndpointInfo, EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import type { CatenaXPartner, InfrastructureConfig } from '@/types/Infrastructure'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
@@ -198,15 +198,12 @@ SPDX-License-Identifier: MIT
     rememberRecentCatenaXPartner,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerPartners'
   import {
-    asArray,
     buildAssetIdNameSuggestions,
     buildEdcShellDescriptorsCurlCommand,
     buildShellDescriptorEndpointUrl,
     buildShellDescriptorsCurlCommand,
     getAssetIdNameSuggestions,
     getDescriptorKey,
-    getDspEndpointInfo,
-    isDspEndpoint,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import CatenaXplorerNavigationDrawer from '@/pages/modules/CatenaXplorer/components/CatenaXplorerNavigationDrawer.vue'
   import DeleteDescriptorDialog from '@/pages/modules/CatenaXplorer/components/DeleteDescriptorDialog.vue'
@@ -662,19 +659,14 @@ SPDX-License-Identifier: MIT
     return response.data
   }
 
-  async function loadEdcSubmodel (submodelDescriptor: any): Promise<void> {
+  async function loadEdcSubmodel (submodelDescriptor: any, endpoint: DspEndpointInfo): Promise<void> {
     if (!isEdcAccessMode.value) {
       return
     }
 
     const generation = descriptorPaginationGeneration.value
     const stateKey = getDescriptorKey(submodelDescriptor)
-    const endpoint = getDspEndpointInfo(asArray(submodelDescriptor?.endpoints).find(endpoint => isDspEndpoint(endpoint)))
-    if (!endpoint?.isComplete) {
-      updateEdcSubmodelState(stateKey, {
-        error: 'This submodel descriptor has no complete DSP endpoint information.',
-        isLoading: false,
-      })
+    if (!endpoint.isComplete) {
       return
     }
 
@@ -684,6 +676,7 @@ SPDX-License-Identifier: MIT
     }
 
     updateEdcSubmodelState(stateKey, {
+      endpointHref: endpoint.href,
       error: '',
       isLoading: true,
     })
@@ -692,6 +685,8 @@ SPDX-License-Identifier: MIT
       const response = await fetchSubmodel(edcProxyId.value, {
         ...edcRequest,
         counterPartyAddress: endpoint.dspEndpoint,
+        href: endpoint.href,
+        subprotocolBody: endpoint.subprotocolBody,
         submodelDescriptor,
         transferProcessId: getEdcTransferProcessId(endpoint.assetId, endpoint.dspEndpoint),
       })
@@ -701,10 +696,7 @@ SPDX-License-Identifier: MIT
       }
 
       if (!response) {
-        updateEdcSubmodelState(stateKey, {
-          error: buildEdcFailureMessage('Could not load the Submodel through EDC.'),
-          isLoading: false,
-        })
+        setEdcSubmodelError(stateKey, buildEdcFailureMessage('Could not load the Submodel through EDC.'))
         return
       }
 
@@ -720,10 +712,7 @@ SPDX-License-Identifier: MIT
         return
       }
       console.warn(error)
-      updateEdcSubmodelState(stateKey, {
-        error: buildEdcFailureMessage('Could not load the Submodel through EDC.'),
-        isLoading: false,
-      })
+      setEdcSubmodelError(stateKey, buildEdcFailureMessage('Could not load the Submodel through EDC.'))
     }
   }
 
@@ -1006,6 +995,11 @@ SPDX-License-Identifier: MIT
         ...patch,
       },
     }
+  }
+
+  function setEdcSubmodelError (key: string, error: string): void {
+    const { data: _data, ...state } = edcSubmodels.value[key] ?? {}
+    edcSubmodels.value = { ...edcSubmodels.value, [key]: { ...state, error, isLoading: false } }
   }
 
   function loadRecentEdcPartners (): void {

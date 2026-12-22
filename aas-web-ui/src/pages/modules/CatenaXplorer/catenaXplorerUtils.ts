@@ -34,6 +34,7 @@ export interface DspEndpointInfo {
 
 export interface EdcSubmodelViewState {
   data?: unknown
+  endpointHref?: string
   error?: string
   isLoading?: boolean
 }

@@ -92,4 +92,14 @@ describe('DescriptorDetails.vue', () => {
 
     expect(wrapper.find('[data-testid="descriptor-json-preview"]').text()).toContain('urn:example:aas:1')
   })
+
+  it('passes the load event of the submodel panels through', () => {
+    const wrapper = createWrapper({ id: 'urn:example:aas:1', idShort: 'ExampleShell' })
+    const descriptor = { id: 'sm' }
+    const endpoint = { href: 'https://dp.test' }
+
+    wrapper.findComponent({ name: 'SubmodelDescriptorPanels' }).vm.$emit('load-edc-submodel', descriptor, endpoint)
+
+    expect(wrapper.emitted('load-edc-submodel')?.[0]).toEqual([descriptor, endpoint])
+  })
 })

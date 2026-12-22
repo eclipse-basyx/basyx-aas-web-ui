@@ -86,7 +86,7 @@ SPDX-License-Identifier: MIT
           :edc-access-enabled="edcAccessEnabled"
           :edc-submodels="edcSubmodels"
           :opening-submodel-key="openingSubmodelKey"
-          @load-edc-submodel="emit('load-edc-submodel', $event)"
+          @load-edc-submodel="(descriptor, endpoint) => emit('load-edc-submodel', descriptor, endpoint)"
           @open-submodel="emit('open-submodel', $event)"
         />
       </template>
@@ -100,7 +100,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import type { DspEndpointInfo, EdcSubmodelViewState } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import {
     displayValue,
     formatDateTime,
@@ -122,7 +122,7 @@ SPDX-License-Identifier: MIT
   }>()
 
   const emit = defineEmits<{
-    'load-edc-submodel': [descriptor: any]
+    'load-edc-submodel': [descriptor: any, endpoint: DspEndpointInfo]
     'open-submodel': [descriptor: any]
   }>()
 
