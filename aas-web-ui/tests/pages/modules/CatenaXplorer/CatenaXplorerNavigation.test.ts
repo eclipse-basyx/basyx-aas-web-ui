@@ -779,6 +779,56 @@ describe('CatenaXplorer infrastructure switch', () => {
     expect(mockDeps.routerPush).not.toHaveBeenCalled()
   })
 
+  it('keeps a new search when a duplicate finishes after switching away and back', async () => {
+    let resolveSave!: (saved: boolean) => void
+    mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSave = resolve
+    }))
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = directInfrastructure
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
+    drawer.vm.$emit('duplicate', descriptors[0])
+    await flushPromises()
+    await switchInfrastructure({ ...directInfrastructure, id: 'catena-x-direct-2' }, 'https://registry-2.test')
+    // ID and registry URL match the ones the duplicate started with
+    await switchInfrastructure(directInfrastructure, 'https://registry.test')
+    drawer.vm.$emit('update:assetIdName', 'batchId')
+    drawer.vm.$emit('update:assetIdValue', '4711')
+    drawer.vm.$emit('search')
+    await flushPromises()
+    mockDeps.fetchAasDescriptorListPage.mockClear()
+
+    resolveSave(true)
+    await flushPromises()
+
+    expect(drawer.props('assetIdValue')).toBe('4711')
+    expect(mockDeps.fetchAasDescriptorListPage).not.toHaveBeenCalled()
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+  })
+
+  it('neither navigates nor reloads when a duplicate finishes after a logout', async () => {
+    let resolveSave!: (saved: boolean) => void
+    mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {
+      resolveSave = resolve
+    }))
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.selectedInfrastructure = { ...directInfrastructure, token: { accessToken: 'token' } }
+    mockState.aasRegistryURL = 'https://registry.test'
+    const wrapper = await createWrapper()
+    wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).vm.$emit('duplicate', descriptors[0])
+    await flushPromises()
+    await switchInfrastructure({ ...directInfrastructure, token: undefined }, 'https://registry.test')
+
+    resolveSave(true)
+    await flushPromises()
+
+    expect(mockDeps.fetchAasDescriptorListPage).not.toHaveBeenCalled()
+    expect(mockDeps.routerPush).not.toHaveBeenCalled()
+    expect(shownDescriptors(wrapper)).toEqual([])
+  })
+
   it('reports a failed duplicate as not created when the edit dialog was opened in the meantime', async () => {
     let resolveSave!: (saved: boolean) => void
     mockDeps.postAasDescriptor.mockImplementationOnce(() => new Promise(resolve => {

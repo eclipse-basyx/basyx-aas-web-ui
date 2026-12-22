@@ -310,7 +310,8 @@ SPDX-License-Identifier: MIT
   const runtimePartnerLoaded = ref(false)
   const edcPartnerReady = ref(false)
   const savePartnerDialog = ref(false)
-  let isUnmounted = false
+  // Changes when a pending save or deletion may no longer touch the page
+  let descriptorSourceGeneration = 0
 
   const selectedInfrastructure = computed(() => infrastructureStore.getSelectedInfrastructure)
   const isCatenaXInfrastructure = computed(() => selectedInfrastructure.value?.template === 'catena-x')
@@ -398,7 +399,7 @@ SPDX-License-Identifier: MIT
   })
 
   onBeforeUnmount(() => {
-    isUnmounted = true
+    descriptorSourceGeneration += 1
     cancelSubmodelOpen()
   })
 
@@ -435,6 +436,7 @@ SPDX-License-Identifier: MIT
       dtrUrl,
     ],
     () => {
+      descriptorSourceGeneration += 1
       clearDescriptors()
       edcDtrAssetId.value = ''
       assetIdName.value = defaultAssetIdName
@@ -471,6 +473,7 @@ SPDX-License-Identifier: MIT
     ],
     ([id, accessToken], [previousId, previousAccessToken]) => {
       if (id === previousId && previousAccessToken && !accessToken) {
+        descriptorSourceGeneration += 1
         clearDescriptors()
       }
     },
@@ -1409,13 +1412,6 @@ SPDX-License-Identifier: MIT
     descriptorDialog.value = true
   }
 
-  // Whether the page may still react to a finished save or deletion
-  function isStillOpenFor (infrastructureId: string | undefined, registryUrl: string): boolean {
-    return !isUnmounted
-      && selectedInfrastructure.value?.id === infrastructureId
-      && dtrUrl.value === registryUrl // Saving the infrastructure may change its access mode or registry
-  }
-
   async function saveDescriptor (descriptor: Record<string, unknown>): Promise<void> {
     inlineError.value = ''
 
@@ -1432,8 +1428,7 @@ SPDX-License-Identifier: MIT
     // Duplicating saves without the dialog, so the user may open it in the meantime, also in another mode
     const savesFromDialog = descriptorDialog.value
     const descriptorIdToSelect = typeof descriptor.id === 'string' ? descriptor.id : ''
-    const infrastructureId = selectedInfrastructure.value?.id
-    const registryUrl = dtrUrl.value
+    const generation = descriptorSourceGeneration
     const action = descriptorDialogMode.value === 'edit' ? 'update' : 'create'
 
     try {
@@ -1441,7 +1436,7 @@ SPDX-License-Identifier: MIT
         ? await putAasDescriptor(descriptor as any)
         : await postAasDescriptor(descriptor as any)
 
-      if (!isStillOpenFor(infrastructureId, registryUrl)) {
+      if (generation !== descriptorSourceGeneration) {
         return
       }
 
@@ -1460,7 +1455,7 @@ SPDX-License-Identifier: MIT
         updateSelectedDescriptorRoute(descriptorIdToSelect)
       }
       await loadDescriptors()
-      if (!isStillOpenFor(infrastructureId, registryUrl)) {
+      if (generation !== descriptorSourceGeneration) {
         return
       }
       setSelectedDescriptorById(descriptorIdToSelect)
@@ -1499,12 +1494,11 @@ SPDX-License-Identifier: MIT
 
     isDeletingDescriptor.value = true
     inlineError.value = ''
-    const infrastructureId = selectedInfrastructure.value?.id
-    const registryUrl = dtrUrl.value
+    const generation = descriptorSourceGeneration
 
     try {
       const deleted = await deleteAasDescriptor(descriptorId)
-      if (!isStillOpenFor(infrastructureId, registryUrl)) {
+      if (generation !== descriptorSourceGeneration) {
         return
       }
 
