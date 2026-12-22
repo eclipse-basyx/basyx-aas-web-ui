@@ -117,7 +117,7 @@ SPDX-License-Identifier: MIT
 
           <template v-if="edcAccessEnabled">
             <v-alert
-              v-if="!hasDspEndpoint(submodelDescriptor)"
+              v-if="!hasAnyDspEndpoint(submodelDescriptor)"
               class="mt-3"
               density="comfortable"
               icon="mdi-alert-circle-outline"
@@ -253,7 +253,7 @@ SPDX-License-Identifier: MIT
     return props.edcSubmodels[getDescriptorKey(submodelDescriptor)] ?? {}
   }
 
-  function hasDspEndpoint (submodelDescriptor: any): boolean {
+  function hasAnyDspEndpoint (submodelDescriptor: any): boolean {
     return asArray(submodelDescriptor?.endpoints).some(endpoint => isDspEndpoint(endpoint))
   }
 
