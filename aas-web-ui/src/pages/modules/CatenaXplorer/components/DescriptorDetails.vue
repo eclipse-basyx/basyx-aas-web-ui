@@ -86,6 +86,7 @@ SPDX-License-Identifier: MIT
           :edc-access-enabled="edcAccessEnabled"
           :edc-submodels="edcSubmodels"
           :opening-submodel-key="openingSubmodelKey"
+          @add-dsp-endpoint="emit('add-dsp-endpoint', $event)"
           @load-edc-submodel="(descriptor, endpoint) => emit('load-edc-submodel', descriptor, endpoint)"
           @open-submodel="emit('open-submodel', $event)"
         />
@@ -122,6 +123,7 @@ SPDX-License-Identifier: MIT
   }>()
 
   const emit = defineEmits<{
+    'add-dsp-endpoint': [descriptor: any]
     'load-edc-submodel': [descriptor: any, endpoint: DspEndpointInfo]
     'open-submodel': [descriptor: any]
   }>()

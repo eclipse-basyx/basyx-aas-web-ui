@@ -107,32 +107,13 @@ SPDX-License-Identifier: MIT
             @load="emit('load-edc-submodel', submodelDescriptor, $event)"
           />
 
-          <div
-            v-if="!edcAccessEnabled && hasSubmodelEndpoint(submodelDescriptor)"
-            class="d-flex justify-end mt-4"
-          >
-            <v-tooltip
-              :disabled="getOpenSubmodelHref(submodelDescriptor) !== ''"
-              text="This submodel descriptor has only DSP endpoints."
-            >
-              <template #activator="{ props: tooltipProps }">
-                <span v-bind="tooltipProps">
-                  <v-btn
-                    :aria-label="getOpenSubmodelAriaLabel(submodelDescriptor)"
-                    data-testid="open-submodel"
-                    :disabled="openingSubmodelKey !== '' || getOpenSubmodelHref(submodelDescriptor) === ''"
-                    :loading="openingSubmodelKey === getDescriptorKey(submodelDescriptor)"
-                    prepend-icon="mdi-arrow-right-circle-outline"
-                    size="small"
-                    variant="tonal"
-                    @click="emit('open-submodel', submodelDescriptor)"
-                  >
-                    Open Submodel
-                  </v-btn>
-                </span>
-              </template>
-            </v-tooltip>
-          </div>
+          <SubmodelDescriptorActions
+            v-if="!edcAccessEnabled"
+            :descriptor="submodelDescriptor"
+            :opening-submodel-key="openingSubmodelKey"
+            @add-dsp-endpoint="emit('add-dsp-endpoint', $event)"
+            @open-submodel="emit('open-submodel', $event)"
+          />
 
           <template v-if="edcAccessEnabled">
             <v-alert
@@ -240,15 +221,14 @@ SPDX-License-Identifier: MIT
     getDescriptorKey,
     getDescriptorTitle,
     getEndpointRows,
-    getOpenSubmodelHref,
     getReferenceKeyValues,
     getSubmodelMarkerValues,
-    hasSubmodelEndpoint,
     isDspEndpoint,
     normalizeSupplementalSemanticIds,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
   import EndpointTable from '@/pages/modules/CatenaXplorer/components/EndpointTable.vue'
   import ReferenceChips from '@/pages/modules/CatenaXplorer/components/ReferenceChips.vue'
+  import SubmodelDescriptorActions from '@/pages/modules/CatenaXplorer/components/SubmodelDescriptorActions.vue'
 
   const props = withDefaults(defineProps<{
     descriptors: any[]
@@ -262,19 +242,12 @@ SPDX-License-Identifier: MIT
   })
 
   const emit = defineEmits<{
+    'add-dsp-endpoint': [descriptor: any]
     'load-edc-submodel': [descriptor: any, endpoint: DspEndpointInfo]
     'open-submodel': [descriptor: any]
   }>()
 
   const submodelViewModes = ref<Record<string, 'table' | 'json'>>({})
-
-  function getOpenSubmodelAriaLabel (submodelDescriptor: any): string {
-    const title = getDescriptorTitle(submodelDescriptor)
-    const id = typeof submodelDescriptor?.id === 'string' ? submodelDescriptor.id.trim() : ''
-    return id !== '' && id !== title
-      ? `Open Submodel ${title} (${id})`
-      : `Open Submodel ${title}`
-  }
 
   function getSubmodelState (submodelDescriptor: any): EdcSubmodelViewState {
     return props.edcSubmodels[getDescriptorKey(submodelDescriptor)] ?? {}

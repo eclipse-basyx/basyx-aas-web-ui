@@ -199,6 +199,7 @@ async function createWrapper (): Promise<VueWrapper> {
   const wrapper = mount(CatenaXplorer, {
     global: {
       stubs: {
+        AddDspEndpointDialog: true,
         CatenaXPartnerDialog: true,
         CatenaXplorerNavigationDrawer: true,
         DeleteDescriptorDialog: true,

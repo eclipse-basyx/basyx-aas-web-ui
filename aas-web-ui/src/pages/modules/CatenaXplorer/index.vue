@@ -58,6 +58,7 @@ SPDX-License-Identifier: MIT
             :edc-access-enabled="isEdcAccessMode"
             :edc-submodels="edcSubmodels"
             :opening-submodel-key="openingSubmodelKey"
+            @add-dsp-endpoint="openAddDspEndpointDialog"
             @load-edc-submodel="loadEdcSubmodel"
             @open-submodel="openSubmodel"
           />
@@ -143,6 +144,7 @@ SPDX-License-Identifier: MIT
               :edc-access-enabled="isEdcAccessMode"
               :edc-submodels="edcSubmodels"
               :opening-submodel-key="openingSubmodelKey"
+              @add-dsp-endpoint="openAddDspEndpointDialog"
               @load-edc-submodel="loadEdcSubmodel"
               @open-submodel="openSubmodel"
             />
@@ -157,6 +159,15 @@ SPDX-License-Identifier: MIT
         :loading="isSavingDescriptor"
         :mode="descriptorDialogMode"
         @save="saveDescriptor"
+      />
+
+      <AddDspEndpointDialog
+        v-model="addDspEndpointDialog"
+        :error="addDspEndpointError"
+        :saving="isAddingDspEndpoint"
+        :submodel-descriptor="submodelDescriptorToExtend"
+        :submodel-repo-url="infrastructureStore.getSubmodelRepoURL"
+        @add="addDspEndpoint"
       />
 
       <DeleteDescriptorDialog
@@ -205,7 +216,9 @@ SPDX-License-Identifier: MIT
     getAssetIdNameSuggestions,
     getDescriptorKey,
     getOpenSubmodelHref,
+    withReplacedSubmodelDescriptor,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerUtils'
+  import AddDspEndpointDialog from '@/pages/modules/CatenaXplorer/components/AddDspEndpointDialog.vue'
   import CatenaXplorerNavigationDrawer from '@/pages/modules/CatenaXplorer/components/CatenaXplorerNavigationDrawer.vue'
   import DeleteDescriptorDialog from '@/pages/modules/CatenaXplorer/components/DeleteDescriptorDialog.vue'
   import DescriptorBrowser from '@/pages/modules/CatenaXplorer/components/DescriptorBrowser.vue'
@@ -290,6 +303,11 @@ SPDX-License-Identifier: MIT
   const descriptorDialogMode = ref<'create' | 'edit'>('create')
   const descriptorToEdit = ref<Record<string, unknown> | null>(null)
   const isSavingDescriptor = ref(false)
+  const addDspEndpointFailure = 'Could not add the DSP endpoint to the Digital Twin Registry.'
+  const addDspEndpointDialog = ref(false)
+  const submodelDescriptorToExtend = ref<any>(null)
+  const addDspEndpointError = ref('')
+  const isAddingDspEndpoint = ref(false)
   const deleteDescriptorDialog = ref(false)
   const descriptorToDelete = ref<any | null>(null)
   const isDeletingDescriptor = ref(false)
@@ -1367,22 +1385,59 @@ SPDX-License-Identifier: MIT
       }
 
       descriptorDialog.value = false
-      assetIdName.value = defaultAssetIdName
-      assetIdValue.value = ''
-      if (descriptorIdToSelect !== '') {
-        selectedDescriptorId.value = descriptorIdToSelect
-        updateSelectedDescriptorRoute(descriptorIdToSelect)
-      }
-      await loadDescriptors()
-      setSelectedDescriptorById(descriptorIdToSelect)
-      if (smAndDown.value && descriptorIdToSelect !== '') {
-        mobileView.value = 'details'
-      }
+      await reloadAndSelectDescriptor(descriptorIdToSelect)
     } catch (error) {
       console.warn(error)
       inlineError.value = `Could not ${descriptorDialogMode.value === 'edit' ? 'update' : 'create'} AAS descriptor in the Digital Twin Registry.`
     } finally {
       isSavingDescriptor.value = false
+    }
+  }
+
+  async function reloadAndSelectDescriptor (descriptorIdToSelect: string): Promise<void> {
+    assetIdName.value = defaultAssetIdName
+    assetIdValue.value = ''
+    if (descriptorIdToSelect !== '') {
+      selectedDescriptorId.value = descriptorIdToSelect
+      updateSelectedDescriptorRoute(descriptorIdToSelect)
+    }
+    await loadDescriptors()
+    setSelectedDescriptorById(descriptorIdToSelect)
+    if (smAndDown.value && descriptorIdToSelect !== '') {
+      mobileView.value = 'details'
+    }
+  }
+
+  function openAddDspEndpointDialog (submodelDescriptor: any): void {
+    addDspEndpointError.value = ''
+    submodelDescriptorToExtend.value = submodelDescriptor
+    addDspEndpointDialog.value = true
+  }
+
+  async function addDspEndpoint (extended: any): Promise<void> {
+    const aasDescriptor = selectedDescriptor.value
+    if (isEdcAccessMode.value || !aasDescriptor) {
+      return
+    }
+
+    addDspEndpointError.value = ''
+    isAddingDspEndpoint.value = true
+
+    try {
+      const saved = await putAasDescriptor(withReplacedSubmodelDescriptor(aasDescriptor, extended))
+
+      if (!saved) {
+        addDspEndpointError.value = addDspEndpointFailure
+        return
+      }
+
+      addDspEndpointDialog.value = false
+      await reloadAndSelectDescriptor(aasDescriptor.id)
+    } catch (error) {
+      console.warn(error)
+      addDspEndpointError.value = addDspEndpointFailure
+    } finally {
+      isAddingDspEndpoint.value = false
     }
   }
 

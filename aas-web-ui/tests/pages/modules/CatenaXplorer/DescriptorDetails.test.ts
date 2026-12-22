@@ -102,4 +102,13 @@ describe('DescriptorDetails.vue', () => {
 
     expect(wrapper.emitted('load-edc-submodel')?.[0]).toEqual([descriptor, endpoint])
   })
+
+  it('passes the add event of the submodel panels through', () => {
+    const wrapper = createWrapper({ id: 'urn:example:aas:1', idShort: 'ExampleShell' })
+    const descriptor = { id: 'sm' }
+
+    wrapper.findComponent({ name: 'SubmodelDescriptorPanels' }).vm.$emit('add-dsp-endpoint', descriptor)
+
+    expect(wrapper.emitted('add-dsp-endpoint')?.[0]).toEqual([descriptor])
+  })
 })

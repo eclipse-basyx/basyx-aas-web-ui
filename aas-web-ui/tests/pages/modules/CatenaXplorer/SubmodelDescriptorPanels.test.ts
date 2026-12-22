@@ -246,6 +246,30 @@ describe('SubmodelDescriptorPanels.vue', () => {
     expect(wrapper.emitted('open-submodel')?.[0]).toEqual([{ ...submodelDescriptor, endpoints: [directEndpoint] }])
   })
 
+  it('shows Add DSP Endpoint left of Open Submodel in direct mode', () => {
+    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
+    const buttons = wrapper.findAll('[data-testid="add-dsp-endpoint"], [data-testid="open-submodel"]')
+
+    expect(buttons.map(button => button.attributes('data-testid'))).toEqual(['add-dsp-endpoint', 'open-submodel'])
+    expect(buttons[0]!.attributes('aria-label')).toBe('Add DSP Endpoint TechnicalData (urn:example:submodel:1)')
+  })
+
+  it('hides Add DSP Endpoint in EDC mode and without submodel id', () => {
+    expect(createWrapper({ edcAccessEnabled: true }).find('[data-testid="add-dsp-endpoint"]').exists()).toBe(false)
+    expect(
+      createWrapper({ edcAccessEnabled: false, descriptors: [{ ...mixedDescriptor, id: undefined }] })
+        .find('[data-testid="add-dsp-endpoint"]').exists(),
+    ).toBe(false)
+  })
+
+  it('emits add-dsp-endpoint with the descriptor', async () => {
+    const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
+
+    await wrapper.find('[data-testid="add-dsp-endpoint"]').trigger('click')
+
+    expect(wrapper.emitted('add-dsp-endpoint')?.[0]).toEqual([mixedDescriptor])
+  })
+
   it('opens the submodel through the non-DSP endpoint', () => {
     const wrapper = createWrapper({ edcAccessEnabled: false, descriptors: [mixedDescriptor] })
 
