@@ -68,6 +68,7 @@ export function useAASListPagination<TItem = unknown> (options: UseAASListPagina
   }
 
   function unbindVirtualScrollListener (): void {
+    debouncedTryLoadNextPageIfNeeded.cancel() // A scroll before unbinding loads no page afterwards
     if (scrollContainerEl) {
       scrollContainerEl.removeEventListener('scroll', onVirtualScroll)
       scrollContainerEl = null

@@ -31,9 +31,10 @@ const resourcesOf = (ids: string[]) => ids.map(id => ({ '@id': id }))
 
 type QueryPage = (proxyId: string, page: EdcListPage) => Promise<EdcPageResult<any>>
 
-function mountTab (queryPage: Mock<QueryPage>) {
+function mountTab (queryPage: Mock<QueryPage>, slots: Record<string, (props: any) => any> = {}) {
   return mount(EdcResourceTab, {
     props: { label: 'Asset', labelPlural: 'Assets', icon: 'mdi-code-json', createActions: [], queryPage, update: vi.fn() },
+    slots,
     global: {
       stubs: {
         'v-container': slotStub,
@@ -134,6 +135,77 @@ describe('EdcResourceTab', () => {
     expect(wrapper.find('.preview').exists()).toBe(false)
     expect(wrapper.find('.update-dialog').exists()).toBe(false)
     expect(wrapper.emitted('proxy-change')).toEqual([['proxy-b']])
+  })
+
+  describe('after switching to direct access', () => {
+    // The module unmounts the tab, then the proxy ID of the selected infrastructure falls back to `default`
+    function switchToDirectAccess (wrapper: ReturnType<typeof mountTab>): void {
+      wrapper.unmount()
+      mocks.infrastructureStore.getSelectedInfrastructure = {} as typeof mocks.infrastructureStore.getSelectedInfrastructure
+    }
+
+    // A first page that resolves only when the test says so
+    function pendingPage (): { page: Promise<EdcPageResult<any>>, resolve: (ids: string[]) => void } {
+      let resolvePage!: (result: EdcPageResult<any>) => void
+      const page = new Promise<EdcPageResult<any>>(resolve => {
+        resolvePage = resolve
+      })
+      return { page, resolve: ids => resolvePage({ success: true, data: resourcesOf(ids) }) }
+    }
+
+    const proxiesOf = (queryPage: Mock<QueryPage>) => queryPage.mock.calls.map(([proxyId]) => proxyId)
+
+    it('sends no pending search', async () => {
+      vi.useFakeTimers()
+      const queryPage = vi.fn<QueryPage>().mockResolvedValue({ success: true, data: resourcesOf(['asset-1']) })
+      const wrapper = mountTab(queryPage)
+      await flushPromises()
+
+      await wrapper.find('input.search').setValue('asset')
+      switchToDirectAccess(wrapper)
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+
+      expect(proxiesOf(queryPage)).toEqual(['proxy-a'])
+    })
+
+    it('looks up no selected resource missing from a pending reload', async () => {
+      const queryPage = vi.fn<QueryPage>().mockResolvedValueOnce({ success: true, data: resourcesOf(['asset-1', 'asset-2']) })
+      const wrapper = mountTab(queryPage)
+      await flushPromises()
+      await wrapper.findAll('.item')[1]!.trigger('click')
+
+      const reloadedPage = pendingPage()
+      queryPage.mockReturnValueOnce(reloadedPage.page)
+      void (wrapper.vm as unknown as { loadResources: () => Promise<boolean> }).loadResources()
+      switchToDirectAccess(wrapper)
+      reloadedPage.resolve(['asset-1'])
+      await flushPromises()
+
+      expect(proxiesOf(queryPage)).toEqual(['proxy-a', 'proxy-a'])
+    })
+
+    it('looks up no created resource missing from a pending reload', async () => {
+      mocks.fetchStatus.mockResolvedValue({ managementWritesAllowed: true })
+      let onCreated: (resourceId?: string) => Promise<void> = async () => {}
+      const queryPage = vi.fn<QueryPage>().mockResolvedValueOnce({ success: true, data: resourcesOf(['asset-1']) })
+      const wrapper = mountTab(queryPage, {
+        dialogs: props => {
+          onCreated = props.onCreated
+          return []
+        },
+      })
+      await flushPromises()
+
+      const reloadedPage = pendingPage()
+      queryPage.mockReturnValueOnce(reloadedPage.page)
+      const created = onCreated('asset-new')
+      switchToDirectAccess(wrapper)
+      reloadedPage.resolve(['asset-1'])
+      await created
+
+      expect(proxiesOf(queryPage)).toEqual(['proxy-a', 'proxy-a'])
+    })
   })
 
   it.each([
