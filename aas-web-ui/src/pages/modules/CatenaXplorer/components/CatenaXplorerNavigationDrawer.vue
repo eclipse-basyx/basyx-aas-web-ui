@@ -7,7 +7,6 @@ SPDX-License-Identifier: MIT
 <template>
   <v-navigation-drawer
     class="catena-xplorer-navigation-drawer"
-    floating
     permanent
     :scrim="false"
     :width="drawerWidth"

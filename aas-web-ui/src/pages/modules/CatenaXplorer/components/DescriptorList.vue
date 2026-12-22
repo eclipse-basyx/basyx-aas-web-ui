@@ -18,7 +18,7 @@ SPDX-License-Identifier: MIT
       title="No descriptors"
     >
       <template #media>
-        <v-icon size="56" />
+        <v-icon color="divider" size="56" />
       </template>
     </v-empty-state>
 

@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
     :inline-error="inlineError"
     :is-loading="isLoading"
     :is-loading-more="isLoadingMoreDescriptors"
-    :read-only="isEdcAccessMode"
+    :read-only="dtrUrl === ''"
     :runtime-partner-loaded="runtimePartnerLoaded"
     :selected-descriptor-id="selectedDescriptorId"
     @clear="clearSearch"
@@ -52,7 +52,10 @@ SPDX-License-Identifier: MIT
       :class="{ 'catena-xplorer-page--desktop': mdAndUp }"
     >
       <template v-if="mdAndUp">
-        <main class="catena-xplorer-details">
+        <main
+          class="catena-xplorer-details"
+          :class="{ 'catena-xplorer-details--empty': !selectedDescriptor }"
+        >
           <DescriptorDetails
             :descriptor="selectedDescriptor"
             :edc-access-enabled="isEdcAccessMode"
@@ -109,7 +112,7 @@ SPDX-License-Identifier: MIT
               :inline-error="inlineError"
               :is-loading="isLoading"
               :is-loading-more="isLoadingMoreDescriptors"
-              :read-only="isEdcAccessMode"
+              :read-only="dtrUrl === ''"
               :runtime-partner-loaded="runtimePartnerLoaded"
               :selected-descriptor-id="selectedDescriptorId"
               @clear="clearSearch"
@@ -230,6 +233,7 @@ SPDX-License-Identifier: MIT
   import { useNavigationStore } from '@/store/NavigationStore'
   import { isSubmodelPayload } from '@/utils/AAS/SubmodelUtils'
   import {
+    canonicalizeCatenaXPartnerAddress,
     getCatenaXPartnerKey,
     mergeCatenaXPartners,
     normalizeCatenaXPartners,
@@ -319,16 +323,21 @@ SPDX-License-Identifier: MIT
   const edcCounterPartyId = ref('')
   const edcCounterPartyAddress = ref('')
   const edcDtrAssetId = ref('') // Empty for the first Digital Twin Registry in the catalog of the partner
+  // Kept from opening the page, as the infrastructure selector clears the URL before a switch to EDC access
+  const linkedEdcPartner = ref(partnerQueryParams.map(param => getRouteQueryString(param)))
   const runtimePartnerLoaded = ref(false)
   const edcPartnerReady = ref(false)
   const savePartnerDialog = ref(false)
+  // Changes when a pending save or deletion may no longer touch the page
+  let descriptorSourceGeneration = 0
 
   const selectedInfrastructure = computed(() => infrastructureStore.getSelectedInfrastructure)
-  const isEdcAccessMode = computed(() =>
-    selectedInfrastructure.value?.template === 'catena-x'
-    && getCatenaXAccessMode(selectedInfrastructure.value) === 'edc',
+  const isCatenaXInfrastructure = computed(() => selectedInfrastructure.value?.template === 'catena-x')
+  const isEdcAccessMode = computed(() => getCatenaXAccessMode(selectedInfrastructure.value) === 'edc')
+  // The page stays open on a switch to another template, whose AAS registry is no Digital Twin Registry
+  const dtrUrl = computed(() =>
+    isCatenaXInfrastructure.value && !isEdcAccessMode.value ? infrastructureStore.getAASRegistryURL : '',
   )
-  const dtrUrl = computed(() => isEdcAccessMode.value ? '' : infrastructureStore.getAASRegistryURL)
   const mdAndUp = computed(() => display.mdAndUp.value)
   const smAndDown = computed(() => display.smAndDown.value)
   const assetIdNameSuggestions = computed(() => buildAssetIdNameSuggestions(descriptors.value, knownAssetIdNames.value))
@@ -408,6 +417,7 @@ SPDX-License-Identifier: MIT
   })
 
   onBeforeUnmount(() => {
+    descriptorSourceGeneration += 1
     cancelSubmodelOpen()
   })
 
@@ -434,30 +444,56 @@ SPDX-License-Identifier: MIT
     },
   )
 
+  // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset.
+  // One watcher for both modes, so a switch between them loads the descriptors once.
   watch(
-    () => dtrUrl.value,
+    [
+      () => selectedInfrastructure.value?.id,
+      edcProxyId,
+      isEdcAccessMode,
+      dtrUrl,
+    ],
     () => {
+      descriptorSourceGeneration += 1
+      clearDescriptors()
+      edcDtrAssetId.value = ''
+      assetIdName.value = defaultAssetIdName
+      assetIdValue.value = ''
+      // Otherwise the partner of the previous infrastructure could be requested instead of the default one
+      selectedEdcPartnerId.value = ''
+      edcCounterPartyId.value = ''
+      edcCounterPartyAddress.value = ''
+      loadRecentEdcPartners()
+      selectRouteOrDefaultEdcPartner()
       selectedDescriptorId.value = getRouteDescriptorId()
       reloadDescriptors()
     },
   )
 
-  // Separate sources: saving replaces the infrastructure object, and a fresh array would trigger the reset.
-  // The ID only in EDC mode: in direct mode the dtrUrl watcher reloads the descriptors.
+  // Sent after a login, which changes the visible descriptors
+  watch(
+    () => navigationStore.getTriggerAASListReload,
+    () => {
+      if (isEdcAccessMode.value) {
+        // Only clears the list, as a request may start a contract negotiation
+        clearDescriptors()
+        return
+      }
+      void loadDescriptors(activeAssetIds.value)
+    },
+  )
+
+  // A logout sends no reload signal and may leave the page open. A request without a token would ask for a login.
   watch(
     [
-      () => isEdcAccessMode.value ? selectedInfrastructure.value?.id : undefined,
-      edcProxyId,
-      isEdcAccessMode,
+      () => selectedInfrastructure.value?.id,
+      () => selectedInfrastructure.value?.token?.accessToken,
     ],
-    () => {
-      resetEdcSessionState()
-      edcPartnerReady.value = false
-      runtimePartnerLoaded.value = false
-      loadRecentEdcPartners()
-      selectRouteOrDefaultEdcPartner()
-      selectedDescriptorId.value = getRouteDescriptorId()
-      reloadDescriptors()
+    ([id, accessToken], [previousId, previousAccessToken]) => {
+      if (id === previousId && previousAccessToken && !accessToken) {
+        descriptorSourceGeneration += 1
+        clearDescriptors()
+      }
     },
   )
 
@@ -468,7 +504,11 @@ SPDX-License-Identifier: MIT
       partner.counterPartyId,
       partner.counterPartyAddress,
     ]),
-    () => syncSelectedEdcPartnerAfterConfigChange(),
+    () => {
+      // A saved partner keeps the ID of its recent entry, which would otherwise outlive its deletion
+      loadRecentEdcPartners()
+      syncSelectedEdcPartnerAfterConfigChange()
+    },
     { deep: true },
   )
 
@@ -503,6 +543,9 @@ SPDX-License-Identifier: MIT
   }
 
   async function loadCurrentEdcPartner (): Promise<void> {
+    // Loads without a filter, so a remaining search text would make all descriptors look like matches
+    assetIdName.value = defaultAssetIdName
+    assetIdValue.value = ''
     await loadDescriptors()
   }
 
@@ -510,10 +553,9 @@ SPDX-License-Identifier: MIT
     inlineError.value = ''
 
     if (!isDescriptorSourceConfigured()) {
-      descriptors.value = []
-      selectedDescriptorId.value = ''
-      selectedDescriptorFallback.value = null
-      resetDescriptorPaginationState()
+      const configurationError = inlineError.value
+      clearDescriptors()
+      inlineError.value = configurationError
       return
     }
 
@@ -909,7 +951,7 @@ SPDX-License-Identifier: MIT
   function isDescriptorSourceConfigured (): boolean {
     if (!isEdcAccessMode.value) {
       if (dtrUrl.value.trim() === '') {
-        inlineError.value = 'The selected Catena-X infrastructure has no Digital Twin Registry URL.'
+        inlineError.value = 'The selected infrastructure has no Digital Twin Registry URL.'
         return false
       }
       return true
@@ -963,7 +1005,7 @@ SPDX-License-Identifier: MIT
     return JSON.stringify([
       edcProxyId.value,
       edcCounterPartyId.value.trim(),
-      counterPartyAddress.trim(),
+      canonicalizeCatenaXPartnerAddress(counterPartyAddress),
       assetId.trim(),
     ])
   }
@@ -978,20 +1020,12 @@ SPDX-License-Identifier: MIT
     return new URL(relativeUrl, window.location.origin).toString()
   }
 
-  function resetEdcSessionState (): void {
-    edcTransferProcessIds.value = {}
-    edcSubmodels.value = {}
-    edcDtrAssetId.value = ''
-  }
-
-  function prepareEdcPartnerChange (): void {
-    const hadSelectedDescriptor = selectedDescriptorId.value !== ''
-      || getRouteQueryString(descriptorEndpointQueryParam) !== ''
-      || getRouteQueryString(legacyDescriptorIdQueryParam) !== ''
-    descriptorPaginationGeneration.value += 1
+  function clearDescriptors (): void {
+    descriptorPaginationGeneration.value += 1 // Discards the response of a pending request
     isLoading.value = false
     isLoadingMoreDescriptors.value = false
-    resetEdcSessionState()
+    edcTransferProcessIds.value = {}
+    edcSubmodels.value = {}
     runtimePartnerLoaded.value = false
     edcPartnerReady.value = false
     descriptors.value = []
@@ -999,6 +1033,14 @@ SPDX-License-Identifier: MIT
     selectedDescriptorFallback.value = null
     inlineError.value = ''
     resetDescriptorPaginationState()
+  }
+
+  function prepareEdcPartnerChange (): void {
+    const hadSelectedDescriptor = selectedDescriptorId.value !== ''
+      || getRouteQueryString(descriptorEndpointQueryParam) !== ''
+      || getRouteQueryString(legacyDescriptorIdQueryParam) !== ''
+    clearDescriptors()
+    edcDtrAssetId.value = ''
     if (hadSelectedDescriptor) {
       updateSelectedDescriptorRoute('')
     }
@@ -1039,21 +1081,22 @@ SPDX-License-Identifier: MIT
   }
 
   // Selects the business partner and Digital Twin Registry given in the URL and removes them from it,
-  // so a later reload keeps the partner selected in the UI. Without EDC access the URL keeps them for later.
+  // so a later reload keeps the partner selected in the UI. Without EDC access they are kept for later.
   function selectRouteEdcPartner (): boolean {
-    const [counterPartyId, counterPartyAddress, dtrAssetId] = partnerQueryParams.map(param => getRouteQueryString(param))
+    const [counterPartyId, counterPartyAddress, dtrAssetId] = linkedEdcPartner.value
     if (!isEdcAccessMode.value || counterPartyId === '' || counterPartyAddress === '') {
       return false
     }
 
     const partnerKey = getCatenaXPartnerKey({ counterPartyId, counterPartyAddress })
+    const knownPartner = edcPartnerOptions.value.find(partner => getCatenaXPartnerKey(partner) === partnerKey)
     // An unknown partner is used like one entered by hand
-    selectedEdcPartnerId.value = edcPartnerOptions.value
-      .find(partner => getCatenaXPartnerKey(partner) === partnerKey)
-      ?.id ?? ''
+    selectedEdcPartnerId.value = knownPartner?.id ?? ''
     edcCounterPartyId.value = counterPartyId
-    edcCounterPartyAddress.value = counterPartyAddress
+    // The configured spelling, which the partner sync sets as well
+    edcCounterPartyAddress.value = knownPartner?.counterPartyAddress ?? counterPartyAddress
     edcDtrAssetId.value = dtrAssetId
+    linkedEdcPartner.value = ['', '', '']
 
     const query = { ...route.query }
     for (const param of partnerQueryParams) {
@@ -1147,15 +1190,31 @@ SPDX-License-Identifier: MIT
   }
 
   function syncSelectedEdcPartnerAfterConfigChange (): void {
-    const selectedPartner = edcPartnerOptions.value.find(partner => partner.id === selectedEdcPartnerId.value)
-    if (!selectedPartner) {
-      selectDefaultEdcPartner()
-      prepareEdcPartnerChange()
+    // Switching to direct mode empties the partners; a reset would discard the descriptors being loaded
+    if (!isEdcAccessMode.value) {
+      return
+    }
+    // A partner from the URL or entered by hand has no ID and is not in the configuration
+    if (selectedEdcPartnerId.value === '' && (edcCounterPartyId.value !== '' || edcCounterPartyAddress.value !== '')) {
       return
     }
 
-    const connectionChanged = selectedPartner.counterPartyId !== edcCounterPartyId.value
-      || selectedPartner.counterPartyAddress !== edcCounterPartyAddress.value
+    const selectedPartner = edcPartnerOptions.value.find(partner => partner.id === selectedEdcPartnerId.value)
+    if (!selectedPartner) {
+      const hadPartner = selectedEdcPartnerId.value !== ''
+      // Otherwise a deleted partner would look like one entered by hand and be kept
+      edcCounterPartyId.value = ''
+      edcCounterPartyAddress.value = ''
+      selectDefaultEdcPartner()
+      // Without any partner there is nothing to clear except the hint to enter one
+      if (hadPartner || edcCounterPartyId.value !== '') {
+        prepareEdcPartnerChange()
+      }
+      return
+    }
+
+    const connectionChanged = getCatenaXPartnerKey(selectedPartner)
+      !== getCatenaXPartnerKey(currentEdcPartner.value as CatenaXPartner)
     edcCounterPartyId.value = selectedPartner.counterPartyId
     edcCounterPartyAddress.value = selectedPartner.counterPartyAddress
     if (connectionChanged) {
@@ -1209,6 +1268,7 @@ SPDX-License-Identifier: MIT
     descriptorPaginationGeneration.value += 1
     descriptors.value = []
     selectedDescriptorFallback.value = null
+    edcSubmodels.value = {} // The response of a pending Submodel request is discarded, which would keep it loading
     activeAssetIds.value = normalizeAssetIds(assetIds)
     resetDescriptorPaginationState()
     return descriptorPaginationGeneration.value
@@ -1294,6 +1354,11 @@ SPDX-License-Identifier: MIT
       return
     }
 
+    // Only loading the partner may start a contract negotiation, not e.g. the back button of the browser
+    if (isEdcAccessMode.value && !edcPartnerReady.value) {
+      return
+    }
+
     const descriptor = await fetchDescriptorById(descriptorId, generation)
     if (generation !== descriptorPaginationGeneration.value) {
       return
@@ -1368,35 +1433,44 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    if (dtrUrl.value.trim() === '') {
-      inlineError.value = 'The selected Catena-X infrastructure has no Digital Twin Registry URL.'
+    if (!isDescriptorSourceConfigured()) {
       return
     }
 
     isSavingDescriptor.value = true
+    // Duplicating saves without the dialog, so the user may open it in the meantime, also in another mode
+    const savesFromDialog = descriptorDialog.value
     const descriptorIdToSelect = typeof descriptor.id === 'string' ? descriptor.id : ''
+    const generation = descriptorSourceGeneration
+    const action = descriptorDialogMode.value === 'edit' ? 'update' : 'create'
 
     try {
-      const saved = descriptorDialogMode.value === 'edit'
+      const saved = action === 'update'
         ? await putAasDescriptor(descriptor as any)
         : await postAasDescriptor(descriptor as any)
 
-      if (!saved) {
-        inlineError.value = `Could not ${descriptorDialogMode.value === 'edit' ? 'update' : 'create'} AAS descriptor in the Digital Twin Registry.`
+      if (generation !== descriptorSourceGeneration) {
         return
       }
 
-      descriptorDialog.value = false
-      await reloadAndSelectDescriptor(descriptorIdToSelect)
+      if (!saved) {
+        inlineError.value = `Could not ${action} AAS descriptor in the Digital Twin Registry.`
+        return
+      }
+
+      if (savesFromDialog) {
+        descriptorDialog.value = false
+      }
+      await reloadAndSelectDescriptor(descriptorIdToSelect, generation)
     } catch (error) {
       console.warn(error)
-      inlineError.value = `Could not ${descriptorDialogMode.value === 'edit' ? 'update' : 'create'} AAS descriptor in the Digital Twin Registry.`
+      inlineError.value = `Could not ${action} AAS descriptor in the Digital Twin Registry.`
     } finally {
       isSavingDescriptor.value = false
     }
   }
 
-  async function reloadAndSelectDescriptor (descriptorIdToSelect: string): Promise<void> {
+  async function reloadAndSelectDescriptor (descriptorIdToSelect: string, generation: number): Promise<void> {
     assetIdName.value = defaultAssetIdName
     assetIdValue.value = ''
     if (descriptorIdToSelect !== '') {
@@ -1404,6 +1478,9 @@ SPDX-License-Identifier: MIT
       updateSelectedDescriptorRoute(descriptorIdToSelect)
     }
     await loadDescriptors()
+    if (generation !== descriptorSourceGeneration) {
+      return
+    }
     setSelectedDescriptorById(descriptorIdToSelect)
     if (smAndDown.value && descriptorIdToSelect !== '') {
       mobileView.value = 'details'
@@ -1424,9 +1501,14 @@ SPDX-License-Identifier: MIT
 
     addDspEndpointError.value = ''
     isAddingDspEndpoint.value = true
+    const generation = descriptorSourceGeneration
 
     try {
       const saved = await putAasDescriptor(withReplacedSubmodelDescriptor(aasDescriptor, extended))
+
+      if (generation !== descriptorSourceGeneration) {
+        return
+      }
 
       if (!saved) {
         addDspEndpointError.value = addDspEndpointFailure
@@ -1434,7 +1516,7 @@ SPDX-License-Identifier: MIT
       }
 
       addDspEndpointDialog.value = false
-      await reloadAndSelectDescriptor(aasDescriptor.id)
+      await reloadAndSelectDescriptor(aasDescriptor.id, generation)
     } catch (error) {
       console.warn(error)
       addDspEndpointError.value = addDspEndpointFailure
@@ -1467,9 +1549,14 @@ SPDX-License-Identifier: MIT
 
     isDeletingDescriptor.value = true
     inlineError.value = ''
+    const generation = descriptorSourceGeneration
 
     try {
       const deleted = await deleteAasDescriptor(descriptorId)
+      if (generation !== descriptorSourceGeneration) {
+        return
+      }
+
       if (!deleted) {
         inlineError.value = 'Could not delete AAS descriptor from the Digital Twin Registry.'
         return
@@ -1480,7 +1567,7 @@ SPDX-License-Identifier: MIT
       if (selectedDescriptorId.value === descriptorId) {
         setSelectedDescriptorById('')
       }
-      await loadDescriptors()
+      await loadDescriptors(activeAssetIds.value)
     } catch (error) {
       console.warn(error)
       inlineError.value = 'Could not delete AAS descriptor from the Digital Twin Registry.'
@@ -1604,5 +1691,10 @@ SPDX-License-Identifier: MIT
 
 .catena-xplorer-details {
   min-width: 0;
+}
+
+/* Viewport minus content offset (65px), footer (40px) and container padding (16px) */
+.catena-xplorer-details--empty {
+  height: calc(100svh - 121px);
 }
 </style>
