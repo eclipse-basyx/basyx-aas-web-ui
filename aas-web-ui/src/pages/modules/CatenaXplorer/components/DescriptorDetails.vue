@@ -5,97 +5,97 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
+  <v-empty-state
+    v-if="!descriptor"
+    class="text-divider"
+    icon="mdi-cube-off-outline"
+    text="Select a descriptor to inspect its DTR metadata."
+    title="No selected descriptor"
+  >
+    <template #media>
+      <v-icon color="divider" size="56" />
+    </template>
+  </v-empty-state>
+
   <v-sheet
+    v-else
     border
     class="pa-3"
     rounded="lg"
   >
-    <v-empty-state
-      v-if="!descriptor"
-      icon="mdi-cube-off-outline"
-      text="Select a descriptor to inspect its DTR metadata."
-      title="No selected descriptor"
-    >
-      <template #media>
-        <v-icon size="56" />
-      </template>
-    </v-empty-state>
-
-    <template v-else>
-      <div class="d-flex flex-column flex-md-row align-start justify-space-between ga-3 mb-3">
-        <div>
-          <div class="text-h5 font-weight-medium text-break">{{ getDescriptorTitle(descriptor) }}</div>
-          <div class="text-body-small text-medium-emphasis text-break">{{ descriptor.id }}</div>
-        </div>
-
-        <v-chip
-          v-if="descriptorTimestamp"
-          color="primary"
-          prepend-icon="mdi-calendar-clock"
-          size="x-small"
-          variant="tonal"
-        >
-          {{ descriptorTimestamp.label }} {{ formatDateTime(descriptorTimestamp.value) }}
-        </v-chip>
+    <div class="d-flex flex-column flex-md-row align-start justify-space-between ga-3 mb-3">
+      <div>
+        <div class="text-h5 font-weight-medium text-break">{{ getDescriptorTitle(descriptor) }}</div>
+        <div class="text-body-small text-medium-emphasis text-break">{{ descriptor.id }}</div>
       </div>
 
-      <div class="d-flex justify-end mb-4">
-        <v-btn-toggle
-          v-model="descriptorViewMode"
-          color="primary"
-          density="compact"
-          divided
-          mandatory
-          variant="outlined"
+      <v-chip
+        v-if="descriptorTimestamp"
+        color="primary"
+        prepend-icon="mdi-calendar-clock"
+        size="x-small"
+        variant="tonal"
+      >
+        {{ descriptorTimestamp.label }} {{ formatDateTime(descriptorTimestamp.value) }}
+      </v-chip>
+    </div>
+
+    <div class="d-flex justify-end mb-4">
+      <v-btn-toggle
+        v-model="descriptorViewMode"
+        color="primary"
+        density="compact"
+        divided
+        mandatory
+        variant="outlined"
+      >
+        <v-btn value="details">
+          <v-icon start>mdi-table</v-icon>
+          Details
+        </v-btn>
+
+        <v-btn value="json">
+          <v-icon start>mdi-code-json</v-icon>
+          JSON
+        </v-btn>
+      </v-btn-toggle>
+    </div>
+
+    <template v-if="descriptorViewMode === 'details'">
+      <v-row density="comfortable">
+        <v-col
+          v-for="item in descriptorSummary"
+          :key="item.label"
+          cols="12"
+          md="6"
         >
-          <v-btn value="details">
-            <v-icon start>mdi-table</v-icon>
-            Details
-          </v-btn>
+          <div class="border rounded pa-3 h-100">
+            <div class="text-label-small text-medium-emphasis">{{ item.label }}</div>
+            <div class="text-body-small text-break">{{ item.value }}</div>
+          </div>
+        </v-col>
+      </v-row>
 
-          <v-btn value="json">
-            <v-icon start>mdi-code-json</v-icon>
-            JSON
-          </v-btn>
-        </v-btn-toggle>
-      </div>
+      <v-divider class="my-4" />
 
-      <template v-if="descriptorViewMode === 'details'">
-        <v-row density="comfortable">
-          <v-col
-            v-for="item in descriptorSummary"
-            :key="item.label"
-            cols="12"
-            md="6"
-          >
-            <div class="border rounded pa-3 h-100">
-              <div class="text-label-small text-medium-emphasis">{{ item.label }}</div>
-              <div class="text-body-small text-break">{{ item.value }}</div>
-            </div>
-          </v-col>
-        </v-row>
+      <SpecificAssetIdsTable :asset-ids="specificAssetIds" />
 
-        <v-divider class="my-4" />
+      <v-divider class="my-4" />
 
-        <SpecificAssetIdsTable :asset-ids="specificAssetIds" />
-
-        <v-divider class="my-4" />
-
-        <SubmodelDescriptorPanels
-          :descriptors="submodelDescriptors"
-          :edc-access-enabled="edcAccessEnabled"
-          :edc-submodels="edcSubmodels"
-          :opening-submodel-key="openingSubmodelKey"
-          @load-edc-submodel="emit('load-edc-submodel', $event)"
-          @open-submodel="emit('open-submodel', $event)"
-        />
-      </template>
-
-      <DescriptorJsonPreview
-        v-else
-        :descriptor="descriptor"
+      <SubmodelDescriptorPanels
+        :descriptors="submodelDescriptors"
+        :edc-access-enabled="edcAccessEnabled"
+        :edc-submodels="edcSubmodels"
+        :opening-submodel-key="openingSubmodelKey"
+        @load-edc-submodel="emit('load-edc-submodel', $event)"
+        @open-submodel="emit('open-submodel', $event)"
       />
     </template>
+
+    <DescriptorJsonPreview
+      v-else
+      :descriptor="descriptor"
+    />
   </v-sheet>
 </template>
 

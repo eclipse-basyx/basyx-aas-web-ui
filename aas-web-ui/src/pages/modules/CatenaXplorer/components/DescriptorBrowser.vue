@@ -10,58 +10,61 @@ SPDX-License-Identifier: MIT
     class="catena-xplorer-browser"
     :class="{
       'catena-xplorer-browser--embedded': embedded,
+      'catena-xplorer-browser--empty': embedded && !isLoading && descriptors.length === 0,
       'catena-xplorer-browser--fixed-create': isFixedCreateAction,
     }"
     :rounded="embedded ? false : 'lg'"
   >
-    <EdcPartnerSelector
-      v-if="edcAccessEnabled"
-      v-model:counter-party-address="edcCounterPartyAddressModel"
-      v-model:counter-party-id="edcCounterPartyIdModel"
-      v-model:partner-id="edcPartnerIdModel"
-      :configured-partners="edcConfiguredPartners"
-      :has-load-error="Boolean(inlineError)"
-      :infrastructure-editable="infrastructureEditable"
-      :is-loading="isBusy"
-      :partner-ready="edcPartnerReady"
-      :recent-partners="edcRecentPartners"
-      :runtime-partner-loaded="runtimePartnerLoaded"
-      @load="emit('load-partner')"
-      @save="emit('save-partner')"
-    />
+    <div class="catena-xplorer-browser__controls">
+      <EdcPartnerSelector
+        v-if="edcAccessEnabled"
+        v-model:counter-party-address="edcCounterPartyAddressModel"
+        v-model:counter-party-id="edcCounterPartyIdModel"
+        v-model:partner-id="edcPartnerIdModel"
+        :configured-partners="edcConfiguredPartners"
+        :has-load-error="Boolean(inlineError)"
+        :infrastructure-editable="infrastructureEditable"
+        :is-loading="isBusy"
+        :partner-ready="edcPartnerReady"
+        :recent-partners="edcRecentPartners"
+        :runtime-partner-loaded="runtimePartnerLoaded"
+        @load="emit('load-partner')"
+        @save="emit('save-partner')"
+      />
 
-    <DescriptorSearchForm
-      v-model:asset-id-name="assetIdNameModel"
-      v-model:asset-id-value="assetIdValueModel"
-      :asset-id-name-suggestions="assetIdNameSuggestions"
-      :curl-command="curlCommand"
-      :curl-note="curlNote"
-      :disabled="isBusy || (edcAccessEnabled && !edcPartnerReady)"
-      :dtr-url="dtrUrl"
-      :is-loading="isBusy"
-      show-curl
-      @clear="emit('clear')"
-      @search="emit('search')"
-    />
+      <DescriptorSearchForm
+        v-model:asset-id-name="assetIdNameModel"
+        v-model:asset-id-value="assetIdValueModel"
+        :asset-id-name-suggestions="assetIdNameSuggestions"
+        :curl-command="curlCommand"
+        :curl-note="curlNote"
+        :disabled="isBusy || (edcAccessEnabled && !edcPartnerReady)"
+        :dtr-url="dtrUrl"
+        :is-loading="isBusy"
+        :show-curl="edcAccessEnabled || dtrUrl !== ''"
+        @clear="emit('clear')"
+        @search="emit('search')"
+      />
 
-    <v-alert
-      v-if="inlineError"
-      class="mx-3 mb-3"
-      density="comfortable"
-      icon="mdi-alert-circle-outline"
-      :text="inlineError"
-      type="warning"
-      variant="tonal"
-    />
+      <v-alert
+        v-if="inlineError"
+        class="mx-3 mb-3"
+        density="comfortable"
+        icon="mdi-alert-circle-outline"
+        :text="inlineError"
+        type="warning"
+        variant="tonal"
+      />
 
-    <v-progress-linear
-      v-if="isLoading"
-      color="primary"
-      height="2"
-      indeterminate
-    />
+      <v-progress-linear
+        v-if="isLoading"
+        color="primary"
+        height="2"
+        indeterminate
+      />
 
-    <v-divider />
+      <v-divider />
+    </div>
 
     <div class="catena-xplorer-browser__results">
       <div class="catena-xplorer-browser__list">
@@ -197,6 +200,15 @@ SPDX-License-Identifier: MIT
   flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* Centers the empty state in the drawer, level with the one of the details, or puts it below taller controls */
+.catena-xplorer-browser--empty .catena-xplorer-browser__controls {
+  flex: 1 0 0;
+}
+
+.catena-xplorer-browser--empty .catena-xplorer-browser__results {
+  flex: 1 1 140px; /* Height of the empty state */
 }
 
 .catena-xplorer-browser__list {
