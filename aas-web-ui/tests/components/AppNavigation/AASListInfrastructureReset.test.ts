@@ -85,10 +85,11 @@ vi.mock('@/store/EnvironmentStore', () => ({
   }),
 }))
 
-function infrastructure (registryUrl: string): InfrastructureConfig {
+function infrastructure (id: string, registryUrl: string): InfrastructureConfig {
   return {
-    id: 'infra',
-    name: 'infra',
+    id,
+    name: id,
+    isDefault: true,
     template: 'full',
     components: {
       AASDiscovery: { url: '' },
@@ -102,8 +103,24 @@ function infrastructure (registryUrl: string): InfrastructureConfig {
   }
 }
 
-function storedInfrastructures (registryUrl: string) {
-  return { selectedInfrastructureId: 'infra', infrastructures: [infrastructure(registryUrl)] }
+function storedInfrastructures (registryUrl: string, id = 'infra') {
+  return { selectedInfrastructureId: id, infrastructures: [infrastructure(id, registryUrl)] }
+}
+
+async function mountListAndReset (resetInfrastructures: ReturnType<typeof storedInfrastructures>) {
+  mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce(storedInfrastructures('https://infra.example/shell-descriptors'))
+  const store = useInfrastructureStore()
+  await store.waitForInitialization()
+  const wrapper = mount(AASList, { shallow: true })
+  await flushPromises()
+  expect(store.getAASRegistryURL).toBe('https://infra.example/shell-descriptors')
+  mocks.fetchAasShellListPage.mockClear()
+
+  mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce(resetInfrastructures)
+  await store.dispatchResetToDefaultInfrastructures()
+  await flushPromises()
+
+  return { store, listedAas: (wrapper.vm as unknown as { aasList: unknown[] }).aasList }
 }
 
 describe('AAS list after an infrastructure reset', () => {
@@ -111,7 +128,7 @@ describe('AAS list after an infrastructure reset', () => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
     mocks.getRequest.mockResolvedValue({ success: true, data: {} })
-    mocks.fetchAasShellListPage.mockResolvedValue({ items: [], hasMore: false, source: 'registry' })
+    mocks.fetchAasShellListPage.mockResolvedValue({ items: [{ id: 'aas-1', idShort: 'aas-1' }], hasMore: false, source: 'registry' })
   })
 
   afterEach(() => {
@@ -122,19 +139,21 @@ describe('AAS list after an infrastructure reset', () => {
     ['the same URLs', 'https://infra.example/shell-descriptors'],
     ['another registry URL', 'https://reset.example/shell-descriptors'],
   ])('requests the first page once after a reset to %s', async (_, resetRegistryUrl) => {
-    mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce(storedInfrastructures('https://infra.example/shell-descriptors'))
-    const store = useInfrastructureStore()
-    await store.waitForInitialization()
-    mount(AASList, { shallow: true })
-    await flushPromises()
-    expect(store.getAASRegistryURL).toBe('https://infra.example/shell-descriptors')
-    mocks.fetchAasShellListPage.mockClear()
-
-    mocks.loadInfrastructuresFromStorage.mockResolvedValueOnce(storedInfrastructures(resetRegistryUrl))
-    await store.dispatchResetToDefaultInfrastructures()
-    await flushPromises()
+    const { store, listedAas } = await mountListAndReset(storedInfrastructures(resetRegistryUrl))
 
     expect(store.getAASRegistryURL).toBe(resetRegistryUrl)
     expect(mocks.fetchAasShellListPage).toHaveBeenCalledOnce()
+    expect(listedAas).toHaveLength(1)
+  })
+
+  // The load selects the new infrastructure before the reset compares, and the list starts loading from the old URLs
+  it.each([
+    ['the same URLs', 'https://infra.example/shell-descriptors'],
+    ['another registry URL', 'https://reset.example/shell-descriptors'],
+  ])('lists the AAS after a reset removes the selected infrastructure, to %s', async (_, resetRegistryUrl) => {
+    const { store, listedAas } = await mountListAndReset(storedInfrastructures(resetRegistryUrl, 'infra-new'))
+
+    expect(store.getSelectedInfrastructureId).toBe('infra-new')
+    expect(listedAas).toHaveLength(1)
   })
 })

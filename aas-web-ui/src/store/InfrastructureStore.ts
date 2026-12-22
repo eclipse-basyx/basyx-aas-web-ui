@@ -576,6 +576,11 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
     // Reload infrastructures from storage - this will recreate from env vars or create empty infrastructure
     await loadInfrastructuresFromStorage()
 
+    // What the AAS list watches, as it has seen it since the load. The list reloads by itself when one of them changes.
+    // The load may already have selected another infrastructure, e.g. when the selected one no longer exists.
+    const aasListSources = (): Array<string | null> => [selectedInfrastructureId.value, getAASRegistryURL.value, getAASRepoURL.value]
+    const previousAasListSources = aasListSources()
+
     // Determine which infrastructure to select after reset
     let targetInfraId: string | null = null
 
@@ -601,10 +606,6 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
     // Save the reset state to localStorage
     saveInfrastructuresToStorage()
 
-    // The AAS list reloads by itself when the selection or one of the URLs it watches changes
-    const aasListUrls = (): string[] => [getAASRegistryURL.value, getAASRepoURL.value]
-    const previousAasListUrls = aasListUrls()
-
     // Update URL refs from selected infrastructure
     const selectedInfra = getSelectedInfrastructure.value
     if (selectedInfra) {
@@ -617,8 +618,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       CompanyLookupURL.value = selectedInfra.components.CompanyLookup.url
     }
 
-    const aasListReloadsItself = targetInfraId !== previousSelectedId
-      || aasListUrls().some((url, index) => url !== previousAasListUrls[index])
+    const aasListReloadsItself = aasListSources().some((source, index) => source !== previousAasListSources[index])
 
     // Clear AAS list and treeview. Reload the list only if it doesn't by itself, a second load would request it twice.
     navigationStore.dispatchClearAASList()
