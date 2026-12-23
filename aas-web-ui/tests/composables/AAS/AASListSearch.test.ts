@@ -129,4 +129,21 @@ describe('useAASListSearch', () => {
 
     expect(invalidate).toHaveBeenCalledOnce()
   })
+
+  it('stops the pending scroll to the selected AAS on unmount', async () => {
+    const { list, selectedAas, wrapper } = setup()
+    await list.loadFirstPage()
+    vi.useFakeTimers()
+    try {
+      // No virtual scroll is rendered, so the scroll waits for it
+      selectedAas.value = list.aasList.value[0]
+      await nextTick()
+      expect(vi.getTimerCount()).toBe(1)
+
+      wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

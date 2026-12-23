@@ -323,7 +323,6 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     unbindVirtualScrollListener,
     invalidatePaginationGeneration,
     preprocessListItem,
-    applyCurrentFilter,
     resetList,
     loadFirstPage,
     executeSearchExpression,
