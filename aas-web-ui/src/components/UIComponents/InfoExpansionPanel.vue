@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
       tile
       value="panel"
     >
-      <v-expansion-panel-title class="px-2">
+      <v-expansion-panel-title class="px-2 py-2">
         <v-icon v-if="icon" class="mr-2" :icon="icon" size="small" />
 
         <span :class="small ? 'text-body-small' : 'text-title-small'">
@@ -63,5 +63,12 @@ SPDX-License-Identifier: MIT
         padding-right: 8px !important;
         padding-top: 0px !important;
         padding-bottom: 12px !important;
+    }
+
+    /* Mouse users get denser headers; touch keeps the 48px tap target */
+    @media (pointer: fine) {
+        .v-expansion-panel-title {
+            min-height: 40px;
+        }
     }
 </style>
