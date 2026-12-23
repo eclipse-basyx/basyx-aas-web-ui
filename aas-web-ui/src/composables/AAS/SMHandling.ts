@@ -320,7 +320,7 @@ export function useSMHandling () {
 
   /**
    * Recursively calculates and sets data of SubmodelElements (SMEs) within a given Submodel (SM) or SubmodelElement (SME).
-   * The function modifies the SM/SME object by:
+   * The function returns a copy of the SM/SME object, leaving the passed object and its children unchanged, with:
    * - Assigning a unique `id` property to all SME objects using `generateUUID()`.
    * - Assigning `path` to the SM/SME object.
    * - Assigning `timestamp` to the SM/SME object.
@@ -333,13 +333,13 @@ export function useSMHandling () {
    * - For **SubmodelElementList**, it uses array index notation (`[index]`).
    * - For **Entity**, it processes `statements` similarly.
    *
-   * @param {any} smOrSme - The Submodel or SubmodelElement object to process, which will have its `path` set and potentially modified.
+   * @param {any} smOrSme - The Submodel or SubmodelElement object to process. It is not modified.
    * @param {string} path - The base path string.
    * @param {boolean} withConceptDescriptions - Flag to specify if `conceptDescriptions` property array should be set with fetched CDs
    * @param {string} timestamp - The timestamp
    * @param {string} [cdEndpoint] - Optional Concept Description repository endpoint URL
    * @param {Map<string, Promise<any>>} [cdCache] - CD cache shared by the recursive calls of one walk
-   * @returns {Promise<any>} A promise that resolves with the modified SM/SME object.
+   * @returns {Promise<any>} A promise that resolves with the processed copy of the SM/SME object.
    */
   async function setData (
     smOrSme: any,
@@ -358,6 +358,9 @@ export function useSMHandling () {
     if (!path || path.trim() === '') {
       return failResponse
     }
+
+    // Copy, so views sharing the children of the selected node don't get Concept Descriptions they didn't load
+    smOrSme = { ...smOrSme }
 
     if (smOrSme.modelType !== 'Submodel') {
       smOrSme.id = generateUUID()
@@ -385,7 +388,7 @@ export function useSMHandling () {
       && smOrSme.submodelElements.length > 0
     ) {
       // Submodel
-      await Promise.all(
+      smOrSme.submodelElements = await Promise.all(
         smOrSme.submodelElements.map((sme: any) => setChildData(sme, path + '/submodel-elements/' + sme.idShort)),
       )
     } else if (
@@ -397,13 +400,13 @@ export function useSMHandling () {
       switch (smOrSme.modelType) {
         case 'SubmodelElementCollection': {
           // SubmodelElementCollection
-          await Promise.all(smOrSme.value.map((element: any) => setChildData(element, path + '.' + element.idShort)))
+          smOrSme.value = await Promise.all(smOrSme.value.map((element: any) => setChildData(element, path + '.' + element.idShort)))
           break
         }
 
         case 'SubmodelElementList': {
           // SubmodelElementList
-          await Promise.all(
+          smOrSme.value = await Promise.all(
             smOrSme.value.map((element: any, index: number) =>
               setChildData(element, path + encodeURIComponent('[') + index + encodeURIComponent(']')),
             ),
@@ -418,7 +421,7 @@ export function useSMHandling () {
       && smOrSme.statements.length > 0
     ) {
       // Entitiy
-      await Promise.all(smOrSme.statements.map((element: any) => setChildData(element, path + '.' + element.idShort)))
+      smOrSme.statements = await Promise.all(smOrSme.statements.map((element: any) => setChildData(element, path + '.' + element.idShort)))
     }
 
     return smOrSme
