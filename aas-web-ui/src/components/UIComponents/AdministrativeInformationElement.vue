@@ -70,7 +70,7 @@ SPDX-License-Identifier: MIT
             <template v-if="administrativeInformationObject?.version">
               <span class="mr-2">{{ 'Version:' }}</span>
 
-              <v-chip border class="mr-5" label size="x-small">{{
+              <v-chip border class="mr-5 opacity-60" label size="x-small">{{
                 administrativeInformationObject.version
               }}</v-chip>
             </template>
@@ -78,7 +78,7 @@ SPDX-License-Identifier: MIT
             <template v-if="administrativeInformationObject?.revision">
               <span class="mr-2">{{ 'Revision:' }}</span>
 
-              <v-chip border class="mr-5" label size="x-small">{{
+              <v-chip border class="mr-5 opacity-60" label size="x-small">{{
                 administrativeInformationObject.revision
               }}</v-chip>
             </template>
