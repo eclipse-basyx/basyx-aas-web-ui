@@ -184,13 +184,12 @@ describe('Company Lookup details', () => {
     ])
   })
 
-  it('shows the company in the identification header', () => {
+  it('shows the company name, not the display name, in the identification header', () => {
     const identification = mountCompanyDetail().findComponent(IdentificationElement)
 
     expect(identification.props('identificationObject')).toEqual({
       id: 'example.com',
       idShort: 'Example',
-      displayName: [{ language: 'en', text: 'Example Company Group' }],
     })
     expect(identification.props('defaultName')).toBe('Example Company')
     expect(identification.props('identificationTitle')).toBe('detail.fields.domain')

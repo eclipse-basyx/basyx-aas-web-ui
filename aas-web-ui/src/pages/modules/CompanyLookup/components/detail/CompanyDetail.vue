@@ -162,7 +162,6 @@ SPDX-License-Identifier: MIT
   const identification = computed(() => ({
     id: company.value?.domain,
     idShort: company.value?.idShort,
-    displayName: company.value?.displayName,
   }))
 
   watch(
