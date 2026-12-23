@@ -37,7 +37,7 @@ SPDX-License-Identifier: MIT
           <template v-if="identificationObject.modelType !== 'ConceptDescription'">
             <v-list-item-title>
               <div class="text-primary text-body-large">
-                {{ nameToDisplay(identificationObject) }}
+                {{ nameToDisplay(identificationObject, 'en', defaultName) }}
               </div>
             </v-list-item-title>
             <!-- modelType -->
@@ -153,6 +153,10 @@ SPDX-License-Identifier: MIT
     idShortTitle: {
       type: String,
       default: 'ID short',
+    },
+    defaultName: {
+      type: String,
+      default: '',
     },
   })
 

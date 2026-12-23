@@ -5,6 +5,8 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
+import DisplayNameElement from '@/components/UIComponents/DisplayNameElement.vue'
+import IdentificationElement from '@/components/UIComponents/IdentificationElement.vue'
 import CompaniesList from '@/pages/modules/CompanyLookup/components/CompaniesList.vue'
 import CompanyLookupConfigurator from '@/pages/modules/CompanyLookup/components/CompanyLookupConfigurator.vue'
 import CompanyLookupLayout from '@/pages/modules/CompanyLookup/components/CompanyLookupLayout.vue'
@@ -52,6 +54,10 @@ vi.mock('@/composables/Client/CompanyLookup/queries/useGetCompany', () => ({
       domain: 'example.com',
       idShort: 'Example',
       name: 'Example Company',
+      displayName: [{ language: 'en', text: 'Example Company Group' }],
+      description: [{ language: 'en', text: 'Example company description' }],
+      nameOptions: ['Example'],
+      administration: { version: '1', revision: '0' },
     }),
     isLoading: ref(false),
   }),
@@ -143,5 +149,62 @@ describe('Company Lookup details-only mode', () => {
 
     expect(buttons).toHaveLength(1)
     expect(buttons[0].attributes('icon')).toBe('mdi-menu')
+  })
+})
+
+describe('Company Lookup details', () => {
+  function mountCompanyDetail () {
+    mockState.query = {
+      id: 'example.com',
+      view: 'details',
+    }
+
+    return mount(CompanyDetail, {
+      shallow: true,
+      global: {
+        stubs: {
+          VCard: PassthroughStub,
+          VCardTitle: PassthroughStub,
+          VList: PassthroughStub,
+          VListItem: PassthroughStub,
+        },
+      },
+    })
+  }
+
+  it('shows the display name in the collapsible display name block', () => {
+    const wrapper = mountCompanyDetail()
+
+    expect(wrapper.findComponent(DisplayNameElement).props('displayNameArray')).toEqual([
+      { language: 'en', text: 'Example Company Group' },
+    ])
+  })
+
+  it('shows the company in the identification header', () => {
+    const identification = mountCompanyDetail().findComponent(IdentificationElement)
+
+    expect(identification.props('identificationObject')).toEqual({
+      id: 'example.com',
+      idShort: 'Example',
+      displayName: [{ language: 'en', text: 'Example Company Group' }],
+    })
+    expect(identification.props('defaultName')).toBe('Example Company')
+    expect(identification.props('identificationTitle')).toBe('detail.fields.domain')
+    expect(identification.props('idShortTitle')).toBe('detail.fields.idShort')
+    expect(identification.props('vChipContent')).toBe('detail.fallbackName')
+  })
+
+  it('shows the shared blocks in the order of the submodel element view', () => {
+    const html = mountCompanyDetail().html()
+    const order = [
+      'identification-element-stub',
+      'administrative-information-element-stub',
+      'display-name-element-stub',
+      'description-element-stub',
+      'company-property-stub',
+    ].map(tag => html.indexOf('<' + tag))
+
+    expect(order.every(index => index >= 0)).toBe(true)
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
   })
 })

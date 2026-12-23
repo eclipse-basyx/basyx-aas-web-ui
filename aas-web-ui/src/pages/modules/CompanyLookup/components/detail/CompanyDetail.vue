@@ -41,49 +41,64 @@ SPDX-License-Identifier: MIT
 
     <div class="flex-grow-1 overflow-y-auto py-2 px-2">
       <template v-if="view === VIEW.DETAILS">
-        <v-card variant="elevated">
-          <v-card-text class="pb-1">
-            <span class="text-primary text-body-large">{{ company.name ?? t('detail.fallbackName') }}</span>
-          </v-card-text>
+        <v-card>
+          <v-list nav>
+            <IdentificationElement
+              :default-name="company.name ?? t('detail.fallbackName')"
+              :id-short-title="t('detail.fields.idShort')"
+              :identification-object="identification"
+              :identification-title="t('detail.fields.domain')"
+              :v-chip-content="t('detail.fallbackName')"
+            />
 
-          <v-list>
-            <CompanyProperty :title="t('detail.fields.idShort')" :value="company.idShort" />
-            <CompanyProperty :title="t('detail.fields.domain')" :value="company.domain" />
-            <CompanyProperty :title="t('detail.fields.nameOptions')" :value="company.nameOptions" />
-            <CompanyProperty :title="t('detail.fields.assetIdRegexPatterns')" :value="company.assetIdRegexPatterns" />
+            <v-divider v-if="company.administration" class="mt-2" />
 
-            <v-list-item v-if="hasItems(company.displayName)" class="px-0">
-              <DescriptionElement
-                :description-array="company.displayName"
-                :description-title="t('detail.fields.displayName')"
-                multiline
-                :small="false"
-              />
+            <AdministrativeInformationElement
+              v-if="company.administration"
+              :administrative-information-object="company.administration"
+              :administrative-information-title="t('detail.fields.administration')"
+              :small="false"
+            />
 
-              <div class="pt-2 px-4">
-                <v-divider />
-              </div>
-            </v-list-item>
+            <v-divider v-if="hasItems(company.displayName)" class="mt-2" />
 
-            <v-list-item v-if="hasItems(company.description)" class="px-0">
-              <DescriptionElement
-                :description-array="company.description"
-                :description-title="t('detail.fields.description')"
-                multiline
-                :small="false"
-              />
+            <DisplayNameElement
+              v-if="hasItems(company.displayName)"
+              :display-name-array="company.displayName"
+              :display-name-title="t('detail.fields.displayName')"
+              :small="false"
+            />
 
-              <div class="pt-2 px-4">
-                <v-divider />
-              </div>
-            </v-list-item>
+            <v-divider v-if="hasItems(company.description)" class="mt-2" />
 
-            <v-list-item v-if="hasItems(company.endpoints)" class="px-0">
-              <v-list-item-title class="text-title-small px-4">
-                {{ t('detail.fields.endpoints') }}
+            <DescriptionElement
+              v-if="hasItems(company.description)"
+              :description-array="company.description"
+              :description-title="t('detail.fields.description')"
+              multiline
+              :small="false"
+            />
+
+            <v-divider v-if="hasItems(company.nameOptions)" class="mt-2" />
+
+            <CompanyProperty hide-divider :title="t('detail.fields.nameOptions')" :value="company.nameOptions" />
+
+            <v-divider v-if="hasItems(company.assetIdRegexPatterns)" class="mt-2" />
+
+            <CompanyProperty
+              hide-divider
+              :title="t('detail.fields.assetIdRegexPatterns')"
+              :value="company.assetIdRegexPatterns"
+            />
+
+            <v-divider v-if="hasItems(company.endpoints)" class="mt-2" />
+
+            <v-list-item v-if="hasItems(company.endpoints)">
+              <v-list-item-title class="text-title-small">
+                {{ t('detail.fields.endpoints') }}:
               </v-list-item-title>
 
-              <v-row v-for="({interface:inter, protocolInformation}, i) in company.endpoints" :key="inter" class="align-center px-4 ga-0 mt-0">
+              <v-row v-for="({interface:inter, protocolInformation}, i) in company.endpoints" :key="inter" class="align-center ga-0 mt-0">
                 <v-col cols="auto">
                   <v-chip border label size="x-small">{{ protocolInformation.endpointProtocol ?? "—" }}</v-chip>
                 </v-col>
@@ -92,25 +107,7 @@ SPDX-License-Identifier: MIT
                   <CompanyProperty :hide-divider="i === company.endpoints.length-1" :title="inter" :value="protocolInformation.href" />
                 </v-col>
               </v-row>
-
-              <div class="px-4">
-                <v-divider />
-              </div>
-
             </v-list-item>
-
-            <v-list-item v-if="company.administration" class="px-2">
-              <AdministrativeInformationElement
-                :administrative-information-object="company.administration"
-                :administrative-information-title="t('detail.fields.administration')"
-                :small="false"
-              />
-
-              <div class="pt-2 px-2">
-                <v-divider />
-              </div>
-            </v-list-item>
-
           </v-list>
         </v-card>
       </template>
@@ -164,6 +161,12 @@ SPDX-License-Identifier: MIT
   })
 
   const { data: company, isLoading } = useGetCompany(selectedId)
+
+  const identification = computed(() => ({
+    id: company.value?.domain,
+    idShort: company.value?.idShort,
+    displayName: company.value?.displayName,
+  }))
 
   watch(
     [() => route.query.view, () => props.detailsOnly],
