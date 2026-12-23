@@ -69,6 +69,8 @@ const stubs = {
   'JSONPreview': JSONPreviewStub,
 }
 
+const DELIMITER_ERROR = 'Enter a value without ";", which separates the values of the subprotocol body.'
+
 const submodelDescriptor = {
   id: 'urn:sm:1',
   idShort: 'TechnicalData',
@@ -218,6 +220,30 @@ describe('AddDspEndpointDialog.vue', () => {
     }
   })
 
+  it('rejects a ";" in a typed DSP endpoint or asset ID', async () => {
+    const wrapper = mountDialog()
+    await selectInfrastructure(wrapper, 'a')
+
+    await wrapper.get('input[aria-label="DSP Endpoint"]').setValue('https://edc-a.test/dsp;v=2')
+    expect(wrapper.text()).toContain(DELIMITER_ERROR)
+    expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+
+    await wrapper.get('input[aria-label="DSP Endpoint"]').setValue('https://edc-a.test/dsp')
+    await wrapper.get('input[aria-label="Asset ID"]').setValue('urn:asset;v=2')
+    expect(wrapper.text()).toContain(DELIMITER_ERROR)
+    expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(preview(wrapper)).toBeUndefined()
+  })
+
+  it('rejects a preselected asset ID with ";"', async () => {
+    mocks.queryAssets.mockResolvedValue({ success: true, data: [asset('urn:asset;v=2', 'https://repo.test')] })
+    const wrapper = mountDialog()
+    await selectInfrastructure(wrapper, 'a')
+
+    expect(wrapper.text()).toContain(DELIMITER_ERROR)
+    expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+  })
+
   it('ignores a late asset response of a previous infrastructure', async () => {
     let resolveFirst: (value: unknown) => void = () => {}
     mocks.queryAssets
@@ -354,6 +380,14 @@ describe('AddDspEndpointDialog.vue', () => {
         protocolInformation: { ...dsp.protocolInformation, href: `https://dp2.test/api/public/submodels/${base64Encode('urn:sm:1')}` },
       })
       expect(saved.endpoints[2]).toEqual(other)
+    })
+
+    it('disables Save for an asset ID with ";"', async () => {
+      const wrapper = mountEdit()
+      await wrapper.get('input[aria-label="Asset ID"]').setValue('urn:asset;v=2')
+
+      expect(wrapper.text()).toContain(DELIMITER_ERROR)
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
     })
 
     it('flags values equal to another DSP endpoint', async () => {

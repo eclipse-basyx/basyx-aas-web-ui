@@ -71,7 +71,7 @@ SPDX-License-Identifier: MIT
           <v-text-field
             v-model="dspEndpoint"
             density="compact"
-            :error-messages="urlError(dspEndpoint)"
+            :error-messages="urlError(dspEndpoint) || delimiterError(dspEndpoint)"
             hide-details="auto"
             label="DSP Endpoint"
             variant="outlined"
@@ -231,8 +231,9 @@ SPDX-License-Identifier: MIT
   const assetIds = computed(() => assets.value.map(asset => edcResourceId(asset)).filter(id => id !== ''))
 
   const assetError = computed(() => {
-    if (assetsError.value) {
-      return ''
+    const delimiter = delimiterError(assetId.value ?? '')
+    if (delimiter || assetsError.value) {
+      return delimiter
     }
     // Without an infrastructure no assets were queried, the asset ID of the edited endpoint is typed in
     return infrastructureId.value && !assetsLoading.value && assetIds.value.length === 0 ? 'No submodel service asset found in this EDC.' : ''
@@ -243,7 +244,12 @@ SPDX-License-Identifier: MIT
     const dataplane = dataplaneUrl.value.trim()
     const asset = assetId.value?.trim() ?? ''
     // Adding shows the fields only once an infrastructure is chosen, so hidden values never count
-    if ((!isEdit.value && !infrastructureId.value) || !isHttpUrl(dsp) || !isDataplaneUrl(dataplane) || asset === '' || assetsLoading.value) {
+    const invalid = (!isEdit.value && !infrastructureId.value)
+      || !isHttpUrl(dsp) || delimiterError(dsp) !== ''
+      || !isDataplaneUrl(dataplane)
+      || asset === '' || delimiterError(asset) !== ''
+      || assetsLoading.value
+    if (invalid) {
       return null
     }
     const values = { dataplaneUrl: dataplane, submodelId: props.submodelDescriptor.id, assetId: asset, dspEndpoint: dsp }
@@ -356,5 +362,10 @@ SPDX-License-Identifier: MIT
 
   function dataplaneUrlError (value: string): string {
     return urlError(value) || (isDataplaneUrl(value.trim()) ? '' : 'Enter a data plane URL without query or fragment.')
+  }
+
+  // The subprotocol body separates its values with `;` and has no escaping, so the UI and the EDC BFF would cut the value there
+  function delimiterError (value: string): string {
+    return value.includes(';') ? 'Enter a value without ";", which separates the values of the subprotocol body.' : ''
   }
 </script>
