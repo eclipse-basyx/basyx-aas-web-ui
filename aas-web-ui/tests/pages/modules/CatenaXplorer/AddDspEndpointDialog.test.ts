@@ -206,6 +206,18 @@ describe('AddDspEndpointDialog.vue', () => {
     expect(withExisting.text()).toContain('This DSP endpoint already exists.')
   })
 
+  it('rejects a data plane URL with query or fragment', async () => {
+    const wrapper = mountDialog()
+    await selectInfrastructure(wrapper, 'a')
+
+    for (const url of ['https://dp.test/public?tenant=a', 'https://dp.test/public#a']) {
+      await wrapper.get('input[aria-label="Data Plane URL"]').setValue(url)
+      expect(wrapper.text()).toContain('Enter a data plane URL without query or fragment.')
+      expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(preview(wrapper)).toBeUndefined()
+    }
+  })
+
   it('ignores a late asset response of a previous infrastructure', async () => {
     let resolveFirst: (value: unknown) => void = () => {}
     mocks.queryAssets

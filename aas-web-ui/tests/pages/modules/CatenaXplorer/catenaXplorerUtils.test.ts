@@ -25,6 +25,7 @@ import {
   getSubmodelInterface,
   getSubmodelMarkerValues,
   hasDspEndpoint,
+  isDataplaneUrl,
   isHttpUrl,
   normalizeSupplementalSemanticIds,
   parseSubprotocolBody,
@@ -401,6 +402,14 @@ describe('catenaXplorerUtils.ts', () => {
     expect(isHttpUrl('ftp://x')).toBe(false)
     expect(isHttpUrl('')).toBe(false)
     expect(isHttpUrl('https://x.test')).toBe(true)
+  })
+
+  it('rejects a data plane URL with query or fragment', () => {
+    expect(isDataplaneUrl('https://dp.test/public')).toBe(true)
+    expect(isDataplaneUrl('https://dp.test/public?tenant=a')).toBe(false)
+    expect(isDataplaneUrl('https://dp.test/public?')).toBe(false)
+    expect(isDataplaneUrl('https://dp.test/public#a')).toBe(false)
+    expect(isDataplaneUrl('ftp://dp.test/public')).toBe(false)
   })
 
   it('keeps the index of each endpoint in its row', () => {

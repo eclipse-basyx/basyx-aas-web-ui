@@ -80,7 +80,7 @@ SPDX-License-Identifier: MIT
           <v-text-field
             v-model="dataplaneUrl"
             density="compact"
-            :error-messages="urlError(dataplaneUrl)"
+            :error-messages="dataplaneUrlError(dataplaneUrl)"
             hide-details="auto"
             label="Data Plane URL"
             variant="outlined"
@@ -147,6 +147,7 @@ SPDX-License-Identifier: MIT
     getDspEndpointInfo,
     getSubmodelInterface,
     hasDspEndpoint,
+    isDataplaneUrl,
     isHttpUrl,
     pickSubmodelServiceAsset,
     withAddedEndpoint,
@@ -242,7 +243,7 @@ SPDX-License-Identifier: MIT
     const dataplane = dataplaneUrl.value.trim()
     const asset = assetId.value?.trim() ?? ''
     // Adding shows the fields only once an infrastructure is chosen, so hidden values never count
-    if ((!isEdit.value && !infrastructureId.value) || !isHttpUrl(dsp) || !isHttpUrl(dataplane) || asset === '' || assetsLoading.value) {
+    if ((!isEdit.value && !infrastructureId.value) || !isHttpUrl(dsp) || !isDataplaneUrl(dataplane) || asset === '' || assetsLoading.value) {
       return null
     }
     const values = { dataplaneUrl: dataplane, submodelId: props.submodelDescriptor.id, assetId: asset, dspEndpoint: dsp }
@@ -351,5 +352,9 @@ SPDX-License-Identifier: MIT
 
   function urlError (value: string): string {
     return isHttpUrl(value.trim()) ? '' : 'Enter an HTTP or HTTPS URL.'
+  }
+
+  function dataplaneUrlError (value: string): string {
+    return urlError(value) || (isDataplaneUrl(value.trim()) ? '' : 'Enter a data plane URL without query or fragment.')
   }
 </script>

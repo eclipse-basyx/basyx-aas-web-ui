@@ -532,3 +532,8 @@ export function isHttpUrl (value: string): boolean {
     return false
   }
 }
+
+// The href appends `/submodels/<id>` to the data plane URL, which would end up in a query or fragment
+export function isDataplaneUrl (value: string): boolean {
+  return isHttpUrl(value) && !/[?#]/.test(value)
+}
