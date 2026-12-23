@@ -142,19 +142,28 @@ const semanticIdObject = { type: 'ExternalReference', keys: [{ type: 'GlobalRefe
 const descriptionArray = [{ language: 'en', text: 'Example description' }]
 
 describe.each([
-  ['SemanticId.vue', SemanticId, { semanticIdObject, semanticTitle: 'Semantic ID' }, 'Semantic ID', 'https://example.com/ids/cd/Semantic'],
-  ['DescriptionElement.vue', DescriptionElement, { descriptionArray, descriptionTitle: 'Description' }, 'Description', 'Example description'],
-])('%s', (_name, component, props, title, content) => {
-  it('renders an open panel when collapsible', async () => {
+  ['SemanticId.vue', SemanticId, { semanticIdObject, semanticTitle: 'Semantic ID' }, 'Semantic ID', 'https://example.com/ids/cd/Semantic', false],
+  ['DescriptionElement.vue', DescriptionElement, { descriptionArray, descriptionTitle: 'Description' }, 'Description', 'Example description', true],
+])('%s', (_name, component, props, title, content, expanded) => {
+  it(`renders ${expanded ? 'an open' : 'a collapsed'} panel when collapsible`, async () => {
     const wrapper = mountWithVuetify(component, { props: { ...props, collapsible: true } })
 
     expect(wrapper.find('.v-expansion-panel-title').text()).toBe(title)
-    expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(true)
-    expect(wrapper.text()).toContain(content)
+    expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(expanded)
 
     await wrapper.find('.v-expansion-panel-title').trigger('click')
 
-    expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(false)
+    expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(!expanded)
+  })
+
+  it('shows its content in the open panel', async () => {
+    const wrapper = mountWithVuetify(component, { props: { ...props, collapsible: true } })
+
+    if (!expanded) {
+      await wrapper.find('.v-expansion-panel-title').trigger('click')
+    }
+
+    expect(wrapper.text()).toContain(content)
   })
 
   it('renders no panel by default', () => {

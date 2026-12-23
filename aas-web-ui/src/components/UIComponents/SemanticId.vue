@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <component
       :is="collapsible ? InfoExpansionPanel : 'div'"
       v-if="semanticIdObject && Object.keys(semanticIdObject).length > 0"
-      v-bind="collapsible ? { backgroundColor, expanded: true, small, title: semanticTitle } : {}"
+      v-bind="collapsible ? { backgroundColor, small, title: semanticTitle } : {}"
     >
       <v-list-item
         :class="!collapsible && semanticTitle && semanticTitle.trim().length > 0 && !small ? '' : 'pa-0'"
