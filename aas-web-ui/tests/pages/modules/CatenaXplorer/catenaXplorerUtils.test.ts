@@ -398,6 +398,14 @@ describe('catenaXplorerUtils.ts', () => {
     expect(pickSubmodelServiceAsset([], 'https://sm.test')).toBeUndefined()
   })
 
+  it('prefers the asset at the repository root over one at its /submodels path', () => {
+    const submodels = { dataAddress: { baseUrl: 'https://repo.test/submodels' } }
+    const root = { dataAddress: { baseUrl: 'https://repo.test' } }
+
+    expect(pickSubmodelServiceAsset([submodels, root], 'https://repo.test/submodels')).toBe(root)
+    expect(pickSubmodelServiceAsset([submodels, root], 'https://repo.test')).toBe(root)
+  })
+
   it('recognises HTTP URLs', () => {
     expect(isHttpUrl('ftp://x')).toBe(false)
     expect(isHttpUrl('')).toBe(false)

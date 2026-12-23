@@ -518,10 +518,10 @@ export function getAssetBaseUrl (asset: unknown): string {
 }
 
 export function pickSubmodelServiceAsset (assets: any[], submodelRepoUrl: string): any | undefined {
-  const normalize = (url: string): string => stripLastSegmentOf(normalizeEndpointUrl(url), '/submodels')
-  const wanted = normalize(submodelRepoUrl)
+  // The href appends `/submodels/<id>`, so the asset has to point at the repository root, not at its `/submodels` path
+  const root = stripLastSegmentOf(normalizeEndpointUrl(submodelRepoUrl), '/submodels')
 
-  return assets.find(asset => normalize(getAssetBaseUrl(asset)) === wanted) ?? assets[0]
+  return assets.find(asset => normalizeEndpointUrl(getAssetBaseUrl(asset)) === root) ?? assets[0]
 }
 
 export function isHttpUrl (value: string): boolean {
