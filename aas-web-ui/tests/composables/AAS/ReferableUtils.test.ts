@@ -9,7 +9,7 @@ import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
 const pinia = createPinia()
 setActivePinia(pinia) // Activate Pinia for the test environment
 
-const { checkIdShort, descriptionToDisplay, nameToDisplay, referableMatchesSearch } = useReferableUtils()
+const { checkIdShort, descriptionToDisplay, nameToDisplay, referableMatchesSearch, uniqueNameToDisplay } = useReferableUtils()
 
 describe('ReferableUtils.ts; Tests for \'nameToDisplay()\'', () => {
   // Define test data for nameToDisplay()
@@ -322,6 +322,58 @@ describe('ReferableUtils.ts; Tests for \'nameToDisplay()\'', () => {
       defaultNameToDisplay: 'fooBarDefaultNameToDisplay',
       result: 'fooBarDisplayName',
     },
+    {
+      testId: 'b5a3f6e2-7c1d-4e8a-9f0b-2d4c6e8a1b3f',
+      referable: {
+        idShort: 'fooBarIdShort',
+        conceptDescriptions: [
+          {
+            embeddedDataSpecifications: [
+              { dataSpecificationContent: { preferredName: [{ language: 'de', text: 'fooBarPreferredNameDe' }] } },
+            ],
+          },
+          {
+            embeddedDataSpecifications: [
+              { dataSpecificationContent: { unit: 'mm' } },
+              { dataSpecificationContent: { preferredName: [{ language: 'en', text: 'fooBarPreferredName' }] } },
+            ],
+          },
+        ],
+      },
+      defaultNameToDisplay: 'fooBarDefaultNameToDisplay',
+      result: 'fooBarPreferredName',
+    },
+    {
+      testId: 'd8e1c4a7-3b6f-4a2d-8c9e-5f7a1b3d6e0c',
+      referable: {
+        idShort: 'fooBarIdShort',
+        displayName: [{ language: 'en', text: 'fooBarDisplayName' }],
+        conceptDescriptions: [
+          {
+            embeddedDataSpecifications: [
+              { dataSpecificationContent: { preferredName: [{ language: 'en', text: 'fooBarPreferredName' }] } },
+            ],
+          },
+        ],
+      },
+      defaultNameToDisplay: '',
+      result: 'fooBarDisplayName',
+    },
+    {
+      testId: 'e2f7a9c3-5d1b-4f6e-a8c0-9b3d7e1f5a2c',
+      referable: {
+        idShort: 'fooBarIdShort',
+        conceptDescriptions: [
+          {
+            embeddedDataSpecifications: [
+              { dataSpecificationContent: { preferredName: [{ language: 'de', text: 'fooBarPreferredNameDe' }] } },
+            ],
+          },
+        ],
+      },
+      defaultNameToDisplay: '',
+      result: 'fooBarIdShort',
+    },
   ]
 
   // Tests for nameToDisplay()
@@ -336,6 +388,48 @@ describe('ReferableUtils.ts; Tests for \'nameToDisplay()\'', () => {
       expect(nameToDisplay(referable, 'en', defaultNameToDisplay)).toStrictEqual(result)
     })
   }
+})
+
+describe('ReferableUtils.ts; Tests for \'uniqueNameToDisplay()\'', () => {
+  const temperatureConceptDescription = {
+    embeddedDataSpecifications: [
+      { dataSpecificationContent: { preferredName: [{ language: 'en', text: 'Temperature' }] } },
+    ],
+  }
+  const inletTemperature = { idShort: 'InletTemperature', conceptDescriptions: [temperatureConceptDescription] }
+  const outletTemperature = { idShort: 'OutletTemperature', conceptDescriptions: [temperatureConceptDescription] }
+  const temperature = { idShort: 'Temperature' }
+  const pressure = { idShort: 'Pressure' }
+  const siblings = [inletTemperature, outletTemperature, temperature, pressure]
+
+  it('appends the idShort to a name shared with a sibling', () => {
+    expect(uniqueNameToDisplay(inletTemperature, siblings)).toStrictEqual('Temperature (InletTemperature)')
+    expect(uniqueNameToDisplay(outletTemperature, siblings)).toStrictEqual('Temperature (OutletTemperature)')
+  })
+
+  it('does not append the idShort when the name equals it', () => {
+    expect(uniqueNameToDisplay(temperature, siblings)).toStrictEqual('Temperature')
+  })
+
+  it('puts the index in front of the name when there is no idShort', () => {
+    const listItems = [
+      { conceptDescriptions: [temperatureConceptDescription] },
+      { conceptDescriptions: [temperatureConceptDescription] },
+    ]
+    const singleListItem = { conceptDescriptions: [temperatureConceptDescription] }
+    const emptyListItem = {}
+    const unnamedCollection = { modelType: 'SubmodelElementCollection' }
+
+    expect(uniqueNameToDisplay(listItems[1], listItems)).toStrictEqual('[1] Temperature')
+    expect(uniqueNameToDisplay(singleListItem, [singleListItem])).toStrictEqual('[0] Temperature')
+    expect(uniqueNameToDisplay(emptyListItem, [emptyListItem])).toStrictEqual('[0]')
+    expect(uniqueNameToDisplay(unnamedCollection, [unnamedCollection])).toStrictEqual('[0] SubmodelElementCollection')
+  })
+
+  it('returns a unique name unchanged', () => {
+    expect(uniqueNameToDisplay(pressure, siblings)).toStrictEqual('Pressure')
+    expect(uniqueNameToDisplay(inletTemperature, [inletTemperature, pressure])).toStrictEqual('Temperature')
+  })
 })
 
 describe('ReferableUtils.ts; Tests for \'descriptionToDisplay()\'', () => {

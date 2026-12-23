@@ -48,7 +48,7 @@ SPDX-License-Identifier: MIT
                   >
                     <td>
                       <div class="text-subtitleText text-body-small">
-                        <span>{{ nameToDisplay(generalProperty) }}</span>
+                        <span>{{ uniqueNameToDisplay(generalProperty, generalInformationProperties) }}</span>
                         <DescriptionTooltip :description-array="generalProperty?.description" />
                       </div>
                     </td>
@@ -165,7 +165,7 @@ SPDX-License-Identifier: MIT
                       :key="classificationProperty.idShort"
                     >
                       <div class="text-body-small">
-                        <span>{{ nameToDisplay(classificationProperty) }}</span>
+                        <span>{{ uniqueNameToDisplay(classificationProperty, productClassifications[0].value) }}</span>
 
                         <DescriptionTooltip
                           :description-array="classificationProperty?.description"
@@ -321,7 +321,7 @@ SPDX-License-Identifier: MIT
                     >
                       <td>
                         <div class="text-subtitleText text-body-small">
-                          <span>{{ nameToDisplay(furtherInfo) }}</span>
+                          <span>{{ uniqueNameToDisplay(furtherInfo, furtherInformation) }}</span>
                           <DescriptionTooltip :description-array="furtherInfo?.description" />
                         </div>
                       </td>
@@ -450,7 +450,7 @@ SPDX-License-Identifier: MIT
 
   // Composables
   const { setData } = useSMHandling()
-  const { nameToDisplay, checkIdShort } = useReferableUtils()
+  const { nameToDisplay, uniqueNameToDisplay, checkIdShort } = useReferableUtils()
   const { hasValue, valueToDisplay } = useSME()
   const { valueBlob } = useSMEFile()
 

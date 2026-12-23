@@ -4,16 +4,34 @@
 
 import { useIDUtils } from '@/composables/IDUtils'
 
-function getDisplayNameText (referable: any, language: string): string {
-  if (!referable?.displayName || !Array.isArray(referable.displayName) || referable.displayName.length === 0) {
+function getLangStringText (langStrings: any, language: string): string {
+  if (!Array.isArray(langStrings) || langStrings.length === 0) {
     return ''
   }
 
-  const displayName = referable.displayName.find((item: any) => {
-    return item.language === language && item?.text
+  const langString = langStrings.find((item: any) => {
+    return item?.language === language && item?.text
   })
 
-  return displayName?.text && displayName.text.trim() !== '' ? displayName.text : ''
+  return langString?.text && langString.text.trim() !== '' ? langString.text : ''
+}
+
+// Uses only Concept Descriptions already attached to the Referable, so no request is sent.
+function getCdPreferredNameText (referable: any, language: string): string {
+  if (!Array.isArray(referable?.conceptDescriptions)) {
+    return ''
+  }
+
+  for (const conceptDescription of referable.conceptDescriptions) {
+    for (const embeddedDataSpecification of conceptDescription?.embeddedDataSpecifications ?? []) {
+      const preferredNameText = getLangStringText(embeddedDataSpecification?.dataSpecificationContent?.preferredName, language)
+      if (preferredNameText !== '') {
+        return preferredNameText
+      }
+    }
+  }
+
+  return ''
 }
 
 function shouldHideIdDisplay (referable: any, uuidV4Regex: RegExp): boolean {
@@ -34,10 +52,11 @@ export function useReferableUtils () {
    *
    * The function follows these steps to determine the display name:
    * 1. If a `displayName` entry with the specified language is found, it returns its text.
-   * 2. If `defaultNameToDisplay` is provided and not an empty string, it returns this value.
-   * 3. If `idShort` is available and not an empty string, it returns `idShort`.
-   * 4. If `id` is available and not an empty string, it returns `id`.
-   * 5. If none of the above conditions are met, it returns an empty string.
+   * 2. If a `preferredName` entry with the specified language is found in the Concept Descriptions already attached to the Referable (`conceptDescriptions`), it returns its text.
+   * 3. If `defaultNameToDisplay` is provided and not an empty string, it returns this value.
+   * 4. If `idShort` is available and not an empty string, it returns `idShort`.
+   * 5. If `id` is available and not an empty string, it returns `id`.
+   * 6. If none of the above conditions are met, it returns an empty string.
    *
    * @param {Object} referable - The Referable object to extract the display name from.
    * @param {string} [language='en'] - The language code for the desired display name text. Defaults to 'en'.
@@ -51,9 +70,14 @@ export function useReferableUtils () {
       return fallbackName
     }
 
-    const displayNameText = getDisplayNameText(referable, language)
+    const displayNameText = getLangStringText(referable.displayName, language)
     if (displayNameText !== '') {
       return displayNameText
+    }
+
+    const preferredNameText = getCdPreferredNameText(referable, language)
+    if (preferredNameText !== '') {
+      return preferredNameText
     }
 
     if (defaultNameToDisplay.trim() !== '') {
@@ -75,6 +99,37 @@ export function useReferableUtils () {
     }
 
     return fallbackName
+  }
+
+  /**
+   * Returns the display name of a Referable that is unique among its siblings.
+   *
+   * An element without `idShort`, e.g. the child of a SubmodelElementList, gets its index in front,
+   * as in the tree, e.g. `[0] Temperature`, or `[0] SubmodelElementCollection` without a name.
+   * Other siblings may get the same name, e.g. from the `preferredName` of a shared Concept Description.
+   * Then the `idShort` is appended in parentheses, e.g. `Temperature (InletTemperature)`,
+   * unless the name already equals the `idShort`. A unique name is returned unchanged.
+   *
+   * @param {Object} referable - The Referable object to extract the display name from.
+   * @param {Array} siblings - The Referables shown in the same group, the Referable included.
+   * @param {string} [language='en'] - The language code for the desired display name text. Defaults to 'en'.
+   * @returns {string} The display name, with the index in front if there is no `idShort`, or extended by the `idShort` if another sibling has the same name.
+   */
+  function uniqueNameToDisplay (referable: any, siblings: Array<any>, language = 'en'): string {
+    const name = nameToDisplay(referable, language)
+    const index = siblings.indexOf(referable)
+
+    if (!referable?.idShort && index !== -1) {
+      return `[${index}] ${name || referable?.modelType || ''}`.trim()
+    }
+
+    const isDuplicate = siblings.some(sibling => sibling !== referable && nameToDisplay(sibling, language) === name)
+
+    if (isDuplicate && referable?.idShort && referable.idShort !== name) {
+      return `${name} (${referable.idShort})`
+    }
+
+    return name
   }
 
   /**
@@ -280,6 +335,7 @@ export function useReferableUtils () {
 
   return {
     nameToDisplay,
+    uniqueNameToDisplay,
     descriptionToDisplay,
     referableMatchesSearch,
     checkIdShort,

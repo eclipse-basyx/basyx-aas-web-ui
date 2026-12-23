@@ -77,6 +77,17 @@ describe('SMHandling concept description requests', () => {
     expect(entity.statements[0].conceptDescriptions).toMatchObject([{ id: 'cd-a' }])
   })
 
+  it('setData leaves the passed object and its children unchanged', async () => {
+    const { useSMHandling } = await import('@/composables/AAS/SMHandling')
+    const submodel = largeSubmodel()
+    const unchanged = largeSubmodel()
+
+    const result = await useSMHandling().setData(submodel, '/submodels/large', true)
+
+    expect(submodel).toStrictEqual(unchanged)
+    expect(result.submodelElements[0].value[0].conceptDescriptions).toMatchObject([{ id: 'cd-a' }])
+  })
+
   it('does not share the CD cache between separate walks', async () => {
     const { useSMHandling } = await import('@/composables/AAS/SMHandling')
     const { setData } = useSMHandling()

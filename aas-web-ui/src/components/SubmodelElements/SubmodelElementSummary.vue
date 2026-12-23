@@ -30,11 +30,13 @@ SPDX-License-Identifier: MIT
 
   const props = defineProps<{
     element: any
+    // Elements shown in the same group, to tell apart elements with the same name
+    siblings?: any[]
   }>()
 
-  const { nameToDisplay } = useReferableUtils()
+  const { uniqueNameToDisplay } = useReferableUtils()
 
-  const displayName = computed(() => nameToDisplay(props.element))
+  const displayName = computed(() => uniqueNameToDisplay(props.element, props.siblings ?? []))
   const childCount = computed<number | null>(() => {
     if (['SubmodelElementCollection', 'SubmodelElementList'].includes(props.element?.modelType)) {
       return props.element?.value?.length ?? 0
