@@ -311,6 +311,16 @@ describe('SubmodelDescriptorPanels.vue', () => {
     expect(remove.attributes('aria-label')).toBe(`Delete DSP Endpoint ${href}`)
   })
 
+  it('disables Delete for the last endpoint and says why', () => {
+    const only = createWrapper({ editable: true })
+    expect(only.find<HTMLButtonElement>('[data-testid="delete-dsp-endpoint"]').element.disabled).toBe(true)
+    expect(only.text()).toContain('A Submodel descriptor needs at least one endpoint.')
+
+    const mixed = createWrapper({ editable: true, descriptors: [mixedDescriptor] })
+    expect(mixed.find<HTMLButtonElement>('[data-testid="delete-dsp-endpoint"]').element.disabled).toBe(false)
+    expect(mixed.text()).not.toContain('A Submodel descriptor needs at least one endpoint.')
+  })
+
   it('shows Add DSP Endpoint without endpoints', () => {
     expect(createWrapper({ editable: true, descriptors: [{ ...submodelDescriptor, endpoints: [] }] }).find('[data-testid="add-dsp-endpoint"]').exists())
       .toBe(true)

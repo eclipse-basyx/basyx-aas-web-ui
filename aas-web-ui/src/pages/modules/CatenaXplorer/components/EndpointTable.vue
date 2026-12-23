@@ -64,16 +64,23 @@ SPDX-License-Identifier: MIT
                 Edit DSP Endpoint
               </v-btn>
 
-              <v-btn
-                :aria-label="`Delete DSP Endpoint ${endpoint.href}`"
-                data-testid="delete-dsp-endpoint"
-                prepend-icon="mdi-delete-outline"
-                size="small"
-                variant="tonal"
-                @click="emit('delete', endpoint.index)"
-              >
-                Delete DSP Endpoint
-              </v-btn>
+              <v-tooltip :disabled="deletable" text="A Submodel descriptor needs at least one endpoint.">
+                <template #activator="{ props: tooltipProps }">
+                  <span v-bind="tooltipProps">
+                    <v-btn
+                      :aria-label="`Delete DSP Endpoint ${endpoint.href}`"
+                      data-testid="delete-dsp-endpoint"
+                      :disabled="!deletable"
+                      prepend-icon="mdi-delete-outline"
+                      size="small"
+                      variant="tonal"
+                      @click="emit('delete', endpoint.index)"
+                    >
+                      Delete DSP Endpoint
+                    </v-btn>
+                  </span>
+                </template>
+              </v-tooltip>
             </div>
 
             <v-tooltip
@@ -114,6 +121,8 @@ SPDX-License-Identifier: MIT
     loadable?: boolean
     openable?: boolean
     editable?: boolean
+    // False for the last endpoint of a Submodel descriptor, which the AAS API requires
+    deletable?: boolean
     loadingEndpointKey?: string
     busy?: boolean
   }>(), {
@@ -121,6 +130,7 @@ SPDX-License-Identifier: MIT
     loadable: false,
     openable: false,
     editable: false,
+    deletable: true,
     loadingEndpointKey: '',
     busy: false,
   })

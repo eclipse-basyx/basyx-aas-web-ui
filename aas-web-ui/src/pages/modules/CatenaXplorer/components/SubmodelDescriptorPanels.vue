@@ -102,6 +102,7 @@ SPDX-License-Identifier: MIT
           <EndpointTable
             v-else
             :busy="getLoadingEndpointKey(submodelDescriptor) !== '' || (!edcAccessEnabled && openingSubmodel !== null)"
+            :deletable="asArray(submodelDescriptor.endpoints).length > 1"
             :editable="editable && hasId(submodelDescriptor)"
             :endpoints="getEndpointRows(submodelDescriptor.endpoints)"
             :loadable="edcAccessEnabled"

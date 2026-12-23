@@ -216,6 +216,11 @@ const submodelDescriptorWithGap = {
   endpoints: [{ interface: 'SUBMODEL-3.0' }, extendedSubmodelDescriptor.endpoints[1]],
 }
 
+const onlyDspSubmodelDescriptor = {
+  ...extendedSubmodelDescriptor,
+  endpoints: [extendedSubmodelDescriptor.endpoints[1]],
+}
+
 const DescriptorDetailsStub = defineComponent({
   name: 'DescriptorDetails',
   props: {
@@ -229,6 +234,7 @@ const DescriptorDetailsStub = defineComponent({
       <button data-testid="add-dsp" @click="$emit('add-dsp-endpoint', descriptors[0].submodelDescriptors[0])" />
       <button data-testid="edit-dsp" @click="$emit('edit-dsp-endpoint', extended, 1)" />
       <button data-testid="delete-dsp" @click="$emit('delete-dsp-endpoint', withGap, 1)" />
+      <button data-testid="delete-only-dsp" @click="$emit('delete-dsp-endpoint', onlyDsp, 0)" />
       <button data-testid="load-a" @click="$emit('load-edc-submodel', descriptors[0].submodelDescriptors[0], endpointA)" />
       <button data-testid="load-b" @click="$emit('load-edc-submodel', descriptors[0].submodelDescriptors[0], endpointB)" />
       <pre data-testid="edc-state">{{ JSON.stringify(edcSubmodels) }}</pre>
@@ -242,7 +248,7 @@ const DescriptorDetailsStub = defineComponent({
     </div>
   `,
   setup () {
-    return { descriptors, endpointA: dspEndpointA, endpointB: dspEndpointB, extended: extendedSubmodelDescriptor, withGap: submodelDescriptorWithGap }
+    return { descriptors, endpointA: dspEndpointA, endpointB: dspEndpointB, extended: extendedSubmodelDescriptor, withGap: submodelDescriptorWithGap, onlyDsp: onlyDspSubmodelDescriptor }
   },
 })
 
@@ -658,6 +664,18 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
       for (const value of ['TechnicalData', dspEndpointA.href, dspEndpointA.assetId, dspEndpointA.dspEndpoint]) {
         expect(text).toContain(value)
       }
+    })
+
+    it('sends no Submodel descriptor without endpoints', async () => {
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="delete-only-dsp"]').trigger('click')
+      dspDeleteDialog(wrapper).vm.$emit('delete')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('inlineError'))
+        .toBe('Could not delete the last endpoint of a Submodel descriptor.')
     })
 
     it('keeps the delete dialog open on failure', async () => {

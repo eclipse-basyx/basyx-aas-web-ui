@@ -1589,11 +1589,18 @@ SPDX-License-Identifier: MIT
       return
     }
 
+    // The AAS API requires at least one endpoint in a Submodel descriptor
+    const changed = withoutEndpoint(target.submodelDescriptor, target.index)
+    if (changed.endpoints.length === 0) {
+      inlineError.value = 'Could not delete the last endpoint of a Submodel descriptor.'
+      return
+    }
+
     inlineError.value = ''
     isDeletingDspEndpoint.value = true
 
     try {
-      const deleted = await putSubmodelDescriptor(withoutEndpoint(target.submodelDescriptor, target.index))
+      const deleted = await putSubmodelDescriptor(changed)
       if (deleted === null) {
         return
       }
