@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
     <InfoExpansionPanel
       v-if="specificAssetIds && Array.isArray(specificAssetIds) && specificAssetIds.length > 0"
       :background-color="backgroundColor"
+      :count="specificAssetIds.length"
       expanded
       title="Specific Asset IDs"
     >

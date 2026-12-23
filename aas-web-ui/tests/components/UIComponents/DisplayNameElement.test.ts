@@ -42,7 +42,7 @@ describe('DisplayNameElement.vue', () => {
   it('renders the display name panel collapsed by default', () => {
     const wrapper = mountElement({ displayNameArray, displayNameTitle: 'Display Name' })
 
-    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Display Name')
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Display Name (3)')
     expect(wrapper.text()).not.toContain('Temperature sensor')
   })
 

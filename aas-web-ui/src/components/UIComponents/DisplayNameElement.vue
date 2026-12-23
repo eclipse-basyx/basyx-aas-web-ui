@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
     <InfoExpansionPanel
       v-if="displayNameArray && Array.isArray(displayNameArray) && displayNameArray.length > 0"
       :background-color="backgroundColor"
+      :count="displayNameArray.length"
       :small="small"
       :title="displayNameTitle"
     >

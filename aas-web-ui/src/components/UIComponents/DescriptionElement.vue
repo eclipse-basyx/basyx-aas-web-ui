@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <component
       :is="collapsible ? InfoExpansionPanel : 'div'"
       v-if="descriptionArray && Array.isArray(descriptionArray) && descriptionArray.length > 0"
-      v-bind="collapsible ? { backgroundColor, expanded: true, small, title: descriptionTitle } : {}"
+      v-bind="collapsible ? { backgroundColor, count: descriptionArray.length, expanded: true, small, title: descriptionTitle } : {}"
     >
       <v-list-item :class="collapsible ? 'pa-0' : ''" :min-height="collapsible ? 0 : undefined">
         <!-- Description Title -->

@@ -17,7 +17,7 @@ SPDX-License-Identifier: MIT
         <v-icon v-if="icon" class="mr-2" :icon="icon" size="small" />
 
         <span :class="small ? 'text-body-small' : 'text-title-small'">
-          {{ title }}
+          {{ count > 0 ? `${title} (${count})` : title }}
         </span>
       </v-expansion-panel-title>
 
@@ -50,6 +50,10 @@ SPDX-License-Identifier: MIT
     expanded: {
       type: Boolean,
       default: false,
+    },
+    count: {
+      type: Number,
+      default: 0,
     },
   })
 

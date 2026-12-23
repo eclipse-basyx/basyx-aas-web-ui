@@ -13,6 +13,7 @@ SPDX-License-Identifier: MIT
           supplementalSemanticIdsArray.length > 0
       "
       :background-color="backgroundColor"
+      :count="supplementalSemanticIdsArray.length"
       :small="small"
       :title="supplementalSemanticIdsTitle"
     >

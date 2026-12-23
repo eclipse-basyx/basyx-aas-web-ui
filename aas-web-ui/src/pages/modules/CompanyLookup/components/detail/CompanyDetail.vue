@@ -93,7 +93,7 @@ SPDX-License-Identifier: MIT
 
             <v-divider v-if="hasItems(company.endpoints)" class="mt-2" />
 
-            <InfoExpansionPanel v-if="hasItems(company.endpoints)" expanded :title="t('detail.fields.endpoints')">
+            <InfoExpansionPanel v-if="hasItems(company.endpoints)" :count="company.endpoints.length" expanded :title="t('detail.fields.endpoints')">
               <div v-for="({interface:inter, protocolInformation}, i) in company.endpoints" :key="inter">
                 <div class="d-flex align-center pt-2">
                   <v-chip border class="flex-shrink-0 opacity-60 mr-3" label size="x-small">{{ protocolInformation.endpointProtocol ?? "—" }}</v-chip>

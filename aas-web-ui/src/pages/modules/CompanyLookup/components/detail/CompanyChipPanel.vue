@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <InfoExpansionPanel v-if="hasItems(values)" :title="title">
+  <InfoExpansionPanel v-if="hasItems(values)" :count="values?.length" :title="title">
     <div class="d-flex flex-wrap ga-2 pt-2">
       <v-chip
         v-for="item in values"

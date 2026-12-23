@@ -43,7 +43,7 @@ describe('CompanyChipPanel.vue', () => {
   it('starts collapsed with the title in the header', () => {
     const wrapper = mountPanel(['Example', 'Example Inc.'])
 
-    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Name Options')
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Name Options (2)')
     expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(false)
   })
 

@@ -227,5 +227,6 @@ describe('Company Lookup details', () => {
       .find(panel => panel.props('title') === 'detail.fields.endpoints')
 
     expect(endpoints?.props('expanded')).toBe(true)
+    expect(endpoints?.props('count')).toBe(1)
   })
 })

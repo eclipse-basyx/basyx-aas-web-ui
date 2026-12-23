@@ -80,6 +80,12 @@ describe('InfoExpansionPanel.vue', () => {
 
     expect(wrapper.find('.v-expansion-panel-title .v-icon.mr-2').exists()).toBe(false)
   })
+
+  it('appends the count to the title when given', () => {
+    const wrapper = mountWithVuetify(InfoExpansionPanel, { props: { title: 'Some Block', count: 3 } })
+
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Some Block (3)')
+  })
 })
 
 describe('QualifierElement.vue', () => {
@@ -88,7 +94,7 @@ describe('QualifierElement.vue', () => {
   it('renders the qualifier panel collapsed by default', async () => {
     const wrapper = mountWithVuetify(QualifierElement, { props: { qualifierArray, qualifierTitle: 'Qualifiers' } })
 
-    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Qualifiers')
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Qualifiers (1)')
     expect(wrapper.text()).not.toContain('ExampleQualifierType')
 
     await wrapper.find('.v-expansion-panel-title').trigger('click')
@@ -123,7 +129,7 @@ describe('SupplementalSemanticId.vue', () => {
       props: { supplementalSemanticIdsArray, supplementalSemanticIdsTitle: 'Supplemental Semantic ID' },
     })
 
-    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Supplemental Semantic ID')
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Supplemental Semantic ID (1)')
     expect(wrapper.text()).not.toContain('https://example.com/ids/cd/Supplemental')
 
     await wrapper.find('.v-expansion-panel-title').trigger('click')
@@ -142,13 +148,13 @@ const semanticIdObject = { type: 'ExternalReference', keys: [{ type: 'GlobalRefe
 const descriptionArray = [{ language: 'en', text: 'Example description' }]
 
 describe.each([
-  ['SemanticId.vue', SemanticId, { semanticIdObject, semanticTitle: 'Semantic ID' }, 'Semantic ID', 'https://example.com/ids/cd/Semantic', false],
-  ['DescriptionElement.vue', DescriptionElement, { descriptionArray, descriptionTitle: 'Description' }, 'Description', 'Example description', true],
-])('%s', (_name, component, props, title, content, expanded) => {
+  ['SemanticId.vue', SemanticId, { semanticIdObject, semanticTitle: 'Semantic ID' }, 'Semantic ID', 'Semantic ID', 'https://example.com/ids/cd/Semantic', false],
+  ['DescriptionElement.vue', DescriptionElement, { descriptionArray, descriptionTitle: 'Description' }, 'Description', 'Description (1)', 'Example description', true],
+])('%s', (_name, component, props, title, header, content, expanded) => {
   it(`renders ${expanded ? 'an open' : 'a collapsed'} panel when collapsible`, async () => {
     const wrapper = mountWithVuetify(component, { props: { ...props, collapsible: true } })
 
-    expect(wrapper.find('.v-expansion-panel-title').text()).toBe(title)
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe(header)
     expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(expanded)
 
     await wrapper.find('.v-expansion-panel-title').trigger('click')
@@ -181,7 +187,7 @@ describe('SpecificAssetIds.vue', () => {
   it('renders an open specific asset ids panel', () => {
     const wrapper = mountWithVuetify(SpecificAssetIds, { props: { specificAssetIds } })
 
-    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Specific Asset IDs')
+    expect(wrapper.find('.v-expansion-panel-title').text()).toBe('Specific Asset IDs (1)')
     expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(true)
     expect(wrapper.text()).toContain('100120800')
   })
