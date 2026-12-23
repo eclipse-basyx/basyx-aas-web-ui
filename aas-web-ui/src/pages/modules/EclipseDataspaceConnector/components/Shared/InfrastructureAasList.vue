@@ -105,8 +105,26 @@ SPDX-License-Identifier: MIT
       />
 
       <template v-else>
+        <!-- Selected AAS above a divider, stays in place while the list scrolls; its empty scrollbar keeps it as wide as the list items -->
+        <template v-if="pinnedAas">
+          <div class="bg-detailsCard flex-shrink-0 pb-2" :class="{ 'overflow-y-scroll': listHasScrollbar }">
+            <AASListItem
+              :key="pinnedAas.id"
+              :data-aas-id="pinnedAas.id"
+              data-aas-pinned
+              fade-selection
+              :item="pinnedAas"
+              pinned
+              selected
+              @select="selectAas(pinnedAas)"
+            />
+          </div>
+
+          <v-divider />
+        </template>
+
         <v-empty-state
-          v-if="querySearch.activeMode.value && aasList.length === 0"
+          v-if="querySearch.activeMode.value && aasList.length === 0 && !pinnedAas"
           class="text-divider"
           text="No Asset Administration Shells match the active query"
           title="No matching AAS"
@@ -121,48 +139,13 @@ SPDX-License-Identifier: MIT
         >
           <template #default="{ item }">
             <!-- Single AAS -->
-            <v-list-item
+            <AASListItem
               v-if="item && Object.keys(item).length > 0"
-              :active="isSelected(item)"
-              base-color="listItem"
-              :border="isSelected(item) ? 'primary sm' : 'listItem sm'"
-              class="mt-2 mx-2"
-              color="primarySurface"
-              :style="{
-                'border-color': isSelected(item)
-                  ? `${primaryColor} !important`
-                  : `${listItemColor} !important`,
-              }"
-              variant="tonal"
-              @click="selectAas(item)"
-            >
-              <!-- Tooltip with idShort and id -->
-              <v-tooltip activator="parent" transition="slide-x-transition">
-                <!-- AAS ID -->
-                <div v-if="item.id" class="text-body-small">
-                  <span class="font-weight-bold">{{ 'ID: ' }}</span>
-                  {{ item.id }}
-                </div>
-                <!-- AAS idShort -->
-                <div v-if="item.idShort" class="text-body-small">
-                  <span class="font-weight-bold"> {{ 'idShort: ' }}</span>
-                  {{ item.idShort }}
-                </div>
-
-                <v-divider v-if="item.administration?.version" class="my-1" />
-                <!-- AAS administrative information -->
-                <div v-if="item.administration?.version" class="text-body-small">
-                  <span class="font-weight-bold">{{ 'Version: ' }}</span>
-                  {{ versionRevisionToDisplay(item.administration.version, item.administration.revision) }}
-                </div>
-              </v-tooltip>
-
-              <v-list-item-title class="text-primary">
-                {{ nameToDisplay(item) }}
-              </v-list-item-title>
-
-              <v-list-item-subtitle class="text-listItemText">{{ item.id }}</v-list-item-subtitle>
-            </v-list-item>
+              :data-aas-id="item.id"
+              :item="item"
+              :selected="isSelected(item)"
+              @select="selectAas(item)"
+            />
           </template>
         </v-virtual-scroll>
 
@@ -196,14 +179,11 @@ SPDX-License-Identifier: MIT
   import type { AasUnavailableReason } from '@/pages/modules/EclipseDataspaceConnector/components/Shared/SelectAasEmptyState.vue'
   import type { InfrastructureConfig } from '@/types/Infrastructure'
   import type { QueryLanguageQuery, QueryTarget } from '@/types/QueryLanguage'
-  import { useTheme } from 'vuetify'
   import { useAASListSearch } from '@/composables/AAS/AASListSearch'
-  import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useAASRepositoryClient } from '@/composables/Client/AASRepositoryClient'
   import { useQueryLanguageClient } from '@/composables/Client/QueryLanguageClient'
   import { infrastructureLoadFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/InfrastructureLoadFailure'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
-  import { versionRevisionToDisplay } from '@/utils/AAS/SemanticIdUtils'
   import { getActiveComponentUrlForTemplate } from '@/utils/InfrastructureUtils'
   import { supportsQueryProfile } from '@/utils/QueryLanguageUtils'
 
@@ -220,10 +200,6 @@ SPDX-License-Identifier: MIT
   // Composables
   const { fetchAasListPage, fetchAasRepositoryDescription, getAasEndpointById } = useAASRepositoryClient()
   const { queryPage } = useQueryLanguageClient()
-  const { nameToDisplay } = useReferableUtils()
-
-  // Vuetify
-  const theme = useTheme()
 
   const queryTarget: QueryTarget = 'aas-repository' // AAS are always read from the AAS Repository
 
@@ -235,6 +211,8 @@ SPDX-License-Identifier: MIT
     itemHeight,
     virtualScrollRef,
     aasList,
+    pinnedAas,
+    listHasScrollbar,
     allLoadedAas,
     searchValue,
     advancedQueryDialog,
@@ -281,8 +259,6 @@ SPDX-License-Identifier: MIT
   })
 
   // Computed Properties
-  const primaryColor = computed(() => theme.current.value.colors.primary)
-  const listItemColor = computed(() => theme.current.value.colors.listItem)
   const aasRepoUrl = computed(() => props.infrastructure ? getActiveComponentUrlForTemplate(props.infrastructure, 'AASRepo') : '')
   const infrastructureTemplate = computed(() => props.infrastructure?.template ?? 'full')
   // The repository answered without any AAS, not just a search without matches

@@ -6,17 +6,13 @@ import type { UseAASListPaginationOptions } from '@/composables/AAS/AASListPagin
 import type { InfrastructureTemplate } from '@/types/Infrastructure'
 import type { QueryLanguageQuery, QueryPage, QueryTarget } from '@/types/QueryLanguage'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
-import { appendOrMergeSortedAasById, compareAasById, withPinnedItem } from '@/composables/AAS/AASListAccumulation'
+import { appendOrMergeSortedAasById, compareAasById } from '@/composables/AAS/AASListAccumulation'
 import { useAASListPagination } from '@/composables/AAS/AASListPagination'
+import { useAASListSelectionMove } from '@/composables/AAS/AASListSelectionMove'
 import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
 import { useQuerySearch } from '@/composables/QueryLanguage/QuerySearch'
 import { useQuerySearchScroll } from '@/composables/QueryLanguage/QuerySearchScroll'
 import { buildStructuredSearchQuery, createQueryExample, parseQuerySearchExpression } from '@/utils/QueryLanguageUtils'
-
-// Extend the ComponentPublicInstance type to include scrollToIndex
-interface VirtualScrollInstance extends ComponentPublicInstance {
-  scrollToIndex: (index: number) => void
-}
 
 export interface UseAASListSearchOptions {
   fetchPage: UseAASListPaginationOptions<any>['fetchPage'] // Loads a page of the complete AAS list
@@ -26,12 +22,13 @@ export interface UseAASListSearchOptions {
   infrastructureTemplate: MaybeRefOrGetter<InfrastructureTemplate>
   selectedAas: MaybeRefOrGetter<any>
   listItemFields?: (item: any) => Record<string, unknown> // Additional fields of a list item
-  pinnedItem?: (selectedAas: any, loadedItem: any) => any // Pinned for the selected AAS, the selected AAS itself by default
+  pinnedItem?: (selectedAas: any, loadedItem: any) => any // Shown for the selected AAS, the selected AAS itself by default
 }
 
 /**
  * Search, AAS Query Language query and paging of an AAS list, shown in a v-virtual-scroll bound to `virtualScrollRef`.
- * Pins the selected AAS to the top while a filter or query hides it.
+ * Keeps the selected AAS as `pinnedAas` out of `aasList`, also while a filter or query hides it,
+ * so the list shows it in a fixed row above the virtual scroll.
  */
 export function useAASListSearch (options: UseAASListSearchOptions) {
   const itemHeight = 56
@@ -40,15 +37,14 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
 
   const { nameToDisplay, descriptionToDisplay } = useReferableUtils()
 
-  const aasList = ref([] as Array<any>) as Ref<Array<any>> // Currently displayed AAS
+  const aasList = ref([] as Array<any>) as Ref<Array<any>> // Currently displayed AAS, without the selected AAS
+  const pinnedAas = ref<any>() // The selected AAS, shown above the list
   const allLoadedAas = ref([] as Array<any>) as Ref<Array<any>> // All loaded AAS
   const loadedIds = new Set<string>()
   const searchValue = ref('')
   const advancedQueryDialog = ref(false)
   const advancedQueryDraft = ref('')
-  const virtualScrollRef: Ref<VirtualScrollInstance | null> = ref(null)
-  let scrollTimer: ReturnType<typeof setInterval> | undefined
-  let unmounted = false
+  const virtualScrollRef: Ref<ComponentPublicInstance | null> = ref(null)
 
   const {
     hasMorePages,
@@ -108,6 +104,32 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     syncItems: syncQueryItems,
   })
 
+  useAASListSelectionMove(
+    () => (virtualScrollRef.value?.$el as HTMLElement | undefined)?.closest?.('.v-list'),
+    () => toValue(options.selectedAas)?.id,
+  )
+
+  // The fixed row shows an empty scrollbar only while the list shows one, so both keep the same width
+  const listHasScrollbar = ref(false)
+  const scrollbarObserver = typeof ResizeObserver === 'undefined'
+    ? undefined
+    : new ResizeObserver(() => {
+        const container = getVirtualScrollContainer()
+        listHasScrollbar.value = !!container && container.scrollHeight > container.clientHeight
+      })
+  watch(virtualScrollRef, () => {
+    scrollbarObserver?.disconnect()
+    listHasScrollbar.value = false
+    const container = getVirtualScrollContainer()
+    if (container) {
+      scrollbarObserver?.observe(container) // List height
+      if (container.firstElementChild) {
+        scrollbarObserver?.observe(container.firstElementChild, { box: 'border-box' }) // Content height, kept in padding
+      }
+    }
+  }, { flush: 'post' })
+  onScopeDispose(() => scrollbarObserver?.disconnect())
+
   // Computed Properties
   const listLoading = computed(() => isLoadingInitialPage.value)
   const parsedSearch = computed(() => parseQuerySearchExpression(
@@ -121,10 +143,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
   // Watchers
   watch(
     () => toValue(options.selectedAas),
-    () => {
-      applyCurrentFilter()
-      scrollToSelectedAas()
-    },
+    () => applyCurrentFilter(),
     { deep: true },
   )
 
@@ -146,9 +165,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
 
   // Lifecycle Hooks
   onBeforeUnmount(() => {
-    unmounted = true
-    clearInterval(scrollTimer)
-    invalidatePaginationGeneration() // A page that arrives after unmount starts no scroll
+    invalidatePaginationGeneration()
     unbindVirtualScrollListener()
     unbindQueryScrollListener()
     querySearch.invalidate()
@@ -167,12 +184,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
   }
 
   function applyCurrentFilter (): void {
-    if (querySearch.activeMode.value) {
-      aasList.value = withPinnedItem(allLoadedAas.value, pinnedSelectedItem())
-      return
-    }
-
-    const trimmedSearch = searchValue.value.trim().toLowerCase()
+    const trimmedSearch = querySearch.activeMode.value ? '' : searchValue.value.trim().toLowerCase()
     const filteredItems = trimmedSearch === ''
       ? allLoadedAas.value
       : allLoadedAas.value.filter(
@@ -183,7 +195,9 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
             || aas.descLower.includes(trimmedSearch),
         )
 
-    aasList.value = withPinnedItem(filteredItems, pinnedSelectedItem())
+    pinnedAas.value = pinnedSelectedItem()
+    const selectedId = pinnedAas.value?.id
+    aasList.value = selectedId ? filteredItems.filter(aas => aas?.id !== selectedId) : filteredItems
   }
 
   function pinnedSelectedItem (): any | undefined {
@@ -199,13 +213,14 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
   // Empties the list; with enablePagination false, no page is loaded on scroll until the next loadFirstPage
   function resetList (enablePagination = true): void {
     aasList.value = []
+    pinnedAas.value = undefined
     allLoadedAas.value = []
     loadedIds.clear()
     resetPaginationState(enablePagination)
   }
 
   async function loadFirstPage (): Promise<void> {
-    await initializePagination(scrollToSelectedAas)
+    await initializePagination()
   }
 
   // Filters the loaded AAS, or runs the search as query if the server supports the AAS Query Language
@@ -213,7 +228,6 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     if (!toValue(options.queryAvailable)) {
       searchValue.value = expression
       applyCurrentFilter()
-      scrollToSelectedAas()
       return true
     }
 
@@ -289,27 +303,12 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     return !!selectedId && selectedId === aas?.id
   }
 
-  function scrollToSelectedAas (): void {
-    clearInterval(scrollTimer)
-    const index = aasList.value.findIndex(aas => isSelected(aas))
-    if (unmounted || index === -1) { // After unmount, the virtual scroll never renders again
-      return
-    }
-
-    // The virtual scroll renders its items only after the list has loaded
-    scrollTimer = setInterval(() => {
-      const virtualScroll = virtualScrollRef.value
-      if (virtualScroll && virtualScroll.$el.querySelector('.v-virtual-scroll__container')?.children.length > 0) {
-        virtualScroll.scrollToIndex(index)
-        clearInterval(scrollTimer)
-      }
-    }, 50)
-  }
-
   return {
     itemHeight,
     virtualScrollRef,
     aasList,
+    pinnedAas,
+    listHasScrollbar,
     allLoadedAas,
     searchValue,
     advancedQueryDialog,
@@ -335,6 +334,5 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     resetAdvancedQueryDraft,
     retryQueryPage,
     isSelected,
-    scrollToSelectedAas,
   }
 }

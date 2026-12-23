@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+//
+// SPDX-License-Identifier: MIT
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { useAASListSelectionMove } from '@/composables/AAS/AASListSelectionMove'
+
+const ids = ['a', 'b', 'c']
+const rowHeight = 56
+
+// The fixed row sits at the top, the list rows below it in their order
+function top (element: HTMLElement): number {
+  const id = element.dataset.aasId
+  if (Object.hasOwn(element.dataset, 'aasPinned')) {
+    return 0
+  }
+  return rowHeight * (1 + ids.indexOf(id!))
+}
+
+// jsdom lays nothing out, so each row reports its place itself
+function placeRow (element: any): void {
+  if (element) {
+    element.getBoundingClientRect = () => ({ top: top(element), left: 0, width: 200, height: rowHeight })
+  }
+}
+
+function mountList (selected: ReturnType<typeof ref<string | undefined>>) {
+  let root: HTMLElement | null = null
+  return mount(defineComponent({
+    setup () {
+      useAASListSelectionMove(() => root, selected)
+      return () => h('div', { class: 'v-list', ref: (element: any) => (root = element) }, [
+        selected.value ? h('div', { 'data-aas-id': selected.value, 'data-aas-pinned': '', 'ref': placeRow }) : null,
+        h('div', { class: 'v-virtual-scroll' }, ids
+          .filter(id => id !== selected.value)
+          .map(id => h('div', { 'data-aas-id': id, 'ref': placeRow }))),
+      ])
+    },
+  }), { attachTo: document.body })
+}
+
+describe('useAASListSelectionMove', () => {
+  const animate = vi.fn()
+
+  beforeEach(() => {
+    animate.mockReset().mockImplementation(() => new EventTarget())
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    Element.prototype.animate = animate
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    delete (Element.prototype as any).animate
+    document.body.innerHTML = ''
+  })
+
+  it('moves the new selection up and the previous one down, with copies above the page', async () => {
+    const selected = ref<string | undefined>('a')
+    mountList(selected)
+
+    selected.value = 'c'
+    await flushPromises()
+
+    // c moves from its row (3rd) to the fixed row, a from the fixed row to its row (1st)
+    expect(animate.mock.calls.map(call => call[0][0].transform)).toEqual([
+      `translateY(${rowHeight * 3}px)`,
+      `translateY(-${rowHeight}px)`,
+    ])
+    const copies = [...document.body.children].filter(element => (element as HTMLElement).style.position === 'fixed')
+    expect(copies.map(copy => (copy as HTMLElement).dataset.aasId)).toEqual(['c', 'a'])
+
+    for (const result of animate.mock.results) {
+      result.value.dispatchEvent(new Event('finish'))
+    }
+    expect([...document.body.querySelectorAll('[style*="fixed"]')]).toHaveLength(0)
+    expect([...document.body.querySelectorAll('[style*="hidden"]')]).toHaveLength(0)
+  })
+
+  it('moves nothing when the system asks for reduced motion', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const selected = ref<string | undefined>('a')
+    mountList(selected)
+
+    selected.value = 'b'
+    await flushPromises()
+
+    expect(animate).not.toHaveBeenCalled()
+  })
+})

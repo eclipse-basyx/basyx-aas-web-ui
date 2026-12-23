@@ -6,6 +6,7 @@ import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import AASListItem from '@/components/AppNavigation/AASListItem.vue'
 import InfrastructureAasList from '@/pages/modules/EclipseDataspaceConnector/components/Shared/InfrastructureAasList.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -61,6 +62,7 @@ function aas (id: string): any {
 async function mountList () {
   const wrapper = shallowMount(InfrastructureAasList, {
     props: { infrastructure: infrastructure as any },
+    global: { renderStubDefaultSlot: true },
   })
   await flushPromises()
   return { wrapper, vm: wrapper.vm as any }
@@ -90,22 +92,33 @@ describe('InfrastructureAasList', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([vm.aasList[1]])
   })
 
-  it('filters the loaded AAS without query support and keeps the selected AAS pinned', async () => {
+  it('filters the loaded AAS without query support and keeps the selected AAS above the list', async () => {
     const { wrapper, vm } = await mountList()
     await wrapper.setProps({ modelValue: vm.aasList[1] } as any)
 
     vm.searchValue = 'alpha'
     await vm.submitSearch()
 
-    expect(ids(vm.aasList)).toEqual(['urn:aas:beta', 'urn:aas:alpha'])
+    expect(ids(vm.aasList)).toEqual(['urn:aas:alpha'])
+    expect(vm.pinnedAas.id).toBe('urn:aas:beta')
     expect(mocks.queryPage).not.toHaveBeenCalled()
 
     await vm.clearQuerySearch()
     expect(vm.searchValue).toBe('')
-    expect(ids(vm.aasList)).toEqual(['urn:aas:beta', 'urn:aas:alpha'])
+    expect(ids(vm.aasList)).toEqual(['urn:aas:alpha'])
+    expect(vm.pinnedAas.id).toBe('urn:aas:beta')
+
+    // The fixed row shows the selected AAS and deselects it on click
+    const fixedRow = wrapper.findComponent(AASListItem)
+    expect(fixedRow.props()).toMatchObject({ item: vm.pinnedAas, selected: true })
+    fixedRow.vm.$emit('select')
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([null])
+    expect(ids(vm.aasList)).toEqual(['urn:aas:alpha', 'urn:aas:beta'])
+    expect(wrapper.findComponent(AASListItem).exists()).toBe(false)
   })
 
-  it('keeps the selected AAS pinned when a reload renames it under the same ID', async () => {
+  it('keeps the selected AAS above the list when a reload renames it under the same ID', async () => {
     const { wrapper, vm } = await mountList()
     const selected = vm.aasList[0]
     await wrapper.setProps({ modelValue: selected } as any)
@@ -113,9 +126,9 @@ describe('InfrastructureAasList', () => {
 
     await vm.clearQuerySearch()
 
-    expect(ids(vm.aasList)).toEqual(['urn:aas:alpha', 'urn:aas:beta'])
-    expect(vm.aasList[0]).toStrictEqual(selected)
-    expect(vm.aasList[0].aas.idShort).toBe('alpha')
+    expect(ids(vm.aasList)).toEqual(['urn:aas:beta'])
+    expect(vm.pinnedAas).toStrictEqual(selected)
+    expect(vm.pinnedAas.aas.idShort).toBe('alpha')
   })
 
   it('runs an advanced query on the AAS Repository and closes its dialog', async () => {

@@ -168,8 +168,38 @@ SPDX-License-Identifier: MIT
         </template>
 
         <template v-else>
+          <!-- Selected AAS above a divider, stays in place while the list scrolls; its empty scrollbar keeps it as wide as the list items -->
+          <template v-if="pinnedAas">
+            <div class="bg-detailsCard flex-shrink-0 pb-2" :class="{ 'overflow-y-scroll': listHasScrollbar }">
+              <AASListItem
+                :key="pinnedAas.id"
+                :data-aas-id="pinnedAas.id"
+                data-aas-pinned
+                fade-selection
+                :item="pinnedAas"
+                pinned
+                selected
+                @select="selectAAS(pinnedAas)"
+              >
+                <template #append>
+                  <AASListItemActions
+                    :can-manage-descriptor-access="canManageDescriptorAccess"
+                    :item="pinnedAas"
+                    @access="openAccessDialog(pinnedAas, $event)"
+                    @delete="openDeleteDialog(pinnedAas)"
+                    @download="openDownloadDialog(pinnedAas)"
+                    @edit="openEditDialog(false, pinnedAas)"
+                    @instance="createInstanceFromType(pinnedAas)"
+                  />
+                </template>
+              </AASListItem>
+            </div>
+
+            <v-divider />
+          </template>
+
           <v-empty-state
-            v-if="querySearch.activeMode.value && aasList.length === 0"
+            v-if="querySearch.activeMode.value && aasList.length === 0 && !pinnedAas"
             class="text-divider"
             text="No Asset Administration Shells match the active query"
             title="No matching AAS"
@@ -184,185 +214,25 @@ SPDX-License-Identifier: MIT
           >
             <template #default="{ item }">
               <!-- Single AAS -->
-              <v-list-item
+              <AASListItem
                 v-if="item && Object.keys(item).length > 0"
-                :active="isSelected(item)"
-                base-color="listItem"
-                :border="isSelected(item) ? 'primary' : 'listItem thin'"
-                class="mt-2 mx-2"
-                color="primarySurface"
-                style="border-top: solid; border-right: solid; border-bottom: solid; border-width: 1px"
-                :style="{
-                  'border-color': isSelected(item)
-                    ? primaryColor + ' !important'
-                    : isDark
-                      ? '#686868 !important'
-                      : '#ABABAB !important',
-                }"
-                variant="tonal"
-                @click="selectAAS(item)"
+                :data-aas-id="item.id"
+                :item="item"
+                :selected="isSelected(item)"
+                @select="selectAAS(item)"
               >
-                <!-- Tooltip with idShort and id -->
-                <v-tooltip
-                  v-if="!isMobile"
-                  activator="parent"
-                  :disabled="isMobile"
-                  transition="slide-x-transition"
-                >
-                  <!-- AAS ID -->
-                  <div v-if="item.id" class="text-body-small">
-                    <span class="font-weight-bold">{{ 'ID: ' }}</span>
-                    {{ item.id }}
-                  </div>
-                  <!-- AAS idShort -->
-                  <div v-if="item.idShort" class="text-body-small">
-                    <span class="font-weight-bold"> {{ 'idShort: ' }}</span>
-                    {{ item.idShort }}
-                  </div>
-
-                  <v-divider v-if="item.administration?.version" class="my-1" />
-                  <!-- AAS administrative information -->
-                  <div v-if="item.administration?.version" class="text-body-small">
-                    <span class="font-weight-bold">{{ 'Version: ' }}</span>
-                    {{
-                      item.administration.version +
-                        (item.administration.revision ? '.' + item.administration.revision : '')
-                    }}
-                  </div>
-                </v-tooltip>
-
-                <v-list-item-title class="text-primary" style="z-index: 9999">
-                  {{ nameToDisplay(item) }}
-                </v-list-item-title>
-
-                <v-list-item-subtitle class="text-listItemText">{{ item.id }}</v-list-item-subtitle>
-                <!-- open Details Button (with Status Badge) -->
                 <template #append>
-                  <v-badge
-                    color="error"
-                    icon="mdi-network-strength-4-alert"
-                    inline
-                    :model-value="
-                      item.status && item.status.trim() !== '' && item.status === 'offline'
-                        ? true
-                        : false
-                    "
-                    text-color="buttonText"
+                  <AASListItemActions
+                    :can-manage-descriptor-access="canManageDescriptorAccess"
+                    :item="item"
+                    @access="openAccessDialog(item, $event)"
+                    @delete="openDeleteDialog(item)"
+                    @download="openDownloadDialog(item)"
+                    @edit="openEditDialog(false, item)"
+                    @instance="createInstanceFromType(item)"
                   />
-
-                  <v-menu v-if="editorMode">
-                    <template #activator="{ props }">
-                      <v-btn
-                        color="listItemText"
-                        icon
-                        size="x-small"
-                        variant="plain"
-                        v-bind="props"
-                        @click.prevent
-                      >
-                        <v-icon size="x-small">mdi-dots-vertical</v-icon>
-                      </v-btn>
-                    </template>
-
-                    <v-sheet border>
-                      <v-list class="py-0" dense density="compact" slim>
-                        <v-list-item @click="openDownloadDialog(item)">
-                          <template #prepend>
-                            <v-icon size="x-small">mdi-download</v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Download AAS</v-list-item-subtitle>
-                        </v-list-item>
-
-                        <v-divider />
-                        <!-- Open AAS edit dialog -->
-                        <v-list-item @click="openEditDialog(false, item)">
-                          <template #prepend>
-                            <v-icon size="x-small">mdi-pencil</v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Edit AAS</v-list-item-subtitle>
-                        </v-list-item>
-                        <!-- Delete AAS -->
-                        <v-list-item @click="openDeleteDialog(item)">
-                          <template #prepend>
-                            <v-icon size="x-small">mdi-delete</v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Delete AAS</v-list-item-subtitle>
-                        </v-list-item>
-
-                        <v-list-item v-if="infrastructureStore.supportsResourceAccess('AASRepo')" @click="openAccessDialog(item, 'aas')">
-                          <template #prepend>
-                            <v-icon size="x-small">mdi-account-lock</v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Share</v-list-item-subtitle>
-                        </v-list-item>
-
-                        <v-list-item v-if="canManageDescriptorAccess" @click="openAccessDialog(item, 'aas-descriptor')">
-                          <template #prepend>
-                            <v-icon size="x-small">mdi-file-key</v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Manage descriptor access</v-list-item-subtitle>
-                        </v-list-item>
-
-                        <v-divider
-                          v-if="
-                            item.assetKind === 'Type' ||
-                              item.assetInformation?.assetKind === 'Type'
-                          "
-                        />
-                        <!-- Create Instance from Type -->
-                        <v-list-item
-                          v-if="
-                            item.assetKind === 'Type' ||
-                              item.assetInformation?.assetKind === 'Type'
-                          "
-                          @click="createInstanceFromType(item)"
-                        >
-                          <template #prepend>
-                            <v-icon size="x-small">mdi-file-plus</v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Create Instance from Type</v-list-item-subtitle>
-                        </v-list-item>
-
-                        <v-divider />
-                        <!-- Copy AAS Endpoint to clipboard -->
-                        <v-list-item
-                          @click.stop="
-                            copyToClipboard(item.path, 'AAS Endpoint', copyIconAsRef)
-                          "
-                        >
-                          <template #prepend>
-                            <v-icon size="x-small">{{ copyIcon }} </v-icon>
-                          </template>
-
-                          <v-list-item-subtitle>Copy AAS Endpoint</v-list-item-subtitle>
-                        </v-list-item>
-                      </v-list>
-                    </v-sheet>
-                  </v-menu>
-
-                  <template v-else>
-                    <!-- Download AAS -->
-                    <v-btn
-                      v-if="aasRepoURL"
-                      class="ml-n6"
-                      color="listItemText"
-                      icon
-                      size="x-small"
-                      style="z-index: 9000"
-                      variant="plain"
-                      @click.stop="openDownloadDialog(item)"
-                    >
-                      <v-icon size="x-small">mdi-download</v-icon>
-                    </v-btn>
-                  </template>
                 </template>
-              </v-list-item>
+              </AASListItem>
             </template>
           </v-virtual-scroll>
 
@@ -431,14 +301,11 @@ SPDX-License-Identifier: MIT
   import type { AasSearchScope, QueryFavorite, QueryLanguageQuery, QueryTarget } from '@/types/QueryLanguage'
   import type { ResourceAccessTarget } from '@/types/ResourceAccess'
   import { useRoute, useRouter } from 'vue-router'
-  import { useTheme } from 'vuetify'
   import { validateQueryLanguageSchema } from '@/components/QueryLanguage/queryLanguageSchemaValidation'
   import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useAASListSearch } from '@/composables/AAS/AASListSearch'
   import { useAASListStatusChecks } from '@/composables/AAS/AASListStatusChecks'
-  import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useQueryLanguageClient } from '@/composables/Client/QueryLanguageClient'
-  import { useClipboardUtil } from '@/composables/ClipboardUtil'
   import { useQuerySearchRoute } from '@/composables/QueryLanguage/QuerySearchRoute'
   import { useAASStore } from '@/store/AASDataStore'
   import { useEnvStore } from '@/store/EnvironmentStore'
@@ -472,8 +339,6 @@ SPDX-License-Identifier: MIT
   // Composables
   const { fetchAasShellListPage, aasIsAvailableById, enrichAasShellListItems } = useAASHandling()
   const { queryPage } = useQueryLanguageClient()
-  const { nameToDisplay } = useReferableUtils()
-  const { copyToClipboard } = useClipboardUtil()
   const aasSearchRoute = useQuerySearchRoute('aasSearch', 'aasQuery')
 
   // Stores
@@ -482,9 +347,6 @@ SPDX-License-Identifier: MIT
   const envStore = useEnvStore()
   const infrastructureStore = useInfrastructureStore()
   const favoritesStore = useQueryFavoritesStore()
-
-  // Vuetify
-  const theme = useTheme()
 
   const statusCheckConcurrency = 4
   const statusCheckViewportBufferRows = 6
@@ -506,7 +368,6 @@ SPDX-License-Identifier: MIT
   const newShell = ref(false) // Variable to store if a new Shell should be created
   const aasToEdit = ref<any | undefined>(undefined) // Variable to store the AAS to be edited
   const statusCheckInterval = ref<number | undefined>(undefined)
-  const copyIcon = ref<string>('mdi-clipboard-file-outline')
   const instanceDialog = ref(false) // Variable to store if the Instance Creation Dialog should be shown
   const aasToInstantiate = ref({}) // Variable to store the AAS to be instantiated
   const qrScannerDialog = ref(false)
@@ -524,6 +385,8 @@ SPDX-License-Identifier: MIT
     itemHeight,
     virtualScrollRef,
     aasList,
+    pinnedAas,
+    listHasScrollbar,
     allLoadedAas,
     searchValue,
     advancedQueryDialog,
@@ -548,7 +411,6 @@ SPDX-License-Identifier: MIT
     resetAdvancedQueryDraft,
     retryQueryPage,
     isSelected,
-    scrollToSelectedAas,
   } = useAASListSearch({
     fetchPage: params => fetchAasShellListPage(params),
     fetchQueryPage: async (query, options) => {
@@ -572,6 +434,7 @@ SPDX-License-Identifier: MIT
 
   const { updateStatus } = useAASListStatusChecks({
     aasList,
+    pinnedItem: pinnedAas,
     getVirtualScrollContainer,
     itemHeight,
     viewportBufferRows: statusCheckViewportBufferRows,
@@ -582,11 +445,9 @@ SPDX-License-Identifier: MIT
 
   // Computed Properties
   const isMobile = computed(() => navigationStore.getIsMobile) // Check if the current Device is a Mobile Device
-  const isDark = computed(() => theme.global.current.value.dark) // Check if the current Theme is dark
   const aasRepoURL = computed(() => infrastructureStore.getAASRepoURL) // Get the AAS Repository URL from the Store
   const aasRegistryURL = computed(() => infrastructureStore.getAASRegistryURL) // Get AAS Registry URL from Store
   const selectedAAS = computed(() => aasStore.getSelectedAAS) // Get the selected AAS from Store
-  const primaryColor = computed(() => theme.current.value.colors.primary) // returns the primary color of the current theme
   const triggerAASListReload = computed(() => navigationStore.getTriggerAASListReload) // Get the trigger signal for AAS List reload from store
   const clearAASList = computed(() => navigationStore.getClearAASList) // Get the clear AAS List signal from store
   const singleAas = computed(() => envStore.getSingleAas) // Get the single AAS state from the Store
@@ -604,7 +465,6 @@ SPDX-License-Identifier: MIT
   const editorMode = computed(() => route.name === 'AASEditor') // Check if the current Route is the AAS Editor
   const allowUploading = computed(() => envStore.getAllowUploading) // Check if the current environment config allows uploading shells
   const statusCheck = computed(() => navigationStore.getStatusCheck)
-  const copyIconAsRef = computed(() => copyIcon)
   const isAuthenticating = computed(() => infrastructureStore.getIsAuthenticating) // Check if authentication is in progress
   const isTestingConnections = computed(() => infrastructureStore.getIsTestingConnections) // Check if testing connections
   const canManageDescriptorAccess = computed(() => !usesAasEnvironment(infrastructureStore.getSelectedInfrastructure) && infrastructureStore.supportsResourceAccess('AASRegistry'))
@@ -790,10 +650,6 @@ SPDX-License-Identifier: MIT
     unmounted = true
     window.clearInterval(statusCheckInterval.value)
     void invalidatePendingAdvancedRequest()
-  })
-
-  onActivated(() => {
-    scrollToSelectedAas()
   })
 
   function collapseSidebar (): void {
@@ -1297,19 +1153,12 @@ SPDX-License-Identifier: MIT
 
       router.push({ query: query })
     } else {
-      // // Select AAS: Set AAS path as aas url query parameter
-      // let scrollToAas = false;
-      // if (!selectedAAS.value || Object.keys(selectedAAS.value).length === 0) {
-      //     scrollToAas = true;
-      // }
-
+      // Select AAS: Set AAS path as aas url query parameter
       const query = structuredClone(route.query)
       query.aas = aas.path
       if (Object.hasOwn(query, 'path')) delete query.path
 
       router.push({ query: query })
-
-      // if (scrollToAas) scrollToSelectedAas();
     }
   }
 

@@ -10,15 +10,18 @@ SPDX-License-Identifier: MIT
     <v-card-title class="px-0 py-2 d-flex align-center">
       <v-tooltip location="bottom">
         <template #activator="{ props: activatorProps }">
-          <v-checkbox-btn
-            class="flex-grow-0 ml-1 text-body-large"
-            color="primary"
-            :disabled="submodelList.length === 0"
-            :indeterminate="someListedSelected && !allListedSelected"
-            :model-value="allListedSelected"
-            v-bind="activatorProps"
-            @update:model-value="toggleAllListed"
-          />
+          <!-- 20 px like the checkboxes of the submodels -->
+          <v-defaults-provider :defaults="{ VIcon: { size: 20 } }">
+            <v-checkbox-btn
+              class="flex-grow-0 ml-1 text-body-large"
+              color="primary"
+              :disabled="submodelList.length === 0"
+              :indeterminate="someListedSelected && !allListedSelected"
+              :model-value="allListedSelected"
+              v-bind="activatorProps"
+              @update:model-value="toggleAllListed"
+            />
+          </v-defaults-provider>
         </template>
 
         <span>{{ allListedSelected ? 'Deselect all submodels' : 'Select all submodels' }}</span>
