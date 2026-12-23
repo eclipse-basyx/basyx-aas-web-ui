@@ -15,7 +15,7 @@ SPDX-License-Identifier: MIT
     >
       <template v-for="(qualifier, index) in qualifierArray" :key="index">
         <div class="d-flex align-start">
-          <div class="flex-grow-1">
+          <div class="flex-grow-1" style="min-width: 0">
             <!-- Qualifier SemanticId -->
             <SemanticId
               v-if="qualifier.semanticId?.keys?.length > 0"
@@ -39,13 +39,13 @@ SPDX-License-Identifier: MIT
             <div v-if="qualifier.value && !isEmptyString(qualifier.value)" class="pt-2">
               <span class="text-title-small mr-2">{{ 'Value:' }}</span>
 
-              <span class="text-body-small text-medium-emphasis">{{ qualifier.value }}</span>
+              <span class="text-body-small text-medium-emphasis text-break">{{ qualifier.value }}</span>
             </div>
           </div>
           <!-- Qualifier Kind -->
           <v-chip
             v-if="qualifier.kind && !isEmptyString(qualifier.kind)"
-            class="ml-3 mt-2"
+            class="flex-shrink-0 ml-3 mt-2"
             color="primary"
             size="x-small"
           >
