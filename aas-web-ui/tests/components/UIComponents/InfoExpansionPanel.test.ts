@@ -9,7 +9,7 @@ import { createVuetify } from 'vuetify'
 import DescriptionElement from '@/components/UIComponents/DescriptionElement.vue'
 import InfoExpansionPanel from '@/components/UIComponents/InfoExpansionPanel.vue'
 import QualifierElement from '@/components/UIComponents/QualifierElement.vue'
-import SemanticIdElement from '@/components/UIComponents/SemanticIdElement.vue'
+import SemanticId from '@/components/UIComponents/SemanticId.vue'
 import SpecificAssetIds from '@/components/UIComponents/SpecificAssetIds.vue'
 import SupplementalSemanticID from '@/components/UIComponents/SupplementalSemanticID.vue'
 
@@ -142,7 +142,7 @@ const semanticIdObject = { type: 'ExternalReference', keys: [{ type: 'GlobalRefe
 const descriptionArray = [{ language: 'en', text: 'Example description' }]
 
 describe.each([
-  ['SemanticIdElement.vue', SemanticIdElement, { semanticIdObject, semanticTitle: 'Semantic ID' }, 'Semantic ID', 'https://example.com/ids/cd/Semantic'],
+  ['SemanticId.vue', SemanticId, { semanticIdObject, semanticTitle: 'Semantic ID' }, 'Semantic ID', 'https://example.com/ids/cd/Semantic'],
   ['DescriptionElement.vue', DescriptionElement, { descriptionArray, descriptionTitle: 'Description' }, 'Description', 'Example description'],
 ])('%s', (_name, component, props, title, content) => {
   it('renders an open panel when collapsible', async () => {

@@ -16,7 +16,7 @@ SPDX-License-Identifier: MIT
         <div class="d-flex align-start">
           <div class="flex-grow-1">
             <!-- Qualifier SemanticId -->
-            <SemanticIdElement
+            <SemanticId
               v-if="qualifier.semanticId?.keys?.length > 0"
               class="ml-n2"
               :semantic-id-object="qualifier.semanticId"

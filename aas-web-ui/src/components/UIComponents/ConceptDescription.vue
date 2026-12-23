@@ -103,7 +103,7 @@ SPDX-License-Identifier: MIT
           </div>
 
           <!-- hasDataSpecification -->
-          <SemanticIdElement
+          <SemanticId
             v-if="
               embeddedDataSpecification.dataSpecification &&
                 embeddedDataSpecification.dataSpecification.keys &&

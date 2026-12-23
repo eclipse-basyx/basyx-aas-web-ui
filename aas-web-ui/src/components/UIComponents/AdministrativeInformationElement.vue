@@ -171,7 +171,7 @@ SPDX-License-Identifier: MIT
         >
           <v-list class="bg-elevatedCard pt-0" nav>
             <!-- hasDataSpecification -->
-            <SemanticIdElement
+            <SemanticId
               v-if="
                 Array.isArray(embeddedDataSpecification?.dataSpecification?.keys) &&
                   embeddedDataSpecification?.dataSpecification?.keys.length > 0

@@ -21,7 +21,7 @@ SPDX-License-Identifier: MIT
         v-for="(supplementalSemanticId, supplementalSemanticIdIndex) in supplementalSemanticIdsArray"
         :key="supplementalSemanticIdIndex"
       >
-        <SemanticIdElement
+        <SemanticId
           v-if="
             supplementalSemanticId &&
               supplementalSemanticId.keys &&
