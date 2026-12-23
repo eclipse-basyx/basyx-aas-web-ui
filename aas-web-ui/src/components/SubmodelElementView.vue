@@ -58,6 +58,7 @@ SPDX-License-Identifier: MIT
           <!-- SubmodelELement Description -->
           <DescriptionElement
             v-if="submodelElementData.description && submodelElementData.description.length > 0"
+            collapsible
             :description-array="submodelElementData.description"
             :description-title="'Description'"
             :small="false"
@@ -78,6 +79,7 @@ SPDX-License-Identifier: MIT
                 submodelElementData.semanticId.keys &&
                 submodelElementData.semanticId.keys.length > 0
             "
+            collapsible
             :semantic-id-object="submodelElementData.semanticId"
             :semantic-title="'Semantic ID'"
             :small="false"

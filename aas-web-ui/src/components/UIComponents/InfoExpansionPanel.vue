@@ -5,8 +5,14 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-expansion-panels class="mb-n2">
-    <v-expansion-panel :color="backgroundColor" elevation="0" static tile>
+  <v-expansion-panels v-model="openPanel" class="mb-n2">
+    <v-expansion-panel
+      :color="backgroundColor"
+      elevation="0"
+      static
+      tile
+      value="panel"
+    >
       <v-expansion-panel-title class="px-2">
         <v-icon v-if="icon" class="mr-2" :icon="icon" size="small" />
 
@@ -24,7 +30,7 @@ SPDX-License-Identifier: MIT
 
 <script setup lang="ts">
   // Props
-  defineProps({
+  const props = defineProps({
     title: {
       type: String,
       default: '',
@@ -41,7 +47,14 @@ SPDX-License-Identifier: MIT
       type: String,
       default: '',
     },
+    expanded: {
+      type: Boolean,
+      default: false,
+    },
   })
+
+  // Data
+  const openPanel = ref<string | undefined>(props.expanded ? 'panel' : undefined)
 </script>
 
 <style lang="css" scoped>

@@ -33,7 +33,7 @@ SPDX-License-Identifier: MIT
         class="mt-2"
       />
       <!-- Specific Asset IDs -->
-      <SpecificAssetIds :specific-asset-ids="assetObject.specificAssetIds" />
+      <SpecificAssetIds background-color="detailsCard" :specific-asset-ids="assetObject.specificAssetIds" />
       <v-divider v-if="thumbnailSrc" class="mt-2" />
 
       <v-img

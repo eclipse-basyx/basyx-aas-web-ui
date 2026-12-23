@@ -73,6 +73,7 @@ SPDX-License-Identifier: MIT
 
             <DescriptionElement
               v-if="hasItems(company.description)"
+              collapsible
               :description-array="company.description"
               :description-title="t('detail.fields.description')"
               multiline
