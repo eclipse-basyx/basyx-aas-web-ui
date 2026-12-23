@@ -48,6 +48,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
   const advancedQueryDraft = ref('')
   const virtualScrollRef: Ref<VirtualScrollInstance | null> = ref(null)
   let scrollTimer: ReturnType<typeof setInterval> | undefined
+  let unmounted = false
 
   const {
     hasMorePages,
@@ -145,6 +146,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
 
   // Lifecycle Hooks
   onBeforeUnmount(() => {
+    unmounted = true
     clearInterval(scrollTimer)
     invalidatePaginationGeneration() // A page that arrives after unmount starts no scroll
     unbindVirtualScrollListener()
@@ -290,7 +292,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
   function scrollToSelectedAas (): void {
     clearInterval(scrollTimer)
     const index = aasList.value.findIndex(aas => isSelected(aas))
-    if (index === -1) {
+    if (unmounted || index === -1) { // After unmount, the virtual scroll never renders again
       return
     }
 

@@ -518,6 +518,7 @@ SPDX-License-Identifier: MIT
   let nextAdvancedRequestId = 0
   let editorSessionId = 0
   let pendingScopeRollback: (() => void) | undefined
+  let unmounted = false
 
   const {
     itemHeight,
@@ -786,6 +787,7 @@ SPDX-License-Identifier: MIT
   })
 
   onBeforeUnmount(() => {
+    unmounted = true
     window.clearInterval(statusCheckInterval.value)
     void invalidatePendingAdvancedRequest()
   })
@@ -812,6 +814,7 @@ SPDX-License-Identifier: MIT
   async function initialize (): Promise<void> {
     if (!singleAas.value) {
       await loadCompleteAasList()
+      if (unmounted) return // A list unmounted while loading restores no search
       await applySearchFromRoute(false)
     }
   }

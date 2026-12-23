@@ -186,4 +186,20 @@ describe('useAASListSearch', () => {
       vi.useRealTimers()
     }
   })
+
+  it('starts no scroll to the selected AAS after unmount', async () => {
+    const { list, selectedAas, wrapper } = setup()
+    await list.loadFirstPage()
+    selectedAas.value = list.aasList.value[0]
+    await nextTick()
+    wrapper.unmount()
+    vi.useFakeTimers()
+    try {
+      list.scrollToSelectedAas()
+
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

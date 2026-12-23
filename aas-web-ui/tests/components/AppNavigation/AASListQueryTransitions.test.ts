@@ -992,4 +992,26 @@ describe('AAS list query transitions', () => {
     expect(state.routeQuery.value).toEqual({ aasQuery: JSON.stringify(repoQuery), aasSearchScope: 'repository' })
     expect((wrapper.vm as any).advancedFavoriteId).toBe(repoId)
   })
+
+  it('does not resume scrolling after unmount with local URL search and selection', async () => {
+    state.routeQuery.value = { aasSearch: 'alpha', aas: 'https://infra.example/shells/cHVtcA' }
+    state.selectedAAS.value = createAas('pump')
+    let resolvePage!: (page: any) => void
+    mocks.fetchAasShellListPage.mockReturnValueOnce(new Promise(resolve => {
+      resolvePage = resolve
+    }))
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+    expect(mocks.fetchAasShellListPage).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    vi.useFakeTimers()
+    try {
+      resolvePage({ items: [createAas('pump'), createAas('alpha')], hasMore: false, source: 'registry' })
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
