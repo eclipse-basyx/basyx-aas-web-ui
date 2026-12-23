@@ -146,4 +146,27 @@ describe('useAASListSearch', () => {
       vi.useRealTimers()
     }
   })
+
+  it('starts no scroll to the selected AAS when the first page arrives after unmount', async () => {
+    let resolvePage!: (page: { items: any[], hasMore: boolean }) => void
+    const { list, selectedAas, wrapper } = setup({
+      fetchPage: vi.fn(() => new Promise(resolve => {
+        resolvePage = resolve
+      })),
+    })
+    selectedAas.value = aas('urn:aas:alpha')
+    await nextTick()
+    vi.useFakeTimers()
+    try {
+      const loading = list.loadFirstPage()
+      wrapper.unmount()
+
+      resolvePage({ items: [aas('urn:aas:alpha')], hasMore: false })
+      await loading
+
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

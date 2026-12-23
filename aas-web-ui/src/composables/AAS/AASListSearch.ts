@@ -146,6 +146,7 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
   // Lifecycle Hooks
   onBeforeUnmount(() => {
     clearInterval(scrollTimer)
+    invalidatePaginationGeneration() // A page that arrives after unmount starts no scroll
     unbindVirtualScrollListener()
     unbindQueryScrollListener()
     querySearch.invalidate()
