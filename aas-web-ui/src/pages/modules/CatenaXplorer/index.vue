@@ -229,6 +229,7 @@ SPDX-License-Identifier: MIT
     rememberRecentCatenaXPartner,
   } from '@/pages/modules/CatenaXplorer/catenaXplorerPartners'
   import {
+    asArray,
     buildAssetIdNameSuggestions,
     buildEdcShellDescriptorsCurlCommand,
     buildShellDescriptorEndpointUrl,
@@ -1531,17 +1532,35 @@ SPDX-License-Identifier: MIT
     }
   }
 
-  // Replaces one descriptor in place instead of reloading the list, so the details keep their open panels
   async function refreshDescriptor (descriptorId: string, generation: number): Promise<void> {
     const descriptor = await fetchDescriptorById(descriptorId)
     if (generation !== descriptorSourceGeneration || descriptor?.id !== descriptorId) {
       return
     }
 
-    descriptors.value = descriptors.value.map(candidate => candidate?.id === descriptorId ? descriptor : candidate)
-    if (selectedDescriptorFallback.value?.id === descriptorId) {
+    replaceDescriptor(descriptor)
+  }
+
+  // Replaces one descriptor in place instead of reloading the list, so the details keep their open panels
+  function replaceDescriptor (descriptor: any): void {
+    descriptors.value = descriptors.value.map(candidate => candidate?.id === descriptor.id ? descriptor : candidate)
+    if (selectedDescriptorFallback.value?.id === descriptor.id) {
       selectedDescriptorFallback.value = descriptor
     }
+  }
+
+  function applySubmodelDescriptor (aasId: string, submodelDescriptor: any): void {
+    const aasDescriptor = descriptors.value.find(candidate => candidate?.id === aasId)
+      ?? (selectedDescriptorFallback.value?.id === aasId ? selectedDescriptorFallback.value : null)
+    if (!aasDescriptor) {
+      return
+    }
+
+    replaceDescriptor({
+      ...aasDescriptor,
+      submodelDescriptors: asArray(aasDescriptor.submodelDescriptors)
+        .map(candidate => candidate?.id === submodelDescriptor.id ? submodelDescriptor : candidate),
+    })
   }
 
   function openAddDspEndpointDialog (submodelDescriptor: any): void {
@@ -1628,6 +1647,9 @@ SPDX-License-Identifier: MIT
     try {
       saved = await putSubmodelDescriptorOfAas(aasId, submodelDescriptor)
       if (saved && generation === descriptorSourceGeneration) {
+        // The registry holds the sent Submodel descriptor now; without it a failed refresh would leave the previous one
+        // editable, and the next write would undo this one
+        applySubmodelDescriptor(aasId, submodelDescriptor)
         await refreshDescriptor(aasId, generation)
       }
     } catch (error) {

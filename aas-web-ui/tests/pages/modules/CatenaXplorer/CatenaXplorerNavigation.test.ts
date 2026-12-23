@@ -232,6 +232,7 @@ const DescriptorDetailsStub = defineComponent({
   template: `
     <div>
       <button data-testid="add-dsp" @click="$emit('add-dsp-endpoint', descriptors[0].submodelDescriptors[0])" />
+      <button data-testid="add-dsp-shown" @click="$emit('add-dsp-endpoint', descriptor.submodelDescriptors[0])" />
       <button data-testid="edit-dsp" @click="$emit('edit-dsp-endpoint', extended, 1)" />
       <button data-testid="delete-dsp" @click="$emit('delete-dsp-endpoint', withGap, 1)" />
       <button data-testid="delete-only-dsp" @click="$emit('delete-dsp-endpoint', onlyDsp, 0)" />
@@ -252,18 +253,28 @@ const DescriptorDetailsStub = defineComponent({
   },
 })
 
-// Exposes what the dialog gets and lets a test confirm with the extended descriptor
+// Exposes what the dialog gets and lets a test confirm with the extended descriptor, or with one more endpoint than it got
 const AddDspEndpointDialogStub = defineComponent({
   name: 'AddDspEndpointDialog',
-  props: { endpointIndex: { type: Number, default: null }, error: { type: String, default: '' }, modelValue: Boolean },
+  props: {
+    endpointIndex: { type: Number, default: null },
+    error: { type: String, default: '' },
+    modelValue: Boolean,
+    submodelDescriptor: { type: Object, default: null },
+  },
   emits: ['save'],
   template: `
     <div data-testid="dsp-dialog" :data-open="modelValue" :data-error="error" :data-index="endpointIndex">
       <button data-testid="dsp-confirm" @click="$emit('save', extended)" />
+      <button data-testid="dsp-confirm-appended" @click="$emit('save', appended(submodelDescriptor))" />
     </div>
   `,
   setup () {
-    return { extended: extendedSubmodelDescriptor }
+    const appended = (submodelDescriptor: any) => ({
+      ...submodelDescriptor,
+      endpoints: [...submodelDescriptor.endpoints, { interface: 'SUBMODEL-3.0', protocolInformation: { href: `https://dp.test/${submodelDescriptor.endpoints.length}` } }],
+    })
+    return { appended, extended: extendedSubmodelDescriptor }
   },
 })
 
@@ -735,6 +746,25 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
       await flushPromises()
 
       expect(mockDeps.putSubmodelDescriptorOfAas.mock.calls.map(call => call[0])).toEqual([descriptors[0]!.id, descriptors[0]!.id])
+    })
+
+    it('keeps a saved endpoint when the refresh after it fails', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      const wrapper = await createWrapper()
+      mockDeps.fetchAasDescriptorById.mockResolvedValue({})
+
+      for (let write = 0; write < 2; write++) {
+        await wrapper.find('[data-testid="add-dsp-shown"]').trigger('click')
+        await wrapper.find('[data-testid="dsp-confirm-appended"]').trigger('click')
+        await flushPromises()
+      }
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).toHaveBeenCalledTimes(2)
+      expect(mockDeps.putSubmodelDescriptorOfAas.mock.calls[1]![1].endpoints.map((endpoint: any) => endpoint.protocolInformation.href)).toEqual([
+        'https://repository.test/submodels/one',
+        'https://dp.test/1',
+        'https://dp.test/2',
+      ])
     })
 
     it('replaces only the saved descriptor, so the details keep their open panels', async () => {
