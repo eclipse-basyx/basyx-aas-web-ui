@@ -37,7 +37,7 @@ SPDX-License-Identifier: MIT
           </v-hover>
         </v-list-item-title>
 
-        <SemanticID
+        <SemanticIdElement
           v-if="
             Array.isArray(specificAssetId?.semanticId?.keys) &&
               specificAssetId.semanticId.keys.length > 0

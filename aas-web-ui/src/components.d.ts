@@ -175,7 +175,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SecurityConfigPanel: typeof import('./components/AppNavigation/Settings/SecurityConfigPanel.vue')['default']
     SelectInput: typeof import('./components/EditorComponents/InputTypes/SelectInput.vue')['default']
-    SemanticID: typeof import('./components/UIComponents/SemanticID.vue')['default']
+    SemanticIdElement: typeof import('./components/UIComponents/SemanticIdElement.vue')['default']
     Settings: typeof import('./components/AppNavigation/Settings.vue')['default']
     Snackbar: typeof import('./components/AppNavigation/Snackbar.vue')['default']
     SpecificAssetIds: typeof import('./components/UIComponents/SpecificAssetIds.vue')['default']

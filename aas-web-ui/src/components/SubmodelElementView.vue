@@ -73,7 +73,7 @@ SPDX-License-Identifier: MIT
             class="mt-2"
           />
           <!-- SubmodelELement SemanticID -->
-          <SemanticID
+          <SemanticIdElement
             v-if="
               submodelElementData.semanticId &&
                 submodelElementData.semanticId.keys &&

@@ -167,7 +167,7 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
           },
           'IdentificationElement': true,
           'LastSync': true,
-          'SemanticID': true,
+          'SemanticIdElement': true,
         },
       },
     })
