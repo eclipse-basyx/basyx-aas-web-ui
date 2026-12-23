@@ -6,41 +6,39 @@ SPDX-License-Identifier: MIT
 
 <template>
   <v-container class="pa-0" fluid>
-    <v-list-item
+    <InfoExpansionPanel
       v-if="
         supplementalSemanticIdsArray &&
           Array.isArray(supplementalSemanticIdsArray) &&
           supplementalSemanticIdsArray.length > 0
       "
-      :class="supplementalSemanticIdsTitle && supplementalSemanticIdsTitle.trim().length > 0 ? '' : 'pa-0'"
+      :background-color="backgroundColor"
+      :small="small"
+      :title="supplementalSemanticIdsTitle"
     >
-      <!-- SupplementalSemanticIds Title -->
-      <template v-if="supplementalSemanticIdsTitle && supplementalSemanticIdsTitle.trim().length > 0" #title>
-        <div class="text-title-small mt-2">{{ supplementalSemanticIdsTitle + ':' }}</div>
-      </template>
       <!-- SupplementalSemanticIds List -->
       <template
         v-for="(supplementalSemanticId, supplementalSemanticIdIndex) in supplementalSemanticIdsArray"
         :key="supplementalSemanticIdIndex"
       >
-        <v-container class="pa-0 my-n2" fluid>
-          <SemanticID
-            v-if="
-              supplementalSemanticId &&
-                supplementalSemanticId.keys &&
-                supplementalSemanticId.keys.length > 0
-            "
-            :semantic-id-object="supplementalSemanticId"
-            :small="false"
-          />
-        </v-container>
+        <SemanticID
+          v-if="
+            supplementalSemanticId &&
+              supplementalSemanticId.keys &&
+              supplementalSemanticId.keys.length > 0
+          "
+          :semantic-id-object="supplementalSemanticId"
+          :semantic-title="''"
+          :small="false"
+        />
 
         <v-divider
           v-if="supplementalSemanticIdIndex < supplementalSemanticIdsArray.length - 1"
-          class="mt-2 mb-0"
+          class="my-2"
+          opacity="0.05"
         />
       </template>
-    </v-list-item>
+    </InfoExpansionPanel>
   </v-container>
 </template>
 
@@ -53,7 +51,15 @@ SPDX-License-Identifier: MIT
     },
     supplementalSemanticIdsTitle: {
       type: String,
-      default: 'Description',
+      default: 'Supplemental Semantic ID',
+    },
+    small: {
+      type: Boolean,
+      default: false,
+    },
+    backgroundColor: {
+      type: String,
+      default: '',
     },
   })
 </script>

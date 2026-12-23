@@ -99,6 +99,7 @@ declare module 'vue' {
     IdentificationElement: typeof import('./components/UIComponents/IdentificationElement.vue')['default']
     IfcPreview: typeof import('./components/Plugins/IfcPreview.vue')['default']
     ImagePreview: typeof import('./components/Plugins/ImagePreview.vue')['default']
+    InfoExpansionPanel: typeof import('./components/UIComponents/InfoExpansionPanel.vue')['default']
     InfrastructureListTable: typeof import('./components/AppNavigation/Settings/InfrastructureListTable.vue')['default']
     InfrastructureManagement: typeof import('./components/AppNavigation/Settings/InfrastructureManagement.vue')['default']
     InfrastructureSelector: typeof import('./components/AppNavigation/Settings/InfrastructureSelector.vue')['default']

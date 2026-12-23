@@ -48,10 +48,7 @@ describe('AssetInformation.vue QR visibility', () => {
           'v-container': true,
           'v-list': true,
           'v-divider': true,
-          'v-expansion-panels': true,
-          'v-expansion-panel': true,
-          'v-expansion-panel-title': true,
-          'v-expansion-panel-text': true,
+          'InfoExpansionPanel': true,
           'v-icon': true,
           'v-img': true,
         },
@@ -68,12 +65,12 @@ describe('AssetInformation.vue QR visibility', () => {
   ])('shows QR panel for %s global asset ID', (_label, globalAssetId) => {
     const wrapper = mountAssetInformation(globalAssetId)
 
-    expect(wrapper.find('v-expansion-panels-stub').exists()).toBe(true)
+    expect(wrapper.find('info-expansion-panel-stub').exists()).toBe(true)
   })
 
   it('hides QR panel for empty global asset ID', () => {
     const wrapper = mountAssetInformation(' '.repeat(3))
 
-    expect(wrapper.find('v-expansion-panels-stub').exists()).toBe(false)
+    expect(wrapper.find('info-expansion-panel-stub').exists()).toBe(false)
   })
 })
