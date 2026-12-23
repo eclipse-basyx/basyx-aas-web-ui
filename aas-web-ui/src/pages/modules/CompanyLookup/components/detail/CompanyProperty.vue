@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-list-item v-if="hasItems(valueList)" class="pa-0 mt-0" min-height="0">
+  <v-list-item v-if="hasItems(valueList)" class="pa-0 mt-0" :lines="false" min-height="0">
     <v-list-item-title>
       {{ title }}:
     </v-list-item-title>

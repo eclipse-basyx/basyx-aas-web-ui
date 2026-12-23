@@ -11,9 +11,10 @@ SPDX-License-Identifier: MIT
         v-for="item in values"
         :key="item"
         border
-        class="opacity-60"
+        class="h-auto opacity-60 text-wrap text-break"
         label
         size="x-small"
+        style="min-height: var(--v-chip-height)"
       >
         <CopyableValue :copy-title="title" :value="item" />
       </v-chip>
