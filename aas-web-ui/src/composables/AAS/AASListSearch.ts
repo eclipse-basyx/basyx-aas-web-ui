@@ -26,7 +26,7 @@ export interface UseAASListSearchOptions {
   infrastructureTemplate: MaybeRefOrGetter<InfrastructureTemplate>
   selectedAas: MaybeRefOrGetter<any>
   listItemFields?: (item: any) => Record<string, unknown> // Additional fields of a list item
-  pinnedItem?: (selectedAas: any) => any // Shown for the selected AAS while it is not loaded, the selected AAS itself by default
+  pinnedItem?: (selectedAas: any, loadedItem: any) => any // Pinned for the selected AAS, the selected AAS itself by default
 }
 
 /**
@@ -190,8 +190,8 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
       return undefined
     }
 
-    return allLoadedAas.value.find(item => item?.id === selectedAas.id)
-      ?? (options.pinnedItem ? options.pinnedItem(selectedAas) : selectedAas)
+    const loadedItem = allLoadedAas.value.find(item => item?.id === selectedAas.id)
+    return options.pinnedItem ? options.pinnedItem(selectedAas, loadedItem) : selectedAas
   }
 
   // Empties the list; with enablePagination false, no page is loaded on scroll until the next loadFirstPage

@@ -70,8 +70,20 @@ describe('useAASListSearch', () => {
     expect(options.fetchQueryPage).not.toHaveBeenCalled()
   })
 
-  it('pins the selected AAS through pinnedItem while it is not loaded', async () => {
-    const { list, selectedAas } = setup({ pinnedItem: selected => ({ ...selected, pinned: true }) })
+  it('pins the selected AAS itself over its loaded item by default', async () => {
+    const { list, selectedAas } = setup()
+    const selected = { ...aas('urn:aas:beta'), idShort: 'previous' }
+    selectedAas.value = selected
+    await nextTick()
+
+    await list.loadFirstPage()
+
+    expect(ids(list.aasList.value)).toEqual(['urn:aas:beta', 'urn:aas:alpha'])
+    expect(list.aasList.value[0]).toStrictEqual(selected)
+  })
+
+  it('pins the item pinnedItem returns for the selected AAS and its loaded item', async () => {
+    const { list, selectedAas } = setup({ pinnedItem: (selected, loadedItem) => loadedItem ?? { ...selected, pinned: true } })
     selectedAas.value = aas('urn:aas:elsewhere')
     await nextTick()
 
@@ -79,6 +91,11 @@ describe('useAASListSearch', () => {
 
     expect(ids(list.aasList.value)).toEqual(['urn:aas:elsewhere', 'urn:aas:alpha', 'urn:aas:beta'])
     expect(list.aasList.value[0].pinned).toBe(true)
+
+    selectedAas.value = aas('urn:aas:beta')
+    await nextTick()
+
+    expect(list.aasList.value[0]).toBe(list.allLoadedAas.value[1])
   })
 
   it('runs the search as query with query support and shows its results', async () => {

@@ -105,6 +105,19 @@ describe('InfrastructureAasList', () => {
     expect(ids(vm.aasList)).toEqual(['urn:aas:beta', 'urn:aas:alpha'])
   })
 
+  it('keeps the selected AAS pinned when a reload renames it under the same ID', async () => {
+    const { wrapper, vm } = await mountList()
+    const selected = vm.aasList[0]
+    await wrapper.setProps({ modelValue: selected } as any)
+    mocks.fetchAasListPage.mockResolvedValue({ items: [{ id: 'urn:aas:alpha', idShort: 'renamed' }, aas('urn:aas:beta')], hasMore: false })
+
+    await vm.clearQuerySearch()
+
+    expect(ids(vm.aasList)).toEqual(['urn:aas:alpha', 'urn:aas:beta'])
+    expect(vm.aasList[0]).toStrictEqual(selected)
+    expect(vm.aasList[0].aas.idShort).toBe('alpha')
+  })
+
   it('runs an advanced query on the AAS Repository and closes its dialog', async () => {
     mocks.fetchAasRepositoryDescription.mockResolvedValue({ profiles: [aasRepositoryQueryProfile] })
     const { vm } = await mountList()

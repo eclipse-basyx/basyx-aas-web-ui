@@ -563,7 +563,7 @@ SPDX-License-Identifier: MIT
     queryAvailable: () => queryAvailable.value,
     infrastructureTemplate: () => selectedInfrastructureTemplate.value,
     selectedAas: () => aasStore.getSelectedAAS,
-    pinnedItem: selectedAas => preprocessListItem({
+    pinnedItem: (selectedAas, loadedItem) => loadedItem ?? preprocessListItem({
       ...selectedAas,
       path: selectedAas.path || (typeof route.query.aas === 'string' ? route.query.aas : ''),
     }),
