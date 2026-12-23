@@ -380,6 +380,9 @@ importers:
       sass-embedded:
         specifier: ^2.2.0
         version: 2.2.0
+      three-gtao:
+        specifier: npm:three@0.187.0
+        version: three@0.187.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3149,6 +3152,9 @@ packages:
     resolution: {integrity: sha512-FJKitcjvbALmeQRK+Sc+nLGorCpkrZBrbgJZFzhdyWboak37DZikn46hvQkNqSbJPm227ahYmS6k3N/GXaAyXw==}
     peerDependencies:
       three: '>= 0.159.0'
+
+  three@0.187.0:
+    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
 
   three@0.188.0:
     resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
@@ -6270,6 +6276,8 @@ snapshots:
   three-mesh-bvh@0.9.9(three@0.188.0):
     dependencies:
       three: 0.188.0
+
+  three@0.187.0: {}
 
   three@0.188.0: {}
 
