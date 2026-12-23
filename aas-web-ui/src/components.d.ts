@@ -15,6 +15,7 @@ declare module 'vue' {
     AasJsonEditor: typeof import('./components/Code/AasJsonEditor.vue')['default']
     AASList: typeof import('./components/AppNavigation/AASList.vue')['default']
     AASListDetails: typeof import('./components/AppNavigation/AASListDetails.vue')['default']
+    AASListFooter: typeof import('./components/AppNavigation/AASListFooter.vue')['default']
     AASToInstance: typeof import('./components/AppNavigation/AASToInstance.vue')['default']
     AccessConfirmDialog: typeof import('./components/ResourceAccess/AccessConfirmDialog.vue')['default']
     AccessGrantList: typeof import('./components/ResourceAccess/AccessGrantList.vue')['default']

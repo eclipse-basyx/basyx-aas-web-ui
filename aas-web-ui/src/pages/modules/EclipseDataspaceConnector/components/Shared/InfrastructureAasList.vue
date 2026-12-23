@@ -123,13 +123,13 @@ SPDX-License-Identifier: MIT
             <!-- Single AAS -->
             <v-list-item
               v-if="item && Object.keys(item).length > 0"
-              :active="aasIsSelected(item)"
+              :active="isSelected(item)"
               base-color="listItem"
-              :border="aasIsSelected(item) ? 'primary sm' : 'listItem sm'"
+              :border="isSelected(item) ? 'primary sm' : 'listItem sm'"
               class="mt-2 mx-2"
               color="primarySurface"
               :style="{
-                'border-color': aasIsSelected(item)
+                'border-color': isSelected(item)
                   ? `${primaryColor} !important`
                   : `${listItemColor} !important`,
               }"
@@ -166,29 +166,12 @@ SPDX-License-Identifier: MIT
           </template>
         </v-virtual-scroll>
 
-        <v-list-item v-if="isSearchLimited" class="px-4 py-1" density="compact">
-          <v-list-item-subtitle class="text-listItemText">
-            Searching loaded shells only. Scroll down to load more.
-          </v-list-item-subtitle>
-        </v-list-item>
-
-        <v-list-item v-if="visiblePageLoading" class="px-4 py-0" density="compact">
-          <template #prepend>
-            <v-progress-circular class="mr-2" indeterminate size="16" width="2" />
-          </template>
-
-          <v-list-item-subtitle class="text-listItemText ml-1">Loading more shells...</v-list-item-subtitle>
-        </v-list-item>
-
-        <v-list-item
-          v-if="querySearch.activeMode.value && querySearch.failed.value"
-          class="justify-center px-4 py-1"
-          density="compact"
-        >
-          <v-btn prepend-icon="mdi-reload" size="small" variant="tonal" @click="retryQueryPage">
-            Retry query
-          </v-btn>
-        </v-list-item>
+        <AASListFooter
+          :page-loading="visiblePageLoading"
+          :query-failed="!!querySearch.activeMode.value && querySearch.failed.value"
+          :search-limited="isSearchLimited"
+          @retry="retryQueryPage"
+        />
       </template>
     </v-list>
 
@@ -213,30 +196,16 @@ SPDX-License-Identifier: MIT
   import type { AasUnavailableReason } from '@/pages/modules/EclipseDataspaceConnector/components/Shared/SelectAasEmptyState.vue'
   import type { InfrastructureConfig } from '@/types/Infrastructure'
   import type { QueryLanguageQuery, QueryTarget } from '@/types/QueryLanguage'
-  import type { ComponentPublicInstance, Ref } from 'vue'
   import { useTheme } from 'vuetify'
-  import { appendOrMergeSortedAasById, compareAasById, withPinnedItem } from '@/composables/AAS/AASListAccumulation'
-  import { useAASListPagination } from '@/composables/AAS/AASListPagination'
+  import { useAASListSearch } from '@/composables/AAS/AASListSearch'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
   import { useAASRepositoryClient } from '@/composables/Client/AASRepositoryClient'
   import { useQueryLanguageClient } from '@/composables/Client/QueryLanguageClient'
-  import { useQuerySearch } from '@/composables/QueryLanguage/QuerySearch'
-  import { useQuerySearchScroll } from '@/composables/QueryLanguage/QuerySearchScroll'
   import { infrastructureLoadFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/InfrastructureLoadFailure'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { versionRevisionToDisplay } from '@/utils/AAS/SemanticIdUtils'
   import { getActiveComponentUrlForTemplate } from '@/utils/InfrastructureUtils'
-  import {
-    buildStructuredSearchQuery,
-    createQueryExample,
-    parseQuerySearchExpression,
-    supportsQueryProfile,
-  } from '@/utils/QueryLanguageUtils'
-
-  // Extend the ComponentPublicInstance type to include scrollToIndex
-  interface VirtualScrollInstance extends ComponentPublicInstance {
-    scrollToIndex: (index: number) => void
-  }
+  import { supportsQueryProfile } from '@/utils/QueryLanguageUtils'
 
   const props = defineProps<{
     infrastructure: InfrastructureConfig | null
@@ -251,46 +220,42 @@ SPDX-License-Identifier: MIT
   // Composables
   const { fetchAasListPage, fetchAasRepositoryDescription, getAasEndpointById } = useAASRepositoryClient()
   const { queryPage } = useQueryLanguageClient()
-  const { nameToDisplay, descriptionToDisplay } = useReferableUtils()
+  const { nameToDisplay } = useReferableUtils()
 
   // Vuetify
   const theme = useTheme()
 
-  const itemHeight = 56
-  const minPageLimit = 100
-  const prefetchThresholdInRows = 8
   const queryTarget: QueryTarget = 'aas-repository' // AAS are always read from the AAS Repository
 
   // Data
-  const aasList = ref([] as Array<any>) as Ref<Array<any>> // Currently displayed AAS
-  const allLoadedAas = ref([] as Array<any>) as Ref<Array<any>> // All loaded AAS
-  const loadedIds = new Set<string>()
-  const searchValue = ref('')
   const queryAvailable = ref(false) // Whether the AAS Repository supports the AAS Query Language
-  const advancedQueryDialog = ref(false)
-  const advancedQueryDraft = ref('')
-  const virtualScrollRef: Ref<VirtualScrollInstance | null> = ref(null)
   const loadFailure = ref<{ status?: number } | null>(null) // Failure of the first page, which leaves the list without AAS
 
   const {
-    hasMorePages,
-    isLoadingInitialPage,
-    pageLoading,
-    getVirtualScrollContainer,
-    bindVirtualScrollListener,
-    unbindVirtualScrollListener,
-    invalidatePaginationGeneration,
-    resetPaginationState,
-    initialize: initializePagination,
-  } = useAASListPagination({
-    virtualScrollRef,
     itemHeight,
-    minPageLimit,
-    maxPageLimit: 300,
-    pageSizeMultiplier: 3,
-    prefetchThresholdInRows,
-    scrollLoadDebounceMs: 200,
-    minPageLoadIntervalMs: 350,
+    virtualScrollRef,
+    aasList,
+    allLoadedAas,
+    searchValue,
+    advancedQueryDialog,
+    advancedQueryDraft,
+    querySearch,
+    hasMorePages,
+    listLoading,
+    parsedSearch,
+    isSearchLimited,
+    visiblePageLoading,
+    invalidatePaginationGeneration,
+    resetList,
+    loadFirstPage,
+    executeSearchExpression,
+    runAdvancedQuery,
+    clearQueryResults,
+    searchQueryDraft,
+    resetAdvancedQueryDraft,
+    retryQueryPage,
+    isSelected,
+  } = useAASListSearch({
     fetchPage: async ({ limit, cursor }) => {
       const infrastructure = props.infrastructure
       const page = await fetchAasListPage({ limit, cursor, infrastructure: infrastructure ?? undefined })
@@ -303,42 +268,16 @@ SPDX-License-Identifier: MIT
       }
       return page
     },
-    onPageItems: items => {
-      const incomingItems = items
-        .toSorted(compareAasById)
-        .filter((item: any) => {
-          if (!item?.id || loadedIds.has(item.id)) {
-            return false
-          }
-          loadedIds.add(item.id)
-          return true
-        })
-        .map((item: any) => preprocessListItem(item))
-
-      if (incomingItems.length > 0) {
-        allLoadedAas.value = appendOrMergeSortedAasById(allLoadedAas.value, incomingItems)
-        applyCurrentFilter()
-      }
-    },
-  })
-
-  const querySearch = useQuerySearch<any>({
-    debounceMs: 300,
-    pageLimit: minPageLimit,
-    getKey: item => item?.id ?? JSON.stringify(item),
-    fetchPage: (query, options) =>
+    fetchQueryPage: (query, options) =>
       queryPage<any>(aasRepoUrl.value, queryTarget, query, { ...options, infrastructure: props.infrastructure ?? undefined }),
-  })
-
-  const { activateQueryResults, unbindQueryScrollListener, retryQueryPage } = useQuerySearchScroll({
-    querySearch,
-    getScrollContainer: getVirtualScrollContainer,
-    prefetchDistance: itemHeight * prefetchThresholdInRows,
-    stopPagination: () => {
-      invalidatePaginationGeneration()
-      unbindVirtualScrollListener()
-    },
-    syncItems: syncQueryItems,
+    queryTarget,
+    queryAvailable,
+    infrastructureTemplate: () => infrastructureTemplate.value,
+    selectedAas,
+    listItemFields: item => ({
+      aas: item,
+      endpoints: [{ protocolInformation: { href: getAasEndpointById(item.id, props.infrastructure ?? undefined) }, interface: 'AAS-3.0' }],
+    }),
   })
 
   // Computed Properties
@@ -346,10 +285,6 @@ SPDX-License-Identifier: MIT
   const listItemColor = computed(() => theme.current.value.colors.listItem)
   const aasRepoUrl = computed(() => props.infrastructure ? getActiveComponentUrlForTemplate(props.infrastructure, 'AASRepo') : '')
   const infrastructureTemplate = computed(() => props.infrastructure?.template ?? 'full')
-  const listLoading = computed(() => isLoadingInitialPage.value)
-  const parsedSearch = computed(() => parseQuerySearchExpression(queryTarget, searchValue.value, infrastructureTemplate.value))
-  const isSearchLimited = computed(() => !queryAvailable.value && searchValue.value.trim() !== '' && hasMorePages.value)
-  const visiblePageLoading = computed(() => querySearch.loadingMore.value || pageLoading.value)
   // The repository answered without any AAS, not just a search without matches
   const repositoryEmpty = computed(() =>
     !!props.infrastructure
@@ -386,35 +321,6 @@ SPDX-License-Identifier: MIT
     { immediate: true },
   )
 
-  watch(
-    () => selectedAas.value,
-    () => {
-      applyCurrentFilter()
-      scrollToSelectedAas()
-    },
-  )
-
-  watch(
-    () => listLoading.value,
-    loading => {
-      if (loading) {
-        unbindVirtualScrollListener()
-        return
-      }
-
-      void nextTick(() => {
-        if (!querySearch.activeMode.value) bindVirtualScrollListener()
-      })
-    },
-  )
-
-  // Lifecycle Hooks
-  onBeforeUnmount(() => {
-    unbindVirtualScrollListener()
-    unbindQueryScrollListener()
-    querySearch.invalidate()
-  })
-
   // Methods
   async function initialize (): Promise<void> {
     queryAvailable.value = false
@@ -435,45 +341,10 @@ SPDX-License-Identifier: MIT
   async function loadCompleteAasList (): Promise<void> {
     loadFailure.value = null
     invalidatePaginationGeneration()
-    aasList.value = []
-    allLoadedAas.value = []
-    loadedIds.clear()
-    resetPaginationState(true)
+    resetList(true)
     if (!props.infrastructure) return
 
-    await initializePagination(scrollToSelectedAas)
-  }
-
-  function preprocessListItem (item: any): any {
-    return {
-      ...item,
-      aas: item,
-      endpoints: [{ protocolInformation: { href: getAasEndpointById(item.id, props.infrastructure ?? undefined) }, interface: 'AAS-3.0' }],
-      idLower: item?.id?.toLowerCase() || '',
-      idShortLower: item?.idShort?.toLowerCase() || '',
-      nameLower: nameToDisplay(item).toLowerCase(),
-      descLower: descriptionToDisplay(item).toLowerCase(),
-    }
-  }
-
-  function applyCurrentFilter (): void {
-    if (querySearch.activeMode.value) {
-      aasList.value = withPinnedItem(allLoadedAas.value, selectedAas.value)
-      return
-    }
-
-    const trimmedSearch = searchValue.value.trim().toLowerCase()
-    const filteredItems = trimmedSearch === ''
-      ? allLoadedAas.value
-      : allLoadedAas.value.filter(
-        aas =>
-          aas.idLower.includes(trimmedSearch)
-          || aas.idShortLower.includes(trimmedSearch)
-          || aas.nameLower.includes(trimmedSearch)
-          || aas.descLower.includes(trimmedSearch),
-      )
-
-    aasList.value = withPinnedItem(filteredItems, selectedAas.value)
+    await loadFirstPage()
   }
 
   async function submitSearch (): Promise<void> {
@@ -483,84 +354,29 @@ SPDX-License-Identifier: MIT
       return
     }
 
-    if (!queryAvailable.value) {
-      applyCurrentFilter()
-      scrollToSelectedAas()
-      return
-    }
-
-    const query = buildStructuredSearchQuery(
-      queryTarget,
-      parsedSearch.value.text,
-      parsedSearch.value.filters,
-      'all',
-      infrastructureTemplate.value,
-    )
-    if (!query) return
-
-    const success = await querySearch.execute(query, parsedSearch.value.filters.length > 0 ? 'filters' : 'quick')
-    if (success) activateQueryResults()
+    await executeSearchExpression()
   }
 
   async function clearQuerySearch (): Promise<void> {
     searchValue.value = ''
-    querySearch.clear()
-    unbindQueryScrollListener()
+    clearQueryResults()
     await loadCompleteAasList()
   }
 
   function openSearchDialog (): void {
     if (advancedQueryDraft.value.trim() === '') {
-      const structuredQuery = buildStructuredSearchQuery(
-        queryTarget,
-        parsedSearch.value.text,
-        parsedSearch.value.filters,
-        'all',
-        infrastructureTemplate.value,
-      )
-      advancedQueryDraft.value = structuredQuery
-        ? JSON.stringify(structuredQuery, null, 2)
-        : createQueryExample(queryTarget)
+      advancedQueryDraft.value = searchQueryDraft()
     }
     advancedQueryDialog.value = true
   }
 
-  function resetAdvancedQueryDraft (): void {
-    advancedQueryDraft.value = createQueryExample(queryTarget)
-  }
-
   async function executeAdvancedQuery (query: QueryLanguageQuery): Promise<void> {
-    const success = await querySearch.execute(query, 'advanced')
-    if (!success) return
-
-    searchValue.value = ''
-    activateQueryResults()
-    advancedQueryDialog.value = false
-  }
-
-  function syncQueryItems (): void {
-    loadedIds.clear()
-    for (const item of querySearch.items.value) {
-      if (item?.id) loadedIds.add(item.id)
+    if (await runAdvancedQuery(query)) {
+      advancedQueryDialog.value = false
     }
-    allLoadedAas.value = querySearch.items.value
-      .map(item => preprocessListItem(item))
-      .toSorted(compareAasById)
-    applyCurrentFilter()
   }
 
   function selectAas (aas: any): void {
-    selectedAas.value = aasIsSelected(aas) ? null : aas
-  }
-
-  function aasIsSelected (aas: any): boolean {
-    return !!selectedAas.value?.id && selectedAas.value.id === aas?.id
-  }
-
-  function scrollToSelectedAas (): void {
-    const index = aasList.value.findIndex(aas => aasIsSelected(aas))
-    if (index !== -1) {
-      void nextTick(() => virtualScrollRef.value?.scrollToIndex(index))
-    }
+    selectedAas.value = isSelected(aas) ? null : aas
   }
 </script>

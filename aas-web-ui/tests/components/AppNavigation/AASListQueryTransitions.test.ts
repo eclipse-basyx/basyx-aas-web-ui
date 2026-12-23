@@ -353,7 +353,7 @@ describe('AAS list query transitions', () => {
     await flushPromises()
     await (wrapper.vm as any).loadQueryFavorite({ id: 'saved', name: 'Repository', target: 'aas-repository', query }, 'edit')
 
-    ;(wrapper.vm as any).resetAdvancedQueryDraft()
+    ;(wrapper.vm as any).resetAdvancedQuery()
 
     expect((wrapper.vm as any).advancedFavoriteId).toBeUndefined()
     expect((wrapper.vm as any).advancedFavoriteName).toBe('')
@@ -703,7 +703,7 @@ describe('AAS list query transitions', () => {
     await flushPromises()
 
     expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['missing-normal-aas'])
-    expect((wrapper.vm as any).pageLoading).toBe(false)
+    expect((wrapper.vm as any).visiblePageLoading).toBe(false)
   })
 
   it('restores the last committed search when a replacement query fails', async () => {
@@ -991,5 +991,27 @@ describe('AAS list query transitions', () => {
     expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['SensorA'])
     expect(state.routeQuery.value).toEqual({ aasQuery: JSON.stringify(repoQuery), aasSearchScope: 'repository' })
     expect((wrapper.vm as any).advancedFavoriteId).toBe(repoId)
+  })
+
+  it('does not resume scrolling after unmount with local URL search and selection', async () => {
+    state.routeQuery.value = { aasSearch: 'alpha', aas: 'https://infra.example/shells/cHVtcA' }
+    state.selectedAAS.value = createAas('pump')
+    let resolvePage!: (page: any) => void
+    mocks.fetchAasShellListPage.mockReturnValueOnce(new Promise(resolve => {
+      resolvePage = resolve
+    }))
+    const wrapper = mount(AASList, { shallow: true })
+    await flushPromises()
+    expect(mocks.fetchAasShellListPage).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    vi.useFakeTimers()
+    try {
+      resolvePage({ items: [createAas('pump'), createAas('alpha')], hasMore: false, source: 'registry' })
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
