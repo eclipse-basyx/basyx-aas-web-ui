@@ -5,6 +5,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createVuetify } from 'vuetify'
 import { TIMESPAN_SEMANTIC_ID } from '@/components/SubmodelElements/DateTimeRange/timespan'
 import OperationResultValue from '@/components/SubmodelElements/OperationResultValue.vue'
 import SubmodelElementView from '@/components/SubmodelElementView.vue'
@@ -178,6 +179,30 @@ describe('SubmodelElementView Operation-owned inline updates', () => {
       mocks.selectedNode.persistence.expectedJson,
     )
     expect(wrapper.get('[data-testid="range"]').text()).toBe([draft.min, draft.max].join('|'))
+    wrapper.unmount()
+  })
+
+  it('starts with the concept description panels collapsed', async () => {
+    mocks.selectedNode = {
+      modelType: 'Property',
+      idShort: 'temperature',
+      conceptDescriptions: [{ id: 'https://example.com/ids/cd/Temperature', modelType: 'ConceptDescription' }],
+    }
+    const wrapper = mount(SubmodelElementView, {
+      global: {
+        plugins: [createPinia(), createVuetify()],
+        stubs: {
+          ConceptDescription: true,
+          IdentificationElement: true,
+          LastSync: true,
+          Property: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.findAll('.v-expansion-panel')).not.toHaveLength(0)
+    expect(wrapper.find('.v-expansion-panel--active').exists()).toBe(false)
     wrapper.unmount()
   })
 })

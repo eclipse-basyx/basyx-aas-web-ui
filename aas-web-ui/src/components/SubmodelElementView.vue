@@ -291,7 +291,7 @@ SPDX-License-Identifier: MIT
   const submodelElementData = ref({} as any)
   const conceptDescriptions = ref([] as Array<any>)
   const autoSyncInterval = ref<number | undefined>(undefined) // interval to send requests to the AAS
-  const expandedCdIndex = ref(0)
+  const expandedCdIndex = ref<number | undefined>(undefined)
 
   // Computed Properties
   const aasRegistryURL = computed(() => infrastructureStore.getAASRegistryURL)
