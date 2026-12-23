@@ -92,8 +92,8 @@ SPDX-License-Identifier: MIT
             "
             class="mt-2"
           />
-          <!-- SubmodelELement SupplementalSemanticID -->
-          <SupplementalSemanticID
+          <!-- SubmodelELement SupplementalSemanticId -->
+          <SupplementalSemanticId
             v-if="
               submodelElementData.supplementalSemanticIds &&
                 submodelElementData.supplementalSemanticIds.length > 0

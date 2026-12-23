@@ -11,7 +11,7 @@ import InfoExpansionPanel from '@/components/UIComponents/InfoExpansionPanel.vue
 import QualifierElement from '@/components/UIComponents/QualifierElement.vue'
 import SemanticId from '@/components/UIComponents/SemanticId.vue'
 import SpecificAssetIds from '@/components/UIComponents/SpecificAssetIds.vue'
-import SupplementalSemanticID from '@/components/UIComponents/SupplementalSemanticID.vue'
+import SupplementalSemanticId from '@/components/UIComponents/SupplementalSemanticId.vue'
 
 vi.mock('@/composables/ClipboardUtil', () => ({
   useClipboardUtil: () => ({
@@ -113,13 +113,13 @@ describe('QualifierElement.vue', () => {
   })
 })
 
-describe('SupplementalSemanticID.vue', () => {
+describe('SupplementalSemanticId.vue', () => {
   const supplementalSemanticIdsArray = [
     { type: 'ExternalReference', keys: [{ type: 'GlobalReference', value: 'https://example.com/ids/cd/Supplemental' }] },
   ]
 
   it('renders the supplemental semantic id panel collapsed by default', async () => {
-    const wrapper = mountWithVuetify(SupplementalSemanticID, {
+    const wrapper = mountWithVuetify(SupplementalSemanticId, {
       props: { supplementalSemanticIdsArray, supplementalSemanticIdsTitle: 'Supplemental Semantic ID' },
     })
 
@@ -132,7 +132,7 @@ describe('SupplementalSemanticID.vue', () => {
   })
 
   it('renders nothing for an empty supplemental semantic id array', () => {
-    const wrapper = mountWithVuetify(SupplementalSemanticID, { props: { supplementalSemanticIdsArray: [] } })
+    const wrapper = mountWithVuetify(SupplementalSemanticId, { props: { supplementalSemanticIdsArray: [] } })
 
     expect(wrapper.find('.v-expansion-panel').exists()).toBe(false)
   })
