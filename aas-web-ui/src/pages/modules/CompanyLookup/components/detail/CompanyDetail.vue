@@ -82,33 +82,28 @@ SPDX-License-Identifier: MIT
 
             <v-divider v-if="hasItems(company.nameOptions)" class="mt-2" />
 
-            <CompanyProperty hide-divider :title="t('detail.fields.nameOptions')" :value="company.nameOptions" />
+            <CompanyChipPanel :title="t('detail.fields.nameOptions')" :values="company.nameOptions" />
 
             <v-divider v-if="hasItems(company.assetIdRegexPatterns)" class="mt-2" />
 
-            <CompanyProperty
-              hide-divider
+            <CompanyChipPanel
               :title="t('detail.fields.assetIdRegexPatterns')"
-              :value="company.assetIdRegexPatterns"
+              :values="company.assetIdRegexPatterns"
             />
 
             <v-divider v-if="hasItems(company.endpoints)" class="mt-2" />
 
-            <v-list-item v-if="hasItems(company.endpoints)">
-              <v-list-item-title class="text-title-small">
-                {{ t('detail.fields.endpoints') }}:
-              </v-list-item-title>
+            <InfoExpansionPanel v-if="hasItems(company.endpoints)" expanded :title="t('detail.fields.endpoints')">
+              <div v-for="({interface:inter, protocolInformation}, i) in company.endpoints" :key="inter">
+                <div class="d-flex align-center pt-2">
+                  <v-chip border class="opacity-60 mr-3" label size="x-small">{{ protocolInformation.endpointProtocol ?? "—" }}</v-chip>
 
-              <v-row v-for="({interface:inter, protocolInformation}, i) in company.endpoints" :key="inter" class="align-center ga-0 mt-0">
-                <v-col cols="auto">
-                  <v-chip border label size="x-small">{{ protocolInformation.endpointProtocol ?? "—" }}</v-chip>
-                </v-col>
+                  <CompanyProperty :title="inter" :value="protocolInformation.href" />
+                </div>
 
-                <v-col>
-                  <CompanyProperty :hide-divider="i === company.endpoints.length-1" :title="inter" :value="protocolInformation.href" />
-                </v-col>
-              </v-row>
-            </v-list-item>
+                <v-divider v-if="i < company.endpoints.length - 1" class="mt-2" opacity="0.05" />
+              </div>
+            </InfoExpansionPanel>
           </v-list>
         </v-card>
       </template>
@@ -137,6 +132,7 @@ SPDX-License-Identifier: MIT
   import CompanyOptions from '../../components/options/CompanyOptions.vue'
   import { VIEW, VIEWS } from '../../constants/view'
   import { useCompanyLookupI18n } from '../../i18n/useCompanyLookupI18n'
+  import CompanyChipPanel from './CompanyChipPanel.vue'
   import CompanyJsonView from './CompanyJsonView.vue'
   import CompanyProperty from './CompanyProperty.vue'
 

@@ -1,0 +1,28 @@
+<!--
+SPDX-FileCopyrightText: 2026 the Eclipse BaSyx Authors
+
+SPDX-License-Identifier: MIT
+-->
+
+<template>
+  <InfoExpansionPanel v-if="hasItems(values)" :title="title">
+    <div class="d-flex flex-wrap ga-2 pt-2">
+      <v-chip
+        v-for="item in values"
+        :key="item"
+        border
+        class="opacity-60"
+        label
+        size="x-small"
+      >
+        <CopyableValue :copy-title="title" :value="item" />
+      </v-chip>
+    </div>
+  </InfoExpansionPanel>
+</template>
+
+<script setup lang="ts">
+  import { hasItems } from '@/utils/array'
+
+  defineProps<{ title: string, values?: string[] | null }>()
+</script>

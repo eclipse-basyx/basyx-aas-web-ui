@@ -5,19 +5,14 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-list-item v-if="hasItems(valueList)">
-    <v-list-item-title class="text-title-small">
+  <v-list-item v-if="hasItems(valueList)" class="pa-0 mt-0" min-height="0">
+    <v-list-item-title>
       {{ title }}:
     </v-list-item-title>
 
-    <div class="d-flex flex-column ga-2 pt-1 pb-2">
-
-      <v-list-item-subtitle v-for="(item) in valueList" :key="item">
-        <CopyableValue :copy-title="title" :value="item" />
-      </v-list-item-subtitle>
-    </div>
-
-    <v-divider v-if="!hideDivider" />
+    <v-list-item-subtitle v-for="(item) in valueList" :key="item">
+      <CopyableValue :copy-title="title" :value="item" />
+    </v-list-item-subtitle>
   </v-list-item>
 
 </template>
@@ -25,7 +20,7 @@ SPDX-License-Identifier: MIT
 <script setup lang="ts">
   import { hasItems } from '@/utils/array'
 
-  const { value, title } = defineProps<{ value?: null | string | string[], title: string, hideDivider?: boolean }>()
+  const { value, title } = defineProps<{ value?: null | string | string[], title: string }>()
 
   // Normalize value list
   const valueList = computed<string[]>(() => {
