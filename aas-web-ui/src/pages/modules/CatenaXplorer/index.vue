@@ -330,12 +330,14 @@ SPDX-License-Identifier: MIT
   const isSavingDescriptor = ref(false)
   const dspEndpointDialog = ref(false)
   const dspEndpointDescriptor = ref<any>(null)
+  // The AAS of the Submodel descriptor, kept from opening, as the selection may change while the dialog is open
+  const dspEndpointAasId = ref('')
   // The edited endpoint as index in `endpoints` of the Submodel descriptor; null adds one
   const dspEndpointIndex = ref<number | null>(null)
   const dspEndpointError = ref('')
   const isSavingDspEndpoint = ref(false)
   const deleteDspEndpointDialog = ref(false)
-  const dspEndpointToDelete = ref<{ submodelDescriptor: any, index: number } | null>(null)
+  const dspEndpointToDelete = ref<{ aasId: string, submodelDescriptor: any, index: number } | null>(null)
   const isDeletingDspEndpoint = ref(false)
   const deleteDescriptorDialog = ref(false)
   const descriptorToDelete = ref<any | null>(null)
@@ -1552,6 +1554,7 @@ SPDX-License-Identifier: MIT
 
   function openDspEndpointDialog (submodelDescriptor: any, index: number | null): void {
     dspEndpointError.value = ''
+    dspEndpointAasId.value = selectedDescriptor.value?.id ?? ''
     dspEndpointDescriptor.value = submodelDescriptor
     dspEndpointIndex.value = index
     dspEndpointDialog.value = true
@@ -1562,7 +1565,7 @@ SPDX-License-Identifier: MIT
     isSavingDspEndpoint.value = true
 
     try {
-      const saved = await putSubmodelDescriptor(changed)
+      const saved = await putSubmodelDescriptor(dspEndpointAasId.value, changed)
       if (saved === null) {
         return
       }
@@ -1579,7 +1582,7 @@ SPDX-License-Identifier: MIT
   }
 
   function openDeleteDspEndpointDialog (submodelDescriptor: any, index: number): void {
-    dspEndpointToDelete.value = { submodelDescriptor, index }
+    dspEndpointToDelete.value = { aasId: selectedDescriptor.value?.id ?? '', submodelDescriptor, index }
     deleteDspEndpointDialog.value = true
   }
 
@@ -1600,7 +1603,7 @@ SPDX-License-Identifier: MIT
     isDeletingDspEndpoint.value = true
 
     try {
-      const deleted = await putSubmodelDescriptor(changed)
+      const deleted = await putSubmodelDescriptor(target.aasId, changed)
       if (deleted === null) {
         return
       }
@@ -1614,19 +1617,18 @@ SPDX-License-Identifier: MIT
     }
   }
 
-  // Writes one Submodel descriptor of the selected AAS descriptor; null if nothing may be written or the infrastructure changed meanwhile
-  async function putSubmodelDescriptor (submodelDescriptor: any): Promise<boolean | null> {
-    const aasDescriptor = selectedDescriptor.value
-    if (!canEditDspEndpoints.value || !aasDescriptor) {
+  // Writes one Submodel descriptor of an AAS descriptor; null if nothing may be written or the infrastructure changed meanwhile
+  async function putSubmodelDescriptor (aasId: string, submodelDescriptor: any): Promise<boolean | null> {
+    if (!canEditDspEndpoints.value || aasId === '') {
       return null
     }
 
     const generation = descriptorSourceGeneration
     let saved = false
     try {
-      saved = await putSubmodelDescriptorOfAas(aasDescriptor.id, submodelDescriptor)
+      saved = await putSubmodelDescriptorOfAas(aasId, submodelDescriptor)
       if (saved && generation === descriptorSourceGeneration) {
-        await refreshDescriptor(aasDescriptor.id, generation)
+        await refreshDescriptor(aasId, generation)
       }
     } catch (error) {
       console.warn(error)

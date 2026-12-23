@@ -718,6 +718,25 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
       expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
     })
 
+    it('writes to the AAS the dialogs were opened for after the selection changed', async () => {
+      const copy = { ...descriptors[0]!, id: 'urn:example:aas:copy', submodelDescriptors: [] }
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      mockDeps.fetchAasDescriptorById.mockResolvedValue(copy)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="delete-dsp"]').trigger('click')
+      mockRouteState.route.query = { descriptorId: copy.id }
+      await flushPromises()
+      expect(wrapper.findComponent({ name: 'DescriptorDetails' }).props('descriptor').id).toBe(copy.id)
+
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      dspDeleteDialog(wrapper).vm.$emit('delete')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas.mock.calls.map(call => call[0])).toEqual([descriptors[0]!.id, descriptors[0]!.id])
+    })
+
     it('replaces only the saved descriptor, so the details keep their open panels', async () => {
       const refreshed = {
         ...descriptors[0],
