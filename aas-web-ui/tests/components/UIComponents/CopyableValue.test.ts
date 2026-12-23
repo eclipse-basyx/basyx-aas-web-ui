@@ -39,21 +39,17 @@ describe('CopyableValue.vue', () => {
     expect(wrapper.text()).toBe('Label:https://example.com/ids/1')
   })
 
-  it('shows the copy icon only while hovering', async () => {
+  it('shows a labelled copy button before hovering', () => {
     const wrapper = mountValue({ copyTitle: 'ID', value: 'https://example.com/ids/1' })
 
-    expect(wrapper.find('.v-icon').exists()).toBe(false)
-    await wrapper.trigger('mouseenter')
-    expect(wrapper.find('.v-icon').exists()).toBe(true)
-    expect(wrapper.classes()).toContain('cursor-pointer')
-    await wrapper.trigger('mouseleave')
-    expect(wrapper.find('.v-icon').exists()).toBe(false)
+    expect(wrapper.find('button').attributes('aria-label')).toBe('Copy ID')
+    expect(wrapper.find('button .v-icon').html()).toContain('mdi-clipboard-file-outline')
   })
 
-  it('copies the value with its title on click', async () => {
+  it('copies the value with its title on a button click', async () => {
     const wrapper = mountValue({ copyTitle: 'ID', value: 'https://example.com/ids/1' })
 
-    await wrapper.trigger('click')
+    await wrapper.find('button').trigger('click')
 
     expect(copyToClipboard).toHaveBeenCalledWith(
       'https://example.com/ids/1',
@@ -62,12 +58,10 @@ describe('CopyableValue.vue', () => {
     )
   })
 
-  it('copies nothing for a blank value', async () => {
+  it('shows no copy button for a blank value', () => {
     const wrapper = mountValue({ copyTitle: 'ID', value: '  ' })
 
-    await wrapper.trigger('click')
-
-    expect(copyToClipboard).not.toHaveBeenCalled()
+    expect(wrapper.find('button').exists()).toBe(false)
   })
 
   it('keeps a separate copy icon per instance', async () => {
@@ -77,9 +71,7 @@ describe('CopyableValue.vue', () => {
     const first = mountValue({ copyTitle: 'ID', value: 'a' })
     const second = mountValue({ copyTitle: 'ID', value: 'b' })
 
-    await first.trigger('click')
-    await first.trigger('mouseenter')
-    await second.trigger('mouseenter')
+    await first.find('button').trigger('click')
 
     expect(first.find('.v-icon').html()).toContain('mdi-check')
     expect(second.find('.v-icon').html()).toContain('mdi-clipboard-file-outline')

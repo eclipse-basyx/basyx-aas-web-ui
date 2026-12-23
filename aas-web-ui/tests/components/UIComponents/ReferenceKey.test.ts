@@ -45,7 +45,7 @@ describe('ReferenceKey.vue', () => {
   it('copies the key value on click', async () => {
     const wrapper = mountKey()
 
-    await wrapper.find('[data-testid="copyable-value"]').trigger('click')
+    await wrapper.find('[data-testid="copyable-value"] button').trigger('click')
 
     expect(copyToClipboard).toHaveBeenCalledWith(
       'https://example.com/ids/cd/Semantic',

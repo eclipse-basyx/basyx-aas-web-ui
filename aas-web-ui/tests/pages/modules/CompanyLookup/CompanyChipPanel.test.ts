@@ -59,7 +59,7 @@ describe('CompanyChipPanel.vue', () => {
     const wrapper = mountPanel(['Example', 'Example Inc.'])
 
     await wrapper.find('.v-expansion-panel-title').trigger('click')
-    await wrapper.findAll('.v-chip [data-testid="copyable-value"]')[1].trigger('click')
+    await wrapper.findAll('.v-chip [data-testid="copyable-value"] button')[1].trigger('click')
 
     expect(copyToClipboard).toHaveBeenCalledWith('Example Inc.', 'Name Options', expect.anything())
   })

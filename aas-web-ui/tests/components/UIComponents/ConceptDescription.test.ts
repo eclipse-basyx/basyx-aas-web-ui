@@ -28,6 +28,7 @@ const listItemStub = {
 }
 
 const vuetifyStubs = {
+  'v-btn': true,
   'v-card': slotStub,
   'v-chip': slotStub,
   'v-col': slotStub,

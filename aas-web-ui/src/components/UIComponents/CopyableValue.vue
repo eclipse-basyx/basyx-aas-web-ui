@@ -5,15 +5,22 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <span
-    :class="isHovering ? 'cursor-pointer' : ''"
-    data-testid="copyable-value"
-    @click="copy"
-    @mouseenter="isHovering = true"
-    @mouseleave="isHovering = false"
-  >
+  <span data-testid="copyable-value">
     <slot name="prepend" />
-    <v-icon v-if="isHovering" class="mr-1" color="subtitleText" size="x-small">{{ copyIcon }}</v-icon>
+    <!-- Before the value, so truncated values keep it visible; negative margin keeps the line height -->
+    <v-btn
+      v-if="hasContent(value)"
+      :aria-label="copyTitle ? `Copy ${copyTitle}` : 'Copy'"
+      class="mr-1 my-n1 text-medium-emphasis"
+      density="comfortable"
+      icon
+      size="x-small"
+      variant="text"
+      @click="copy"
+    >
+      <v-icon :icon="copyIcon" size="x-small" />
+    </v-btn>
+
     <span>{{ value }}</span>
   </span>
 </template>
@@ -38,13 +45,10 @@ SPDX-License-Identifier: MIT
   })
 
   // Data
-  const isHovering = ref(false)
   const copyIcon = ref<string>('mdi-clipboard-file-outline')
 
   // Methods
   function copy (): void {
-    if (hasContent(props.value)) {
-      copyToClipboard(props.value, props.copyTitle, copyIcon)
-    }
+    copyToClipboard(props.value, props.copyTitle, copyIcon)
   }
 </script>
