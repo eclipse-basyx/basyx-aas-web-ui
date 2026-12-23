@@ -411,6 +411,17 @@ describe('ReferableUtils.ts; Tests for \'uniqueNameToDisplay()\'', () => {
     expect(uniqueNameToDisplay(temperature, siblings)).toStrictEqual('Temperature')
   })
 
+  it('puts the index in front of a shared name when there is no idShort', () => {
+    const listItems = [
+      { conceptDescriptions: [temperatureConceptDescription] },
+      { conceptDescriptions: [temperatureConceptDescription] },
+    ]
+    const emptyListItems = [{}, {}]
+
+    expect(uniqueNameToDisplay(listItems[1], listItems)).toStrictEqual('[1] Temperature')
+    expect(uniqueNameToDisplay(emptyListItems[0], emptyListItems)).toStrictEqual('[0]')
+  })
+
   it('returns a unique name unchanged', () => {
     expect(uniqueNameToDisplay(pressure, siblings)).toStrictEqual('Pressure')
     expect(uniqueNameToDisplay(inletTemperature, [inletTemperature, pressure])).toStrictEqual('Temperature')

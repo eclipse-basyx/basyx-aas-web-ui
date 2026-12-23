@@ -106,22 +106,28 @@ export function useReferableUtils () {
    *
    * Siblings may get the same name, e.g. from the `preferredName` of a shared Concept Description.
    * Then the `idShort` is appended in parentheses, e.g. `Temperature (InletTemperature)`,
-   * unless the name already equals the `idShort`. A unique name is returned unchanged.
+   * unless the name already equals the `idShort`. An element without `idShort`, e.g. the child
+   * of a SubmodelElementList, gets its index in front instead, as in the tree, e.g. `[0] Temperature`.
+   * A unique name is returned unchanged.
    *
    * @param {Object} referable - The Referable object to extract the display name from.
    * @param {Array} siblings - The Referables shown in the same group, the Referable included.
    * @param {string} [language='en'] - The language code for the desired display name text. Defaults to 'en'.
-   * @returns {string} The display name, extended by the `idShort` if another sibling has the same name.
+   * @returns {string} The display name, extended by the `idShort` or index if another sibling has the same name.
    */
   function uniqueNameToDisplay (referable: any, siblings: Array<any>, language = 'en'): string {
     const name = nameToDisplay(referable, language)
     const isDuplicate = siblings.some(sibling => sibling !== referable && nameToDisplay(sibling, language) === name)
 
-    if (isDuplicate && referable?.idShort && referable.idShort !== name) {
-      return `${name} (${referable.idShort})`
+    if (!isDuplicate) {
+      return name
     }
 
-    return name
+    if (referable?.idShort) {
+      return referable.idShort === name ? name : `${name} (${referable.idShort})`
+    }
+
+    return `[${siblings.indexOf(referable)}] ${name}`.trim()
   }
 
   /**
