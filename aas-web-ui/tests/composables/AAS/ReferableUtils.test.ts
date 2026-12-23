@@ -418,10 +418,12 @@ describe('ReferableUtils.ts; Tests for \'uniqueNameToDisplay()\'', () => {
     ]
     const singleListItem = { conceptDescriptions: [temperatureConceptDescription] }
     const emptyListItem = {}
+    const unnamedCollection = { modelType: 'SubmodelElementCollection' }
 
     expect(uniqueNameToDisplay(listItems[1], listItems)).toStrictEqual('[1] Temperature')
     expect(uniqueNameToDisplay(singleListItem, [singleListItem])).toStrictEqual('[0] Temperature')
     expect(uniqueNameToDisplay(emptyListItem, [emptyListItem])).toStrictEqual('[0]')
+    expect(uniqueNameToDisplay(unnamedCollection, [unnamedCollection])).toStrictEqual('[0] SubmodelElementCollection')
   })
 
   it('returns a unique name unchanged', () => {

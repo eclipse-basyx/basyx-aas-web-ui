@@ -105,7 +105,7 @@ export function useReferableUtils () {
    * Returns the display name of a Referable that is unique among its siblings.
    *
    * An element without `idShort`, e.g. the child of a SubmodelElementList, gets its index in front,
-   * as in the tree, e.g. `[0] Temperature`.
+   * as in the tree, e.g. `[0] Temperature`, or `[0] SubmodelElementCollection` without a name.
    * Other siblings may get the same name, e.g. from the `preferredName` of a shared Concept Description.
    * Then the `idShort` is appended in parentheses, e.g. `Temperature (InletTemperature)`,
    * unless the name already equals the `idShort`. A unique name is returned unchanged.
@@ -120,7 +120,7 @@ export function useReferableUtils () {
     const index = siblings.indexOf(referable)
 
     if (!referable?.idShort && index !== -1) {
-      return `[${index}] ${name}`.trim()
+      return `[${index}] ${name || referable?.modelType || ''}`.trim()
     }
 
     const isDuplicate = siblings.some(sibling => sibling !== referable && nameToDisplay(sibling, language) === name)
