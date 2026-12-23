@@ -77,6 +77,16 @@ describe('QualifierElement.vue', () => {
     expect(wrapper.text()).toContain('ExampleQualifierType')
   })
 
+  it('shows every qualifier field as text after expanding', async () => {
+    const wrapper = mountWithVuetify(QualifierElement, { props: { qualifierArray } })
+
+    await wrapper.find('.v-expansion-panel-title').trigger('click')
+
+    for (const text of ['Type:', 'ExampleQualifierType', 'Value Type:', 'xs:string', 'Value:', 'ExampleValue', 'ConceptQualifier']) {
+      expect(wrapper.text()).toContain(text)
+    }
+  })
+
   it('renders nothing for an empty qualifier array', () => {
     const wrapper = mountWithVuetify(QualifierElement, { props: { qualifierArray: [] } })
 
