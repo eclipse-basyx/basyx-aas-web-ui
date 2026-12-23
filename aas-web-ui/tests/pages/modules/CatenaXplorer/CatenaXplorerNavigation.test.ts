@@ -570,6 +570,7 @@ describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockDeps.routerPush.mockResolvedValue(undefined)
     mockState.allowEditing = true
     mockState.selectedInfrastructure = {
       id: 'catena-x-direct',
