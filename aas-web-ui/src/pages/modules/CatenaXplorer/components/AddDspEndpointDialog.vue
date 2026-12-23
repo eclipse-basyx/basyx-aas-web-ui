@@ -241,7 +241,8 @@ SPDX-License-Identifier: MIT
     const dsp = dspEndpoint.value.trim()
     const dataplane = dataplaneUrl.value.trim()
     const asset = assetId.value?.trim() ?? ''
-    if (!isHttpUrl(dsp) || !isHttpUrl(dataplane) || asset === '' || assetsLoading.value) {
+    // Adding shows the fields only once an infrastructure is chosen, so hidden values never count
+    if ((!isEdit.value && !infrastructureId.value) || !isHttpUrl(dsp) || !isHttpUrl(dataplane) || asset === '' || assetsLoading.value) {
       return null
     }
     const values = { dataplaneUrl: dataplane, submodelId: props.submodelDescriptor.id, assetId: asset, dspEndpoint: dsp }
@@ -305,13 +306,29 @@ SPDX-License-Identifier: MIT
     }
   })
 
+  // The dialog is reused for adding and editing, so each opening starts from an empty form. Resetting on close
+  // would show empty fields while the dialog fades out. The infrastructure is still reset on close, so its watcher
+  // doesn't run after the prefill.
   watch(() => props.modelValue, open => {
     if (!open) {
       infrastructureId.value = null
-    } else if (isEdit.value) {
+      return
+    }
+    resetForm()
+    if (isEdit.value) {
       prefillFromEndpoint()
     }
   }, { immediate: true })
+
+  function resetForm (): void {
+    ++assetQueryGeneration
+    dspEndpoint.value = ''
+    dataplaneUrl.value = ''
+    assets.value = []
+    assetId.value = null
+    assetsError.value = ''
+    assetsLoading.value = false
+  }
 
   function prefillFromEndpoint (): void {
     const info = getDspEndpointInfo(originalEndpoint.value)

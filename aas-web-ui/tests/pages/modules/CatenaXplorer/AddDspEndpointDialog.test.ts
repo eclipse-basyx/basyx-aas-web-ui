@@ -381,6 +381,20 @@ describe('AddDspEndpointDialog.vue', () => {
       expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
     })
 
+    it('starts Add with an empty form after a canceled edit', async () => {
+      const wrapper = mountEdit()
+      await wrapper.get('input[aria-label="Asset ID"]').setValue('asset-canceled')
+      await wrapper.setProps({ modelValue: false })
+      await wrapper.setProps({ endpointIndex: null, modelValue: true })
+
+      expect(addButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(preview(wrapper)).toBeUndefined()
+
+      await selectInfrastructure(wrapper, 'a')
+      expect(field(wrapper, 'Asset ID')).toBe('asset-1')
+      expect(preview(wrapper).endpoints.at(-1).protocolInformation.subprotocolBody).toBe('id=asset-1;dspEndpoint=https://edc-a.test/api/v1/dsp')
+    })
+
     it('overwrites the fields when an infrastructure is chosen', async () => {
       const wrapper = mountEdit()
       await selectInfrastructure(wrapper, 'a')
