@@ -11,15 +11,6 @@ SPDX-License-Identifier: MIT
       :small="small"
       :title="administrativeInformationTitle"
     >
-      <v-divider
-        v-if="
-          Array.isArray(administrativeInformationObject?.creator?.keys) &&
-            administrativeInformationObject?.creator?.keys.length > 0
-        "
-        class="mb-1"
-        opacity="0.05"
-      />
-
       <v-list class="pa-0" nav>
         <!-- Creator -->
         <v-list-item
@@ -27,7 +18,8 @@ SPDX-License-Identifier: MIT
             Array.isArray(administrativeInformationObject?.creator?.keys) &&
               administrativeInformationObject?.creator?.keys.length > 0
           "
-          class="ma-0"
+          class="pa-0 pt-2"
+          min-height="0"
         >
           <v-tooltip activator="parent" transition="slide-x-transition">
             <div
@@ -74,7 +66,8 @@ SPDX-License-Identifier: MIT
         <!-- Version and Revision -->
         <v-list-item
           v-if="administrativeInformationObject?.version || administrativeInformationObject?.revision"
-          class="ma-0"
+          class="pa-0 pt-2"
+          min-height="0"
         >
           <v-list-item-title>
             <template v-if="administrativeInformationObject?.version">
@@ -104,12 +97,17 @@ SPDX-License-Identifier: MIT
             administrativeInformationObject?.revision) &&
             administrativeInformationObject?.templateId
         "
+        class="mt-2"
         opacity="0.05"
       />
 
       <v-list class="pa-0" nav>
         <v-hover v-slot="{ isHovering, props }">
-          <v-list-item v-if="administrativeInformationObject?.templateId" class="ma-0">
+          <v-list-item
+            v-if="administrativeInformationObject?.templateId"
+            class="pa-0 pt-2"
+            min-height="0"
+          >
             <template #title>
               <span class="text-title-small">
                 {{ 'Template ID:' }}
@@ -150,6 +148,7 @@ SPDX-License-Identifier: MIT
             Array.isArray(administrativeInformationObject?.embeddedDataSpecifications) &&
             administrativeInformationObject?.embeddedDataSpecifications.length > 0
         "
+        class="mt-2"
         opacity="0.05"
       />
       <!-- Embedded Data Specifications -->

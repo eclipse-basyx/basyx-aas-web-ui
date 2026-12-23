@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
       title="Specific Asset IDs"
     >
       <div v-for="(specificAssetId, index) in specificAssetIds" :key="index">
-        <v-list-item-title>
+        <v-list-item-title class="pt-2">
           <v-hover v-slot="{ isHovering, props }">
             <div
               v-bind="props"
@@ -47,7 +47,7 @@ SPDX-License-Identifier: MIT
           :small="true"
         />
 
-        <v-divider v-if="index < specificAssetIds.length - 1" class="my-2" opacity="0.05" />
+        <v-divider v-if="index < specificAssetIds.length - 1" class="mt-2" opacity="0.05" />
       </div>
     </InfoExpansionPanel>
   </v-container>
