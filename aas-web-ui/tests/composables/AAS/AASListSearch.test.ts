@@ -150,7 +150,7 @@ describe('useAASListSearch', () => {
   it('starts no scroll to the selected AAS when the first page arrives after unmount', async () => {
     let resolvePage!: (page: { items: any[], hasMore: boolean }) => void
     const { list, selectedAas, wrapper } = setup({
-      fetchPage: vi.fn(() => new Promise(resolve => {
+      fetchPage: vi.fn(() => new Promise<{ items: any[], hasMore: boolean }>(resolve => {
         resolvePage = resolve
       })),
     })
