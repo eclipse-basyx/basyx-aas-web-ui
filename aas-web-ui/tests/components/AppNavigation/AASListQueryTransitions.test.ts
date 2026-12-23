@@ -353,7 +353,7 @@ describe('AAS list query transitions', () => {
     await flushPromises()
     await (wrapper.vm as any).loadQueryFavorite({ id: 'saved', name: 'Repository', target: 'aas-repository', query }, 'edit')
 
-    ;(wrapper.vm as any).resetAdvancedQueryDraft()
+    ;(wrapper.vm as any).resetAdvancedQuery()
 
     expect((wrapper.vm as any).advancedFavoriteId).toBeUndefined()
     expect((wrapper.vm as any).advancedFavoriteName).toBe('')
@@ -703,7 +703,7 @@ describe('AAS list query transitions', () => {
     await flushPromises()
 
     expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['missing-normal-aas'])
-    expect((wrapper.vm as any).pageLoading).toBe(false)
+    expect((wrapper.vm as any).visiblePageLoading).toBe(false)
   })
 
   it('restores the last committed search when a replacement query fails', async () => {
