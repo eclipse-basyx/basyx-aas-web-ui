@@ -58,6 +58,7 @@ SPDX-License-Identifier: MIT
           <!-- SubmodelELement Description -->
           <DescriptionElement
             v-if="submodelElementData.description && submodelElementData.description.length > 0"
+            collapsible
             :description-array="submodelElementData.description"
             :description-title="'Description'"
             :small="false"
@@ -72,12 +73,13 @@ SPDX-License-Identifier: MIT
             class="mt-2"
           />
           <!-- SubmodelELement SemanticID -->
-          <SemanticID
+          <SemanticId
             v-if="
               submodelElementData.semanticId &&
                 submodelElementData.semanticId.keys &&
                 submodelElementData.semanticId.keys.length > 0
             "
+            collapsible
             :semantic-id-object="submodelElementData.semanticId"
             :semantic-title="'Semantic ID'"
             :small="false"
@@ -90,8 +92,8 @@ SPDX-License-Identifier: MIT
             "
             class="mt-2"
           />
-          <!-- SubmodelELement SupplementalSemanticID -->
-          <SupplementalSemanticID
+          <!-- SubmodelELement SupplementalSemanticId -->
+          <SupplementalSemanticId
             v-if="
               submodelElementData.supplementalSemanticIds &&
                 submodelElementData.supplementalSemanticIds.length > 0
@@ -289,7 +291,7 @@ SPDX-License-Identifier: MIT
   const submodelElementData = ref({} as any)
   const conceptDescriptions = ref([] as Array<any>)
   const autoSyncInterval = ref<number | undefined>(undefined) // interval to send requests to the AAS
-  const expandedCdIndex = ref(0)
+  const expandedCdIndex = ref<number | undefined>(undefined)
 
   // Computed Properties
   const aasRegistryURL = computed(() => infrastructureStore.getAASRegistryURL)

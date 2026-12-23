@@ -30,10 +30,7 @@ SPDX-License-Identifier: MIT
                 </v-tooltip>
                 <!-- Reference Representation -->
                 <template #subtitle>
-                  <div class="pt-2">
-                    <v-chip border class="mr-2" label size="x-small">{{ keys.type }}</v-chip>
-                    <span>{{ keys.value }}</span>
-                  </div>
+                  <ReferenceKey :copy-title="capitalizeFirstLetter(referenceKey)" :reference-key="keys" />
                 </template>
               </v-list-item>
 

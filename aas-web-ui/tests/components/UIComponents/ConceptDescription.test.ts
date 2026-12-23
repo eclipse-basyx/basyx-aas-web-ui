@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import ConceptDescription from '@/components/UIComponents/ConceptDescription.vue'
 import DataSpecificationContent from '@/components/UIComponents/DataSpecificationContent.vue'
+
+vi.mock('@/composables/ClipboardUtil', () => ({
+  useClipboardUtil: () => ({ copyToClipboard: vi.fn() }),
+}))
 
 const slotStub = {
   template: '<div><slot /></div>',
@@ -24,11 +28,13 @@ const listItemStub = {
 }
 
 const vuetifyStubs = {
+  'v-btn': true,
   'v-card': slotStub,
   'v-chip': slotStub,
   'v-col': slotStub,
   'v-container': slotStub,
   'v-divider': true,
+  'v-hover': { template: '<div><slot :is-hovering="false" :props="{}" /></div>' },
   'v-icon': slotStub,
   'v-list': slotStub,
   'v-list-item': listItemStub,

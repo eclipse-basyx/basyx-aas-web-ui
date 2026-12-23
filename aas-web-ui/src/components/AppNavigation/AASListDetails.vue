@@ -127,8 +127,9 @@ SPDX-License-Identifier: MIT
               assetAdministrationShellData.displayName &&
                 assetAdministrationShellData.displayName.length > 0
             "
+            :background-color="'detailsCard'"
             :display-name-array="assetAdministrationShellData.displayName"
-            :display-name-title="'DisplayName'"
+            :display-name-title="'Display Name'"
             :small="false"
           />
 
@@ -145,6 +146,8 @@ SPDX-License-Identifier: MIT
               assetAdministrationShellData.description &&
                 assetAdministrationShellData.description.length > 0
             "
+            :background-color="'detailsCard'"
+            collapsible
             :description-array="assetAdministrationShellData.description"
             :description-title="'Description'"
             :small="false"

@@ -38,10 +38,11 @@ SPDX-License-Identifier: MIT
                             </template> -->
               <!-- Reference Representation -->
               <template #subtitle>
-                <div v-if="!isOperationVariable || isOutputVariable" class="pt-2">
-                  <v-chip border class="mr-2" label size="x-small">{{ key?.type }}</v-chip>
-                  <span> {{ key.value }}</span>
-                </div>
+                <ReferenceKey
+                  v-if="!isOperationVariable || isOutputVariable"
+                  copy-title="Reference"
+                  :reference-key="key"
+                />
                 <!-- Input Field containing the Variable Value -->
                 <v-text-field
                   v-else
