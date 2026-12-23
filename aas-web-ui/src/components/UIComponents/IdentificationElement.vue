@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <v-list-item v-if="identificationObject && Object.keys(identificationObject).length > 0">
       <!-- Tooltip with ID and idShort -->
       <div>
-        <div class="d-flex justify-space-between align-center">
+        <div class="d-flex justify-space-between align-center ga-2">
           <v-tooltip activator="parent" transition="slide-x-transition">
             <div
               v-if="
@@ -36,15 +36,16 @@ SPDX-License-Identifier: MIT
 
           <template v-if="identificationObject.modelType !== 'ConceptDescription'">
             <v-list-item-title>
-              <div class="text-primary text-body-large">
+              <div class="text-primary text-body-large text-truncate">
                 {{ nameToDisplay(identificationObject, 'en', defaultName) }}
               </div>
             </v-list-item-title>
             <!-- modelType -->
-            <v-chip v-if="vChipContent" color="primary" size="x-small">{{ vChipContent }}</v-chip>
+            <v-chip v-if="vChipContent" class="flex-shrink-0" color="primary" size="x-small">{{ vChipContent }}</v-chip>
 
             <v-chip
               v-else-if="identificationObject?.modelType && identificationObject.modelType.trim() !== ''"
+              class="flex-shrink-0"
               color="primary"
               size="x-small"
             >

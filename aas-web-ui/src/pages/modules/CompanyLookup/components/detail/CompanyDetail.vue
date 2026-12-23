@@ -96,9 +96,9 @@ SPDX-License-Identifier: MIT
             <InfoExpansionPanel v-if="hasItems(company.endpoints)" expanded :title="t('detail.fields.endpoints')">
               <div v-for="({interface:inter, protocolInformation}, i) in company.endpoints" :key="inter">
                 <div class="d-flex align-center pt-2">
-                  <v-chip border class="opacity-60 mr-3" label size="x-small">{{ protocolInformation.endpointProtocol ?? "—" }}</v-chip>
+                  <v-chip border class="flex-shrink-0 opacity-60 mr-3" label size="x-small">{{ protocolInformation.endpointProtocol ?? "—" }}</v-chip>
 
-                  <CompanyProperty :title="inter" :value="protocolInformation.href" />
+                  <CompanyProperty class="flex-1-1-0" style="min-width: 0" :title="inter" :value="protocolInformation.href" />
                 </div>
 
                 <v-divider v-if="i < company.endpoints.length - 1" class="mt-2" opacity="0.05" />

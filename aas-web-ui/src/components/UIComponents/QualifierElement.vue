@@ -38,7 +38,7 @@ SPDX-License-Identifier: MIT
             <div v-if="qualifier.value && !isEmptyString(qualifier.value)" class="pt-2">
               <span class="text-title-small mr-2">{{ 'Value:' }}</span>
 
-              <span class="text-body-medium text-medium-emphasis">{{ qualifier.value }}</span>
+              <span class="text-body-small text-medium-emphasis">{{ qualifier.value }}</span>
             </div>
           </div>
           <!-- Qualifier Kind -->

@@ -146,7 +146,7 @@ SPDX-License-Identifier: MIT
               assetAdministrationShellData.description &&
                 assetAdministrationShellData.description.length > 0
             "
-            background-color="detailsCard"
+            :background-color="'detailsCard'"
             collapsible
             :description-array="assetAdministrationShellData.description"
             :description-title="'Description'"

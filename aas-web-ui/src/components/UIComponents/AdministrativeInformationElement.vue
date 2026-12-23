@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
       :small="small"
       :title="administrativeInformationTitle"
     >
-      <v-list class="pa-0" nav>
+      <v-list class="pa-0 bg-transparent" nav>
         <!-- Creator -->
         <v-list-item
           v-if="
@@ -98,7 +98,7 @@ SPDX-License-Identifier: MIT
         opacity="0.05"
       />
 
-      <v-list class="pa-0" nav>
+      <v-list class="pa-0 bg-transparent" nav>
         <v-list-item
           v-if="administrativeInformationObject?.templateId"
           class="pa-0 pt-2"

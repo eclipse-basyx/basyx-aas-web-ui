@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
     >
       <v-list-item
         :class="!collapsible && semanticTitle && semanticTitle.trim().length > 0 && !small ? '' : 'pa-0'"
-        :min-height="collapsible ? 0 : undefined"
+        :min-height="collapsible || !semanticTitle ? 0 : undefined"
       >
         <!-- Tooltip with SemanticId -->
         <v-tooltip activator="parent" transition="slide-x-transition">

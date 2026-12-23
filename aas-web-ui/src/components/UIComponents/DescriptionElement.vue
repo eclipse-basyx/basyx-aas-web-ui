@@ -20,7 +20,7 @@ SPDX-License-Identifier: MIT
         </template>
         <!-- Descriptions List (different Languages) -->
         <v-list-item-subtitle v-for="(description, i) in descriptionArray" :key="i">
-          <v-row class="pt-2 ga-4 align-center">
+          <v-row class="pt-2 ga-2 align-center">
             <v-col cols="auto">
               <v-chip border label size="x-small">{{
                 description.language ? description.language : 'no-lang'
