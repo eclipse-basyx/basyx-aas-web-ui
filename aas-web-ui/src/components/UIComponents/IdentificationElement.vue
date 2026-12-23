@@ -53,84 +53,53 @@ SPDX-License-Identifier: MIT
           </template>
         </div>
         <!-- ID -->
-        <v-hover v-slot="{ isHovering, props }">
-          <v-list-item
-            v-if="
-              identificationObject?.id &&
-                !['SubmodelElementCollection', 'SubmodelElementList', 'Entity'].includes(
-                  identificationObject.modelType
-                )
-            "
-            class="pa-0 mt-0"
-            min-height="0"
-          >
-            <v-list-item-title>
-              <div>
-                {{ identificationTitle + ':' }}
-              </div>
-            </v-list-item-title>
+        <v-list-item
+          v-if="
+            identificationObject?.id &&
+              !['SubmodelElementCollection', 'SubmodelElementList', 'Entity'].includes(
+                identificationObject.modelType
+              )
+          "
+          class="pa-0 mt-0"
+          min-height="0"
+        >
+          <v-list-item-title>
+            <div>
+              {{ identificationTitle + ':' }}
+            </div>
+          </v-list-item-title>
 
-            <v-list-item-subtitle>
-              <span
-                v-bind="props"
-                :class="isHovering ? 'cursor-pointer' : ''"
-                @click="
-                  copyToClipboard(identificationObject.id, identificationTitle, getCopyIconAsRef())
-                "
-              >
-                <v-icon v-if="isHovering" class="mr-1" color="subtitleText" size="x-small">{{
-                  copyIcon
-                }}</v-icon>
-
-                <span>{{ identificationObject.id }}</span>
-              </span>
-            </v-list-item-subtitle>
-          </v-list-item>
-        </v-hover>
+          <v-list-item-subtitle>
+            <CopyableValue :copy-title="identificationTitle" :value="identificationObject.id" />
+          </v-list-item-subtitle>
+        </v-list-item>
         <!-- idShort -->
-        <v-hover v-slot="{ isHovering, props }">
-          <v-list-item
-            v-if="
-              identificationObject?.idShort &&
-                (!identificationObject?.modelType || identificationObject.modelType !== 'Asset')
-            "
-            class="pa-0 mt-0"
-            min-height="0"
-          >
-            <v-list-item-title>
-              <div>{{ idShortTitle + ':' }}</div>
-            </v-list-item-title>
+        <v-list-item
+          v-if="
+            identificationObject?.idShort &&
+              (!identificationObject?.modelType || identificationObject.modelType !== 'Asset')
+          "
+          class="pa-0 mt-0"
+          min-height="0"
+        >
+          <v-list-item-title>
+            <div>{{ idShortTitle + ':' }}</div>
+          </v-list-item-title>
 
-            <v-list-item-subtitle>
-              <span
-                v-bind="props"
-                :class="isHovering ? 'cursor-pointer' : ''"
-                @click="
-                  copyToClipboard(identificationObject.idShort, idShortTitle, getCopyIconAsRef())
-                "
-              >
-                <v-icon v-if="isHovering" class="mr-1" color="subtitleText" size="x-small">{{
-                  copyIcon
-                }}</v-icon>
-
-                <span>{{ identificationObject.idShort }}</span>
-              </span>
-            </v-list-item-subtitle>
-          </v-list-item>
-        </v-hover>
+          <v-list-item-subtitle>
+            <CopyableValue :copy-title="idShortTitle" :value="identificationObject.idShort" />
+          </v-list-item-subtitle>
+        </v-list-item>
       </div>
     </v-list-item>
   </v-container>
 </template>
 
 <script setup lang="ts">
-  import type { Ref } from 'vue'
   import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
-  import { useClipboardUtil } from '@/composables/ClipboardUtil'
 
   // Composables
   const { nameToDisplay } = useReferableUtils()
-  const { copyToClipboard } = useClipboardUtil()
 
   // Props
   defineProps({
@@ -155,10 +124,4 @@ SPDX-License-Identifier: MIT
       default: '',
     },
   })
-
-  // Data
-  const copyIcon = ref<string>('mdi-clipboard-file-outline')
-  function getCopyIconAsRef (): Ref {
-    return copyIcon
-  }
 </script>

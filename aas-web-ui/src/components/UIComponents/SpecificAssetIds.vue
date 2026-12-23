@@ -13,29 +13,17 @@ SPDX-License-Identifier: MIT
       title="Specific Asset IDs"
     >
       <div v-for="(specificAssetId, index) in specificAssetIds" :key="index">
-        <v-list-item-title class="pt-2">
-          <v-hover v-slot="{ isHovering, props }">
-            <div
-              v-bind="props"
+        <v-list-item class="pa-0 pt-2" min-height="0">
+          <v-list-item-title>
+            <span class="mr-1">{{ specificAssetId.name + ':' }}</span>
+
+            <CopyableValue
               class="text-body-small"
-              :class="isHovering ? 'cursor-pointer' : ''"
-              @click="
-                copyToClipboard(specificAssetId.value, specificAssetId.name, getCopyIconAsRef())
-              "
-            >
-              <span class="text-title-small">{{ specificAssetId.name + ': ' }}</span>
-
-              <v-icon
-                v-if="isHovering"
-                class="mr-1"
-                color="subtitleText"
-                size="x-small"
-              >mdi-clipboard-file-outline</v-icon>
-
-              <span>{{ specificAssetId.value }}</span>
-            </div>
-          </v-hover>
-        </v-list-item-title>
+              :copy-title="specificAssetId.name"
+              :value="specificAssetId.value"
+            />
+          </v-list-item-title>
+        </v-list-item>
 
         <SemanticId
           v-if="
@@ -54,12 +42,6 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script setup lang="ts">
-  import type { Ref } from 'vue'
-  import { useClipboardUtil } from '@/composables/ClipboardUtil'
-
-  // Composables
-  const { copyToClipboard } = useClipboardUtil()
-
   // Props
   defineProps({
     specificAssetIds: {
@@ -71,10 +53,4 @@ SPDX-License-Identifier: MIT
       default: '',
     },
   })
-
-  // Data
-  const copyIcon = ref<string>('mdi-clipboard-file-outline')
-  function getCopyIconAsRef (): Ref {
-    return copyIcon
-  }
 </script>

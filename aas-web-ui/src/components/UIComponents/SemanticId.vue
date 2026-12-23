@@ -27,10 +27,7 @@ SPDX-License-Identifier: MIT
         </template>
         <!-- SemanticId List -->
         <v-list-item-subtitle v-for="(semanticId, i) in semanticIdObject.keys" :key="i">
-          <div class="pt-2">
-            <v-chip border class="mr-2" label size="x-small">{{ semanticId.type }}</v-chip>
-            <span>{{ semanticId.value }}</span>
-          </div>
+          <ReferenceKey :copy-title="semanticTitle || 'Semantic ID'" :reference-key="semanticId" />
         </v-list-item-subtitle>
       </v-list-item>
     </component>

@@ -25,39 +25,31 @@ SPDX-License-Identifier: MIT
 
     <v-divider v-if="entityObject?.globalAssetId" />
     <!-- globalAssetId -->
-    <v-hover v-slot="{ isHovering, props: hoverProps }">
-      <v-list-item v-if="entityObject?.globalAssetId" class="px-1 pb-1 py-2 mb-3">
-        <template #title>
-          <div class="text-title-small mt-2">{{ 'Global Asset ID: ' }}</div>
-        </template>
+    <v-list-item v-if="entityObject?.globalAssetId" class="px-1 pb-1 py-2 mb-3">
+      <template #title>
+        <div class="text-title-small mt-2">{{ 'Global Asset ID: ' }}</div>
+      </template>
 
-        <template #append>
-          <v-btn
-            class="mr-2 text-buttonText"
-            color="primary"
-            :disabled="isDisabled(entityObject.globalAssetId)"
-            :loading="isLoading(entityObject.globalAssetId)"
-            size="small"
-            @click="jump(entityObject.globalAssetId)"
-          >Jump</v-btn>
-        </template>
+      <template #append>
+        <v-btn
+          class="mr-2 text-buttonText"
+          color="primary"
+          :disabled="isDisabled(entityObject.globalAssetId)"
+          :loading="isLoading(entityObject.globalAssetId)"
+          size="small"
+          @click="jump(entityObject.globalAssetId)"
+        >Jump</v-btn>
+      </template>
 
-        <template #subtitle>
-          <div
-            v-if="entityObject.globalAssetId"
-            v-bind="hoverProps"
-            :class="isHovering ? 'cursor-pointer' : ''"
-            @click="copyToClipboard(entityObject.globalAssetId, 'Global Asset ID', getCopyIconAsRef())"
-          >
-            <v-icon v-if="isHovering" class="mr-1" color="subtitleText" size="x-small">{{
-              copyIcon
-            }}</v-icon>
-
-            <span>{{ entityObject.globalAssetId ? entityObject.globalAssetId : '' }}</span>
-          </div>
-        </template>
-      </v-list-item>
-    </v-hover>
+      <template #subtitle>
+        <CopyableValue
+          v-if="entityObject.globalAssetId"
+          class="d-block"
+          copy-title="Global Asset ID"
+          :value="entityObject.globalAssetId"
+        />
+      </template>
+    </v-list-item>
 
     <v-divider v-if="entityObject.specificAssetIds && entityObject.specificAssetIds.length > 0" />
     <!-- specificAssetIds -->
@@ -105,10 +97,8 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { Ref } from 'vue'
   import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useAASDiscoveryClient } from '@/composables/Client/AASDiscoveryClient'
-  import { useClipboardUtil } from '@/composables/ClipboardUtil'
   import { useJumpHandling } from '@/composables/JumpHandling'
 
   const props = defineProps({
@@ -121,16 +111,11 @@ SPDX-License-Identifier: MIT
   // Composables
   const { getAasId } = useAASDiscoveryClient()
   const { fetchAasDescriptor } = useAASHandling()
-  const { copyToClipboard } = useClipboardUtil()
   const { jumpToAasByAasDescriptor } = useJumpHandling()
 
   const disabledStates = ref<any>({})
   const loadingStates = ref<any>({})
   const aasDescriptors = ref<any>({})
-  const copyIcon = ref<string>('mdi-clipboard-file-outline')
-  function getCopyIconAsRef (): Ref {
-    return copyIcon
-  }
 
   // Watchers
   watch(

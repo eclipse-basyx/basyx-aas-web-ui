@@ -36,10 +36,7 @@ SPDX-License-Identifier: MIT
 
           <template #subtitle>
             <v-list-item-subtitle v-for="(valueId, i) in propertyObject.valueId.keys" :key="i">
-              <div class="pt-2">
-                <v-chip border class="mr-2" label size="x-small">{{ valueId.type }}</v-chip>
-                <span>{{ valueId.value }}</span>
-              </div>
+              <ReferenceKey copy-title="ValueId" :reference-key="valueId" />
             </v-list-item-subtitle>
           </template>
         </v-list-item>

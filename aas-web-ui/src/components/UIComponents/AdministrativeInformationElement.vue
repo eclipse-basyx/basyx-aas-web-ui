@@ -34,7 +34,7 @@ SPDX-License-Identifier: MIT
           </v-tooltip>
 
           <template #title>
-            <span class="text-title-small">
+            <span>
               {{
                 administrativeInformationObject.creator.keys.length === 1
                   ? 'Creator:'
@@ -47,10 +47,7 @@ SPDX-License-Identifier: MIT
             v-for="(creator, i) in administrativeInformationObject.creator.keys"
             :key="i"
           >
-            <div v-if="creator?.type" class="pt-2">
-              <v-chip border class="mr-2" label size="x-small">{{ creator.type }}</v-chip>
-              <span>{{ creator.value }}</span>
-            </div>
+            <ReferenceKey v-if="creator?.type" copy-title="Creator" :reference-key="creator" />
           </v-list-item-subtitle>
         </v-list-item>
 
@@ -71,7 +68,7 @@ SPDX-License-Identifier: MIT
         >
           <v-list-item-title>
             <template v-if="administrativeInformationObject?.version">
-              <span class="text-title-small mt-2 mr-2">{{ 'Version:' }}</span>
+              <span class="mr-2">{{ 'Version:' }}</span>
 
               <v-chip border class="mr-5" label size="x-small">{{
                 administrativeInformationObject.version
@@ -79,7 +76,7 @@ SPDX-License-Identifier: MIT
             </template>
 
             <template v-if="administrativeInformationObject?.revision">
-              <span class="text-title-small mt-2 mr-2">{{ 'Revision:' }}</span>
+              <span class="mr-2">{{ 'Revision:' }}</span>
 
               <v-chip border class="mr-5" label size="x-small">{{
                 administrativeInformationObject.revision
@@ -102,40 +99,25 @@ SPDX-License-Identifier: MIT
       />
 
       <v-list class="pa-0" nav>
-        <v-hover v-slot="{ isHovering, props }">
-          <v-list-item
-            v-if="administrativeInformationObject?.templateId"
-            class="pa-0 pt-2"
-            min-height="0"
-          >
-            <template #title>
-              <span class="text-title-small">
-                {{ 'Template ID:' }}
-              </span>
-            </template>
+        <v-list-item
+          v-if="administrativeInformationObject?.templateId"
+          class="pa-0 pt-2"
+          min-height="0"
+        >
+          <template #title>
+            <span>
+              {{ 'Template ID:' }}
+            </span>
+          </template>
 
-            <template #subtitle>
-              <div
-                v-if="administrativeInformationObject.templateId"
-                v-bind="props"
-                :class="isHovering ? 'cursor-pointer' : ''"
-                @click="
-                  copyToClipboard(
-                    administrativeInformationObject.templateId,
-                    'Template ID',
-                    getCopyIconAsRef()
-                  )
-                "
-              >
-                <v-icon v-if="isHovering" class="mr-1" color="subtitleText" size="x-small">{{
-                  copyIcon
-                }}</v-icon>
-
-                <span>{{ administrativeInformationObject.templateId }}</span>
-              </div>
-            </template>
-          </v-list-item>
-        </v-hover>
+          <template #subtitle>
+            <CopyableValue
+              class="d-block"
+              copy-title="Template ID"
+              :value="administrativeInformationObject.templateId"
+            />
+          </template>
+        </v-list-item>
       </v-list>
 
       <v-divider
@@ -196,12 +178,6 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script setup lang="ts">
-  import type { Ref } from 'vue'
-  import { useClipboardUtil } from '@/composables/ClipboardUtil'
-
-  // Composables
-  const { copyToClipboard } = useClipboardUtil()
-
   // Props
   defineProps({
     administrativeInformationObject: {
@@ -221,10 +197,4 @@ SPDX-License-Identifier: MIT
       default: '',
     },
   })
-
-  // Data
-  const copyIcon = ref<string>('mdi-clipboard-file-outline')
-  function getCopyIconAsRef (): Ref {
-    return copyIcon
-  }
 </script>
