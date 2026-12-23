@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
       :small="small"
       :title="displayNameTitle"
     >
-      <v-list-item class="pa-0">
+      <v-list-item class="pa-0" min-height="0">
         <!-- Tooltip with DisplayName -->
         <v-tooltip activator="parent" transition="slide-x-transition">
           <div v-for="(displayName, i) in displayNameArray" :key="i" class="text-body-small">

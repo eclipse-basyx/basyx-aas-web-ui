@@ -56,6 +56,14 @@ describe('DisplayNameElement.vue', () => {
     expect(wrapper.text()).toContain('no-lang')
   })
 
+  it('drops the list item min height, like the description panel', async () => {
+    const wrapper = mountElement({ displayNameArray })
+
+    await wrapper.find('.v-expansion-panel-title').trigger('click')
+
+    expect((wrapper.find('.v-list-item').element as HTMLElement).style.minHeight).toBe('0px')
+  })
+
   it('renders nothing for an empty display name array', () => {
     const wrapper = mountElement({ displayNameArray: [] })
 
