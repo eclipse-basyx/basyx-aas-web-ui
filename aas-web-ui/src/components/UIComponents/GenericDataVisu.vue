@@ -7,10 +7,9 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-expansion-panels class="mt-3" multiple>
-      <v-expansion-panel v-for="(submodelElement, index) in localSubmodelElementData" :key="submodelElement.id">
+      <v-expansion-panel v-for="submodelElement in localSubmodelElementData" :key="submodelElement.id">
         <v-expansion-panel-title color="elevatedCard">
-          <span v-if="submodelElement.idShort">{{ uniqueNameToDisplay(submodelElement, localSubmodelElementData) }}</span>
-          <span v-else>{{ 'Element ' + (index + 1) }}</span>
+          <span>{{ uniqueNameToDisplay(submodelElement, localSubmodelElementData) }}</span>
         </v-expansion-panel-title>
 
         <v-expansion-panel-text>
