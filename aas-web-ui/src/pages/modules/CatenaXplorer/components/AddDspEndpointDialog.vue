@@ -299,7 +299,8 @@ SPDX-License-Identifier: MIT
       return
     }
     assets.value = result.data
-    if (!isEdit.value) {
+    // The field stays editable during the query, an asset ID typed meanwhile wins over the suggestion
+    if (!isEdit.value && !assetId.value?.trim()) {
       assetId.value = edcResourceId(pickSubmodelServiceAsset(result.data, props.submodelRepoUrl)) || null
     }
   })

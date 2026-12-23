@@ -225,6 +225,22 @@ describe('AddDspEndpointDialog.vue', () => {
     expect(preview(wrapper).endpoints.at(-1).protocolInformation.subprotocolBody).toContain('id=asset-c;')
   })
 
+  it('keeps an asset ID typed while the asset query runs', async () => {
+    let resolveQuery: (value: unknown) => void = () => {}
+    mocks.queryAssets.mockReturnValueOnce(new Promise(resolve => {
+      resolveQuery = resolve
+    }))
+    const wrapper = mountDialog()
+
+    await wrapper.get('select[aria-label="EDC Infrastructure"]').setValue('a')
+    await wrapper.get('input[aria-label="Asset ID"]').setValue('asset-typed')
+    resolveQuery({ success: true, data: [asset('asset-1', 'https://repo.test')] })
+    await flushPromises()
+
+    expect((wrapper.get('input[aria-label="Asset ID"]').element as HTMLInputElement).value).toBe('asset-typed')
+    expect(preview(wrapper).endpoints.at(-1).protocolInformation.subprotocolBody).toContain('id=asset-typed;')
+  })
+
   it('emits save with the extended descriptor', async () => {
     const wrapper = mountDialog()
     await selectInfrastructure(wrapper, 'a')
