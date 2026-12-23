@@ -61,13 +61,8 @@ SPDX-License-Identifier: MIT
                   identificationObject.modelType
                 )
             "
-            class="pa-0 mt-n2"
-            :class="
-              identificationObject?.idShort &&
-                (!identificationObject?.modelType || identificationObject.modelType !== 'Asset')
-                ? 'mb-n4'
-                : 'mb-n2'
-            "
+            class="pa-0 mt-0"
+            min-height="0"
           >
             <v-list-item-title>
               <div>
@@ -99,7 +94,8 @@ SPDX-License-Identifier: MIT
               identificationObject?.idShort &&
                 (!identificationObject?.modelType || identificationObject.modelType !== 'Asset')
             "
-            class="pa-0 mb-0 mt-n2 mb-n2"
+            class="pa-0 mt-0"
+            min-height="0"
           >
             <v-list-item-title>
               <div>{{ idShortTitle + ':' }}</div>
