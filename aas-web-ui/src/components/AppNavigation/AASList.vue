@@ -458,7 +458,7 @@ SPDX-License-Identifier: MIT
         : 'calc(100vh - 64px - 40px - 64px - 2px)' // Full height - header - footer - Searchbar - 2x divider
     } else {
       return selectedAAS.value && Object.keys(selectedAAS.value).length > 0
-        ? 'calc(50vh - 64px - 64px - 2px - 1px)' // Half height - header - title - 2x divider - border
+        ? `calc(50vh - 64px - 64px - 2px - 1px + ${navigationStore.getAasListHeightOffset}px)` // Half height - header - title - 2x divider - border + dragged divider
         : 'calc(100vh - 64px - 64px - 48px - 40px - 2px)' // Full height - header - title - collapse button - footer - 2x divider
     }
   })

@@ -5,11 +5,16 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-container class="pa-0" fluid>
+  <v-container ref="detailsContainer" class="pa-0" fluid>
     <v-sheet>
       <v-divider v-if="!singleAas && !isMobile" />
 
-      <v-card-title class="bg-detailsHeader px-1 py-0 d-flex align-center" style="height: 32px">
+      <!-- Drag the header to resize the AAS list above and the AAS details below -->
+      <v-card-title
+        class="bg-detailsHeader px-1 py-0 d-flex align-center"
+        :style="{ height: '32px', cursor: resizable ? 'row-resize' : undefined }"
+        @pointerdown="startResize"
+      >
         <!-- AAS Status -->
         <div
           v-if="
@@ -81,7 +86,12 @@ SPDX-License-Identifier: MIT
 
       <v-divider />
 
-      <v-card-text class="bg-detailsCard pa-0" style="overflow-y: auto" :style="{ height: detailsListHeight }">
+      <v-card-text
+        ref="detailsCardText"
+        class="bg-detailsCard pa-0"
+        style="overflow-y: auto"
+        :style="{ height: detailsListHeight }"
+      >
         <!-- Asset Information -->
         <!-- 1) AssetInformation is mandatory for an AssetAdministrationShell -->
         <!-- 2) Minimal (empty) AssetInformation (generated with aas4j) will be { assetKind: null } -->
@@ -161,6 +171,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
+  import type { ComponentPublicInstance } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useAASRepositoryClient } from '@/composables/Client/AASRepositoryClient'
@@ -192,12 +203,16 @@ SPDX-License-Identifier: MIT
   const statusCheckInterval = ref<number | undefined>(undefined)
   const downloadAASDialog = ref(false) // Variable to store if the DownloadAAS Dialog should be shown
   const aasToDownload = ref({}) // Variable to store the AAS to be downloaded
+  const detailsContainer = useTemplateRef<ComponentPublicInstance>('detailsContainer')
+  const detailsCardText = useTemplateRef<ComponentPublicInstance>('detailsCardText')
+  const minResizeHeight = 112 // Keeps two AAS rows in the list, and as much of the details
   let viewGeneration = 0
   let isUnmounted = false
 
   // Computed Properties
   const isMobile = computed(() => navigationStore.getIsMobile)
   const singleAas = computed(() => envStore.getSingleAas)
+  const resizable = computed(() => !isMobile.value && !singleAas.value) // Only here the AAS list is shown above the details
   const selectedAAS = computed(() => aasStore.getSelectedAAS) // Get the selected AAS from Store
   const aasRegistryURL = computed(() => infrastructureStore.getAASRegistryURL) // Get AAS Registry URL from Store
   const aasRepoURL = computed(() => infrastructureStore.getAASRepoURL) // Get the AAS Repository URL from the Store
@@ -210,7 +225,7 @@ SPDX-License-Identifier: MIT
     } else {
       return singleAas.value
         ? 'calc(100vh - 64px - 48px - 40px - 34px)' // Full height - header - collapse button - footer - details header (divider)
-        : 'calc(50vh - 40px - 48px - 33px)' // Half height - footer - collapse button - details header (divider)
+        : `calc(50vh - 40px - 48px - 33px - ${navigationStore.getAasListHeightOffset}px)` // Half height - footer - collapse button - details header (divider) - dragged divider
     }
   })
   const autoSync = computed(() => navigationStore.getAutoSync)
@@ -334,6 +349,27 @@ SPDX-License-Identifier: MIT
     window.clearInterval(autoSyncInterval.value)
     window.clearInterval(statusCheckInterval.value)
   })
+
+  // Drags the header to move height between the AAS list above and the AAS details below
+  function startResize (event: PointerEvent): void {
+    const list = detailsContainer.value?.$el.previousElementSibling as HTMLElement | null // The AAS list of AASList
+    const details = detailsCardText.value?.$el as HTMLElement | undefined
+    if (!resizable.value || !list || !details) return
+
+    event.preventDefault() // No text selection while dragging
+    const handle = event.currentTarget as HTMLElement
+    const startY = event.clientY
+    const startOffset = navigationStore.getAasListHeightOffset
+    const minOffset = Math.min(startOffset, startOffset - (list.offsetHeight - minResizeHeight))
+    const maxOffset = Math.max(startOffset, startOffset + (details.offsetHeight - minResizeHeight))
+    const resize = (moveEvent: PointerEvent): void => {
+      navigationStore.dispatchAasListHeightOffset(Math.min(maxOffset, Math.max(minOffset, startOffset + moveEvent.clientY - startY)))
+    }
+
+    handle.setPointerCapture(event.pointerId)
+    handle.addEventListener('pointermove', resize)
+    handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', resize), { once: true })
+  }
 
   function invalidatePendingRequests (): void {
     viewGeneration += 1
