@@ -97,6 +97,8 @@ export interface ComponentConfig {
  */
 export interface CatenaXEdcConfig {
   proxyId: string
+  dspEndpoint?: string
+  dataplaneUrl?: string
   defaultCounterPartyId?: string
   defaultCounterPartyAddress?: string
   defaultPartnerId?: string
@@ -265,6 +267,8 @@ export interface YamlInfrastructureConfig {
     accessMode?: CatenaXAccessMode | string
     edc?: {
       proxyId?: string
+      dspEndpoint?: string
+      dataplaneUrl?: string
       defaultCounterPartyId?: string
       defaultCounterPartyAddress?: string
       defaultPartnerId?: string

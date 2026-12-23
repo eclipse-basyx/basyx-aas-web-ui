@@ -46,13 +46,13 @@ SPDX-License-Identifier: MIT
   import { selectsAnyAsset } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetsSelector'
   import { useEdcAssetTypeQuery } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetTypeQuery'
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
+  import { assetTypeFilterItems } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import {
     type EdcListPage,
     type EdcPageResult,
     queryAllEdcPages,
     queryEdcPage,
-  } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
-  import { assetTypeFilterItems } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
+  } from '@/utils/Edc/EdcPaging'
 
   // Filters by an asset type preset or by the ID of the access or usage policy of the contracts
   interface AllContractsFilter {

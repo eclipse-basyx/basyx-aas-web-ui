@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
 import { assetTypeFilterPreset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
+import { EDC_ASSET_ID_OPERAND, edcQuerySpec } from '@/utils/Edc/EdcPaging'
 import { buildCatalogRequestBody, buildQuerySpecRequestBody } from '../../../../server/edc-bff/edcRequests'
 import { createProxyConfig } from '../../../helpers/edcBff'
 

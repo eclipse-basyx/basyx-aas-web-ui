@@ -152,11 +152,11 @@ SPDX-License-Identifier: MIT
   import { useEdcDialogRoute } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcDialogRoute'
   import { type EdcVirtualScroll, useEdcPagedList } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
-  import { edcResourceId, isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { useEdcWritePermissions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcWritePermissions'
   import { assetTypeFilterItems, type AssetTypeFilterValue, isPushAsset } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
   import { EDC_TAB_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
   import { getCatenaXPartnerKey, normalizeCatenaXPartners } from '@/utils/CatenaXPartnerUtils'
+  import { edcResourceId, isSameEdcResource } from '@/utils/Edc/EdcResourceId'
 
   // Composables
   const { selectedEdcConfig, edcProxyId } = useSelectedEdcConfig()

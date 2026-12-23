@@ -10,7 +10,7 @@ import {
   queryAllEdcPages,
   queryEdcPage,
   queryFilteredEdcPage,
-} from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+} from '@/utils/Edc/EdcPaging'
 
 const typeFilter: CatenaXEdcQuerySpec = {
   filterExpression: [{ operandLeft: 'type', operator: '=', operandRight: 'DigitalTwinRegistry' }],

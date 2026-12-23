@@ -179,7 +179,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import type { CatenaXEdcResult } from '@/composables/Client/CatenaXEdcClient'
-  import type { EdcListPage, EdcPageResult } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+  import type { EdcListPage, EdcPageResult } from '@/utils/Edc/EdcPaging'
   import { useLoadGeneration } from '@/composables/LoadGeneration'
   import { useSelectedEdcConfig } from '@/composables/SelectedEdcConfig'
   import DeleteEdcResourceDialog from '@/pages/modules/EclipseDataspaceConnector/components/Shared/DeleteEdcResourceDialog.vue'
@@ -188,9 +188,9 @@ SPDX-License-Identifier: MIT
   import UpdateEdcResourceDialog from '@/pages/modules/EclipseDataspaceConnector/components/Shared/UpdateEdcResourceDialog.vue'
   import { type EdcVirtualScroll, useEdcPagedList } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPagedList'
   import { edcBffFailureText, useEdcRequestFailureMessage } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcRequestFailure'
-  import { isSameEdcResource } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
   import { useEdcWritePermissions } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcWritePermissions'
   import { EDC_JSON_PREVIEW_HEIGHT, EDC_MAIN_HEIGHT, EDC_TAB_HEIGHT } from '@/pages/modules/EclipseDataspaceConnector/data/heights'
+  import { isSameEdcResource } from '@/utils/Edc/EdcResourceId'
   import { debounce } from '@/utils/generalUtils'
   import { withIndefiniteArticle } from '@/utils/StringUtils'
 

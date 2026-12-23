@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { CatenaXEdcQueryResult, CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
-import { EDC_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
+import { EDC_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
 
 /**
  * The EDC returns at most `limit` resources per query, 50 without a limit.

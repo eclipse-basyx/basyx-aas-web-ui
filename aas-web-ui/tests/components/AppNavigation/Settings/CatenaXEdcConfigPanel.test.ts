@@ -53,7 +53,8 @@ const VTextFieldStub = defineComponent({
   props: {
     modelValue: String,
   },
-  template: '<input :value="modelValue">',
+  emits: ['update:modelValue'],
+  template: '<input :value="modelValue" :aria-label="$attrs.label" @input="$emit(\'update:modelValue\', $event.target.value)">',
 })
 
 const partners: CatenaXPartner[] = [
@@ -125,6 +126,27 @@ describe('CatenaXEdcConfigPanel.vue', () => {
           counterPartyId: 'BPNL0002',
           counterPartyAddress: 'https://partner-b.example/dsp',
         }],
+      },
+    })
+  })
+
+  it('emits dspEndpoint and dataplaneUrl', async () => {
+    const wrapper = createWrapper()
+
+    await wrapper.get('[aria-label="DSP Endpoint"]').setValue('https://dsp.test/api/v1/dsp')
+    expect(wrapper.emitted('update:model-value')?.at(-1)?.[0]).toMatchObject({
+      edc: { dspEndpoint: 'https://dsp.test/api/v1/dsp' },
+    })
+
+    await wrapper.setProps({ modelValue: wrapper.emitted('update:model-value')!.at(-1)![0] as never })
+    await wrapper.get('[aria-label="Data Plane URL"]').setValue('https://dp.test/api/public')
+    await wrapper.setProps({ modelValue: wrapper.emitted('update:model-value')!.at(-1)![0] as never })
+    await wrapper.get('[aria-label="Use Partner A as default partner"]').trigger('click')
+
+    expect(wrapper.emitted('update:model-value')?.at(-1)?.[0]).toMatchObject({
+      edc: {
+        dspEndpoint: 'https://dsp.test/api/v1/dsp',
+        dataplaneUrl: 'https://dp.test/api/public',
       },
     })
   })

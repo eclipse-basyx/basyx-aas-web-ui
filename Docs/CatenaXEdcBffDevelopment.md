@@ -57,7 +57,7 @@ infrastructures:
       type: none
 ```
 
-Only `proxyId` and optional UI defaults belong in this file. Do not add the EDC Management API URL or API key here.
+Only `proxyId` and optional UI defaults belong in this file. `catenaX.edc.dspEndpoint` and `catenaX.edc.dataplaneUrl` describe the own connector and are used by "Add DSP Endpoint" in CatenaXplorer. Do not add the EDC Management API URL or API key here.
 
 ## 2. Run the BFF
 

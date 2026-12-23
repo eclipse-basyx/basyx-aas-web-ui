@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-import type { EdcListPage, EdcPageResult } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import type { EdcListPage, EdcPageResult } from '@/utils/Edc/EdcPaging'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'

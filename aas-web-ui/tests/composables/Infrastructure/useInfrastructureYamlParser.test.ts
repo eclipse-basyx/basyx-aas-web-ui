@@ -263,6 +263,48 @@ describe('useInfrastructureYamlParser.ts', () => {
     }
   })
 
+  it('parses own dspEndpoint and dataplaneUrl of an EDC infrastructure', () => {
+    const { parseYamlConfig } = useInfrastructureYamlParser()
+
+    const parsed = parseYamlConfig(createYamlConfig({
+      name: 'Catena-X',
+      template: 'catena-x',
+      components: {},
+      catenaX: {
+        accessMode: 'edc',
+        edc: {
+          proxyId: 'default',
+          dspEndpoint: ' https://dsp.test/api/v1/dsp ',
+          dataplaneUrl: 'https://dp.test/api/public',
+        },
+      },
+      security: { type: 'none' },
+    }))
+
+    const edc = parsed.infrastructures[0].catenaX?.edc
+    expect(edc?.dspEndpoint).toBe('https://dsp.test/api/v1/dsp')
+    expect(edc?.dataplaneUrl).toBe('https://dp.test/api/public')
+  })
+
+  it('omits empty dspEndpoint and dataplaneUrl', () => {
+    const { parseYamlConfig } = useInfrastructureYamlParser()
+
+    const parsed = parseYamlConfig(createYamlConfig({
+      name: 'Catena-X',
+      template: 'catena-x',
+      components: {},
+      catenaX: {
+        accessMode: 'edc',
+        edc: { proxyId: 'default', dspEndpoint: '  ', dataplaneUrl: '' },
+      },
+      security: { type: 'none' },
+    }))
+
+    const edc = parsed.infrastructures[0].catenaX?.edc
+    expect(edc).not.toHaveProperty('dspEndpoint')
+    expect(edc).not.toHaveProperty('dataplaneUrl')
+  })
+
   it('parses Catena-X EDC partners from YAML', () => {
     const { parseYamlConfig } = useInfrastructureYamlParser()
 

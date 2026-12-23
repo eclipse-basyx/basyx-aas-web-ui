@@ -5,15 +5,15 @@
 import type { CatenaXEdcCatalog, CatenaXEdcQuerySpec } from '@/composables/Client/CatenaXEdcClient'
 import type { CatenaXPartner } from '@/types/Infrastructure'
 import { useCatenaXEdcClient } from '@/composables/Client/CatenaXEdcClient'
+import { assetTypeFilterPreset, type AssetTypeFilterValue } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
 import {
   type EdcListPage,
   type EdcPageResult,
   type EdcQuery,
   queryEdcPage,
   queryFilteredEdcPage,
-} from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
-import { edcResourceId } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcResourceId'
-import { assetTypeFilterPreset, type AssetTypeFilterValue } from '@/pages/modules/EclipseDataspaceConnector/data/assetTypeFilters'
+} from '@/utils/Edc/EdcPaging'
+import { edcResourceId } from '@/utils/Edc/EdcResourceId'
 
 /**
  * Returns the datasets of a catalog, which has a single dataset as object.

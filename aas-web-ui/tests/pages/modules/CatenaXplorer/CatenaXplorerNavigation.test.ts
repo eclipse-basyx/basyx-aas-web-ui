@@ -69,6 +69,9 @@ const mockDeps = vi.hoisted(() => ({
   fetchSm: vi.fn(),
   fetchSubmodel: vi.fn(),
   postAasDescriptor: vi.fn(),
+  putAasDescriptor: vi.fn(),
+  putSubmodelDescriptorOfAas: vi.fn(),
+  fetchAasDescriptorById: vi.fn(),
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
 }))
@@ -92,10 +95,11 @@ vi.mock('vuetify', () => ({
 vi.mock('@/composables/Client/AASRegistryClient', () => ({
   useAASRegistryClient: () => ({
     deleteAasDescriptor: mockDeps.deleteAasDescriptor,
-    fetchAasDescriptorById: vi.fn(),
+    fetchAasDescriptorById: mockDeps.fetchAasDescriptorById,
     fetchAasDescriptorListPage: mockDeps.fetchAasDescriptorListPage,
     postAasDescriptor: mockDeps.postAasDescriptor,
-    putAasDescriptor: vi.fn(),
+    putAasDescriptor: mockDeps.putAasDescriptor,
+    putSubmodelDescriptorOfAas: mockDeps.putSubmodelDescriptorOfAas,
   }),
 }))
 
@@ -177,22 +181,100 @@ vi.mock('@/store/NavigationStore', () => ({
   }),
 }))
 
+const dspEndpointA = {
+  href: 'https://dp.test/a',
+  subprotocolBody: 'id=asset-a;dspEndpoint=https://dsp.test/a',
+  assetId: 'asset-a',
+  dspEndpoint: 'https://dsp.test/a',
+  isComplete: true,
+}
+const dspEndpointB = {
+  href: 'https://dp.test/b',
+  subprotocolBody: 'id=asset-b;dspEndpoint=https://dsp.test/b',
+  assetId: 'asset-b',
+  dspEndpoint: 'https://dsp.test/b',
+  isComplete: true,
+}
+const extendedSubmodelDescriptor = {
+  ...descriptors[0]!.submodelDescriptors[0]!,
+  endpoints: [
+    ...descriptors[0]!.submodelDescriptors[0]!.endpoints,
+    {
+      interface: 'SUBMODEL-3.0',
+      protocolInformation: {
+        href: dspEndpointA.href,
+        subprotocol: 'DSP',
+        subprotocolBody: dspEndpointA.subprotocolBody,
+      },
+    },
+  ],
+}
+
+// The DSP endpoint is the second entry of `endpoints`, behind one without href that the table leaves out
+const submodelDescriptorWithGap = {
+  ...extendedSubmodelDescriptor,
+  endpoints: [{ interface: 'SUBMODEL-3.0' }, extendedSubmodelDescriptor.endpoints[1]],
+}
+
+const onlyDspSubmodelDescriptor = {
+  ...extendedSubmodelDescriptor,
+  endpoints: [extendedSubmodelDescriptor.endpoints[1]],
+}
+
 const DescriptorDetailsStub = defineComponent({
   name: 'DescriptorDetails',
-  props: ['edcSubmodels'],
-  emits: ['load-edc-submodel', 'open-submodel'],
+  props: {
+    descriptor: { type: Object, default: null },
+    edcSubmodels: { type: Object, default: () => ({}) },
+    editable: Boolean,
+  },
+  emits: ['add-dsp-endpoint', 'delete-dsp-endpoint', 'edit-dsp-endpoint', 'load-edc-submodel', 'open-submodel'],
   template: `
     <div>
-      <button data-testid="open-one" @click="$emit('open-submodel', descriptors[0].submodelDescriptors[0])">
+      <button data-testid="add-dsp" @click="$emit('add-dsp-endpoint', descriptors[0].submodelDescriptors[0])" />
+      <button data-testid="add-dsp-shown" @click="$emit('add-dsp-endpoint', descriptor.submodelDescriptors[0])" />
+      <button data-testid="edit-dsp" @click="$emit('edit-dsp-endpoint', extended, 1)" />
+      <button data-testid="delete-dsp" @click="$emit('delete-dsp-endpoint', withGap, 1)" />
+      <button data-testid="delete-only-dsp" @click="$emit('delete-dsp-endpoint', onlyDsp, 0)" />
+      <button data-testid="load-a" @click="$emit('load-edc-submodel', descriptors[0].submodelDescriptors[0], endpointA)" />
+      <button data-testid="load-b" @click="$emit('load-edc-submodel', descriptors[0].submodelDescriptors[0], endpointB)" />
+      <pre data-testid="edc-state">{{ JSON.stringify(edcSubmodels) }}</pre>
+      <button data-testid="open-one" @click="$emit('open-submodel', descriptors[0].submodelDescriptors[0], 'https://repository.test/submodels/one')">
         Open one
       </button>
-      <button data-testid="open-two" @click="$emit('open-submodel', descriptors[0].submodelDescriptors[1])">
+      <button data-testid="open-two" @click="$emit('open-submodel', descriptors[0].submodelDescriptors[1], 'https://repository.test/submodels/two')">
         Open two
       </button>
+      <button data-testid="open-two-copy" @click="$emit('open-submodel', descriptors[0].submodelDescriptors[1], 'https://copy.test/submodels/two-copy')" />
     </div>
   `,
   setup () {
-    return { descriptors }
+    return { descriptors, endpointA: dspEndpointA, endpointB: dspEndpointB, extended: extendedSubmodelDescriptor, withGap: submodelDescriptorWithGap, onlyDsp: onlyDspSubmodelDescriptor }
+  },
+})
+
+// Exposes what the dialog gets and lets a test confirm with the extended descriptor, or with one more endpoint than it got
+const AddDspEndpointDialogStub = defineComponent({
+  name: 'AddDspEndpointDialog',
+  props: {
+    endpointIndex: { type: Number, default: null },
+    error: { type: String, default: '' },
+    modelValue: Boolean,
+    submodelDescriptor: { type: Object, default: null },
+  },
+  emits: ['save'],
+  template: `
+    <div data-testid="dsp-dialog" :data-open="modelValue" :data-error="error" :data-index="endpointIndex">
+      <button data-testid="dsp-confirm" @click="$emit('save', extended)" />
+      <button data-testid="dsp-confirm-appended" @click="$emit('save', appended(submodelDescriptor))" />
+    </div>
+  `,
+  setup () {
+    const appended = (submodelDescriptor: any) => ({
+      ...submodelDescriptor,
+      endpoints: [...submodelDescriptor.endpoints, { interface: 'SUBMODEL-3.0', protocolInformation: { href: `https://dp.test/${submodelDescriptor.endpoints.length}` } }],
+    })
+    return { appended, extended: extendedSubmodelDescriptor }
   },
 })
 
@@ -205,13 +287,23 @@ function resolvedSubmodel (id: string) {
   }
 }
 
+function dspDeleteDialog (wrapper: VueWrapper) {
+  return wrapper.findAllComponents({ name: 'DeleteDescriptorDialog' }).find(dialog => dialog.props('title') === 'Delete DSP Endpoint')!
+}
+
 async function createWrapper (): Promise<VueWrapper> {
   const wrapper = mount(CatenaXplorer, {
     global: {
       stubs: {
+        AddDspEndpointDialog: AddDspEndpointDialogStub,
         CatenaXPartnerDialog: true,
         CatenaXplorerNavigationDrawer: true,
-        DeleteDescriptorDialog: true,
+        DeleteDescriptorDialog: {
+          name: 'DeleteDescriptorDialog',
+          props: ['descriptor', 'loading', 'modelValue', 'title'],
+          emits: ['delete', 'update:model-value'],
+          template: '<div :data-title="title"><slot /></div>',
+        },
         DescriptorBrowser: true,
         DescriptorDetails: DescriptorDetailsStub,
         DescriptorEditDialog: true,
@@ -271,6 +363,19 @@ describe('CatenaXplorer direct Submodel navigation', () => {
     expect(mockDeps.routerPush).toHaveBeenCalledWith({
       name: routeName,
       query: { path: 'https://repository.test/submodels/one' },
+    })
+  })
+
+  it('opens the href of the clicked row', async () => {
+    const wrapper = await createWrapper()
+
+    await wrapper.find('[data-testid="open-two-copy"]').trigger('click')
+    await flushPromises()
+
+    expect(mockDeps.fetchSm).toHaveBeenCalledWith('https://copy.test/submodels/two-copy')
+    expect(mockDeps.routerPush).toHaveBeenCalledWith({
+      name: 'SMEditor',
+      query: { path: 'https://copy.test/submodels/two-copy' },
     })
   })
 
@@ -455,6 +560,293 @@ describe('CatenaXplorer business partner from the URL', () => {
     expect(mockDeps.fetchDtrShellDescriptors).toHaveBeenLastCalledWith('test-proxy', expect.objectContaining({
       dtrAssetId: 'dtr-2',
     }))
+  })
+})
+
+describe('CatenaXplorer DSP endpoints of a Submodel descriptor', () => {
+  const partners = [
+    { id: 'default', name: 'Default', counterPartyId: 'did:web:default', counterPartyAddress: 'https://default.test/api/v1/dsp' },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockDeps.routerPush.mockResolvedValue(undefined)
+    mockState.allowEditing = true
+    mockState.selectedInfrastructure = {
+      id: 'catena-x-direct',
+      template: 'catena-x',
+      catenaX: { accessMode: 'direct' },
+    }
+    mockRouteState.route.query = { descriptorId: 'urn:example:aas:1' }
+    mockDeps.fetchAasDescriptorListPage.mockResolvedValue({ items: descriptors, hasMore: false })
+  })
+
+  it.each([
+    { accessMode: 'direct', allowEditing: true, editable: true },
+    { accessMode: 'direct', allowEditing: false, editable: false },
+    { accessMode: 'edc', allowEditing: true, editable: false },
+  ])('lets DSP endpoints be edited in $accessMode mode with ALLOW_EDITING $allowEditing: $editable', async ({ accessMode, allowEditing, editable }) => {
+    mockState.allowEditing = allowEditing
+    mockState.selectedInfrastructure = { id: `catena-x-${accessMode}`, template: 'catena-x', catenaX: { accessMode, edc: { proxyId: 'test-proxy', partners } } }
+    mockDeps.fetchDtrShellDescriptors.mockResolvedValue({ data: { result: descriptors }, edc: {} })
+    const wrapper = await createWrapper()
+
+    expect(wrapper.findComponent({ name: 'DescriptorDetails' }).props('editable')).toBe(editable)
+  })
+
+  it('saves nothing without ALLOW_EDITING', async () => {
+    mockState.allowEditing = false
+    const wrapper = await createWrapper()
+
+    await wrapper.find('[data-testid="edit-dsp"]').trigger('click')
+    await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+    await wrapper.find('[data-testid="delete-dsp"]').trigger('click')
+    dspDeleteDialog(wrapper).vm.$emit('delete')
+    await flushPromises()
+
+    expect(mockDeps.putSubmodelDescriptorOfAas).not.toHaveBeenCalled()
+  })
+
+  describe('editing', () => {
+    it('opens the dialog for the endpoint and saves the changed Submodel descriptor', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="edit-dsp"]').trigger('click')
+      const dialog = wrapper.find('[data-testid="dsp-dialog"]')
+      expect(dialog.attributes('data-open')).toBe('true')
+      expect(dialog.attributes('data-index')).toBe('1')
+
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).toHaveBeenCalledWith(descriptors[0]!.id, extendedSubmodelDescriptor)
+      expect(mockDeps.fetchAasDescriptorById).toHaveBeenCalledWith(descriptors[0]!.id)
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
+    })
+
+    it('shows the save error of an edit and keeps the dialog open', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(false)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="edit-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      await flushPromises()
+
+      const dialog = wrapper.find('[data-testid="dsp-dialog"]')
+      expect(dialog.attributes('data-open')).toBe('true')
+      expect(dialog.attributes('data-error')).toBe('Could not save the DSP endpoint to the Digital Twin Registry.')
+    })
+
+    it('adds again after an edit', async () => {
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="edit-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-index')).toBeUndefined()
+    })
+  })
+
+  describe('deleting', () => {
+    it('deletes the DSP endpoint by its index in endpoints after confirming', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="delete-dsp"]').trigger('click')
+      expect(dspDeleteDialog(wrapper).props('modelValue')).toBe(true)
+      expect(mockDeps.putSubmodelDescriptorOfAas).not.toHaveBeenCalled()
+
+      dspDeleteDialog(wrapper).vm.$emit('delete')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).toHaveBeenCalledWith(descriptors[0]!.id, {
+        ...submodelDescriptorWithGap,
+        endpoints: [{ interface: 'SUBMODEL-3.0' }],
+      })
+      expect(dspDeleteDialog(wrapper).props('modelValue')).toBe(false)
+    })
+
+    it('lists what the delete dialog would delete', async () => {
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="delete-dsp"]').trigger('click')
+      const text = wrapper.find('[data-title="Delete DSP Endpoint"]').text()
+
+      for (const value of ['TechnicalData', dspEndpointA.href, dspEndpointA.assetId, dspEndpointA.dspEndpoint]) {
+        expect(text).toContain(value)
+      }
+    })
+
+    it('sends no Submodel descriptor without endpoints', async () => {
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="delete-only-dsp"]').trigger('click')
+      dspDeleteDialog(wrapper).vm.$emit('delete')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('inlineError'))
+        .toBe('Could not delete the last endpoint of a Submodel descriptor.')
+    })
+
+    it('keeps the delete dialog open on failure', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(false)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="delete-dsp"]').trigger('click')
+      dspDeleteDialog(wrapper).vm.$emit('delete')
+      await flushPromises()
+
+      expect(dspDeleteDialog(wrapper).props('modelValue')).toBe(true)
+      expect(wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' }).props('inlineError'))
+        .toBe('Could not delete the DSP endpoint from the Digital Twin Registry.')
+    })
+  })
+
+  describe('saving', () => {
+    it('closes the dialog when the infrastructure changes', async () => {
+      const wrapper = await createWrapper()
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('true')
+
+      mockState.selectedInfrastructure = { id: 'catena-x-edc', template: 'catena-x', catenaX: { accessMode: 'edc', edc: { proxyId: 'test-proxy', partners } } }
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
+    })
+
+    it('saves only the extended Submodel descriptor in the Digital Twin Registry and closes the dialog', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('true')
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).toHaveBeenCalledWith(descriptors[0]!.id, extendedSubmodelDescriptor)
+      expect(mockDeps.putAasDescriptor).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="dsp-dialog"]').attributes('data-open')).toBe('false')
+    })
+
+    it('writes to the AAS the dialogs were opened for after the selection changed', async () => {
+      const copy = { ...descriptors[0]!, id: 'urn:example:aas:copy', submodelDescriptors: [] }
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      mockDeps.fetchAasDescriptorById.mockResolvedValue(copy)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="delete-dsp"]').trigger('click')
+      mockRouteState.route.query = { descriptorId: copy.id }
+      await flushPromises()
+      expect(wrapper.findComponent({ name: 'DescriptorDetails' }).props('descriptor').id).toBe(copy.id)
+
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      dspDeleteDialog(wrapper).vm.$emit('delete')
+      await flushPromises()
+
+      expect(mockDeps.putSubmodelDescriptorOfAas.mock.calls.map(call => call[0])).toEqual([descriptors[0]!.id, descriptors[0]!.id])
+    })
+
+    it('keeps a saved endpoint when the refresh after it fails', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      const wrapper = await createWrapper()
+      mockDeps.fetchAasDescriptorById.mockResolvedValue({})
+
+      for (let write = 0; write < 2; write++) {
+        await wrapper.find('[data-testid="add-dsp-shown"]').trigger('click')
+        await wrapper.find('[data-testid="dsp-confirm-appended"]').trigger('click')
+        await flushPromises()
+      }
+
+      expect(mockDeps.putSubmodelDescriptorOfAas).toHaveBeenCalledTimes(2)
+      expect(mockDeps.putSubmodelDescriptorOfAas.mock.calls[1]![1].endpoints.map((endpoint: any) => endpoint.protocolInformation.href)).toEqual([
+        'https://repository.test/submodels/one',
+        'https://dp.test/1',
+        'https://dp.test/2',
+      ])
+    })
+
+    it('replaces only the saved descriptor, so the details keep their open panels', async () => {
+      const refreshed = {
+        ...descriptors[0],
+        submodelDescriptors: [extendedSubmodelDescriptor, descriptors[0]!.submodelDescriptors[1]],
+      }
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(true)
+      mockDeps.fetchAasDescriptorById.mockResolvedValue(refreshed)
+      const wrapper = await createWrapper()
+      const shownDescriptors: unknown[] = []
+      wrapper.vm.$watch(() => wrapper.findComponent({ name: 'DescriptorDetails' }).props('descriptor'), (descriptor: unknown) => {
+        shownDescriptors.push(descriptor)
+      })
+
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      await flushPromises()
+
+      expect(mockDeps.fetchAasDescriptorById).toHaveBeenCalledWith(descriptors[0]!.id)
+      expect(mockDeps.fetchAasDescriptorListPage).toHaveBeenCalledTimes(1)
+      expect(shownDescriptors).not.toContain(null)
+      expect(wrapper.findComponent({ name: 'DescriptorDetails' }).props('descriptor')).toEqual(refreshed)
+    })
+
+    it('keeps the dialog open with an error when saving fails', async () => {
+      mockDeps.putSubmodelDescriptorOfAas.mockResolvedValue(false)
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="add-dsp"]').trigger('click')
+      await wrapper.find('[data-testid="dsp-confirm"]').trigger('click')
+      await flushPromises()
+
+      const dialog = wrapper.find('[data-testid="dsp-dialog"]')
+      expect(dialog.attributes('data-open')).toBe('true')
+      expect(dialog.attributes('data-error')).toBe('Could not add the DSP endpoint to the Digital Twin Registry.')
+    })
+  })
+
+  describe('loading through EDC', () => {
+    beforeEach(() => {
+      mockState.selectedInfrastructure = {
+        id: 'catena-x-edc',
+        template: 'catena-x',
+        catenaX: { accessMode: 'edc', edc: { proxyId: 'test-proxy', defaultPartnerId: 'default', partners } },
+      }
+      mockDeps.fetchDtrShellDescriptors.mockResolvedValue({ data: { result: descriptors }, edc: {} })
+    })
+
+    it('sends href, subprotocol body and DSP endpoint of the clicked endpoint', async () => {
+      mockDeps.fetchSubmodel.mockResolvedValue({ data: { id: 'x' }, edc: {} })
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="load-b"]').trigger('click')
+      await flushPromises()
+
+      expect(mockDeps.fetchSubmodel).toHaveBeenCalledWith('test-proxy', expect.objectContaining({
+        counterPartyAddress: dspEndpointB.dspEndpoint,
+        href: dspEndpointB.href,
+        subprotocolBody: dspEndpointB.subprotocolBody,
+      }))
+    })
+
+    it('ignores the response of an endpoint that was replaced by a later load', async () => {
+      let resolveFirst!: (value: unknown) => void
+      mockDeps.fetchSubmodel
+        .mockImplementationOnce(() => new Promise(resolve => {
+          resolveFirst = resolve
+        }))
+        .mockResolvedValueOnce({ data: { id: 'second' }, edc: {} })
+      const wrapper = await createWrapper()
+
+      await wrapper.find('[data-testid="load-a"]').trigger('click')
+      await wrapper.find('[data-testid="load-b"]').trigger('click')
+      await flushPromises()
+      resolveFirst({ data: { id: 'first' }, edc: {} })
+      await flushPromises()
+
+      const state = JSON.parse(wrapper.find('[data-testid="edc-state"]').text())['urn:example:submodel:1']
+      expect(state).toMatchObject({ data: { id: 'second' }, endpointHref: dspEndpointB.href })
+    })
   })
 })
 
@@ -1070,18 +1462,25 @@ describe('CatenaXplorer infrastructure switch', () => {
     const wrapper = await createWrapper()
     const drawer = wrapper.findComponent({ name: 'CatenaXplorerNavigationDrawer' })
     const details = wrapper.findComponent({ name: 'DescriptorDetails' })
+    const endpoint = {
+      href: 'https://one.test/submodel',
+      subprotocolBody: 'id=asset-1;dspEndpoint=https://one.test/api/v1/dsp',
+      assetId: 'asset-1',
+      dspEndpoint: 'https://one.test/api/v1/dsp',
+      isComplete: true,
+    }
     details.vm.$emit('load-edc-submodel', {
       id: 'urn:example:submodel:1',
       endpoints: [{
         protocolInformation: {
-          href: 'https://one.test/submodel',
+          href: endpoint.href,
           subprotocol: 'DSP',
-          subprotocolBody: 'id=asset-1;dspEndpoint=https://one.test/api/v1/dsp',
+          subprotocolBody: endpoint.subprotocolBody,
         },
       }],
-    })
+    }, endpoint)
     await flushPromises()
-    expect(details.props('edcSubmodels')['urn:example:submodel:1'].isLoading).toBe(true)
+    expect(details.props('edcSubmodels')['urn:example:submodel:1'].loadingEndpointKey).toBeTruthy()
 
     drawer.vm.$emit('update:assetIdValue', '4711')
     drawer.vm.$emit('search')

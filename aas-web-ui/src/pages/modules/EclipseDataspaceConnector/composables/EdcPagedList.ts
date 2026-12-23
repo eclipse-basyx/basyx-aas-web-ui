@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { CatenaXEdcFailure } from '@/composables/Client/CatenaXEdcClient'
-import type { EdcListPage, EdcPageResult } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcPaging'
+import type { EdcListPage, EdcPageResult } from '@/utils/Edc/EdcPaging'
 import type { ComponentPublicInstance, Ref } from 'vue'
 import { useAASListPagination } from '@/composables/AAS/AASListPagination'
 import { useLoadGeneration } from '@/composables/LoadGeneration'

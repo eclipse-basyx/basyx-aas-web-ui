@@ -26,6 +26,28 @@ SPDX-License-Identifier: MIT
       variant="outlined"
     />
 
+    <v-text-field
+      v-model="dspEndpointModel"
+      autocomplete="off"
+      bg-color="surface-light"
+      class="mt-2"
+      density="compact"
+      flat
+      label="DSP Endpoint"
+      variant="outlined"
+    />
+
+    <v-text-field
+      v-model="dataplaneUrlModel"
+      autocomplete="off"
+      bg-color="surface-light"
+      class="mt-2"
+      density="compact"
+      flat
+      label="Data Plane URL"
+      variant="outlined"
+    />
+
     <div class="d-flex align-center mt-2 mb-2">
       <div>
         <div class="text-subtitle-1 font-weight-medium">Business partners</div>
@@ -169,7 +191,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { CatenaXConfig, CatenaXPartner } from '@/types/Infrastructure'
+  import type { CatenaXConfig, CatenaXEdcConfig, CatenaXPartner } from '@/types/Infrastructure'
   import { normalizeCatenaXPartners } from '@/utils/CatenaXPartnerUtils'
 
   const props = defineProps<{
@@ -188,7 +210,15 @@ SPDX-License-Identifier: MIT
   const partners = computed(() => normalizeCatenaXPartners(props.modelValue?.edc?.partners ?? []))
   const proxyIdModel = computed({
     get: () => props.modelValue?.edc?.proxyId ?? '',
-    set: value => emitEdcConfig(partners.value, defaultPartnerIdModel.value, value),
+    set: value => emitEdcConfig(partners.value, defaultPartnerIdModel.value, { proxyId: value }),
+  })
+  const dspEndpointModel = computed({
+    get: () => props.modelValue?.edc?.dspEndpoint ?? '',
+    set: value => emitEdcConfig(partners.value, defaultPartnerIdModel.value, { dspEndpoint: value }),
+  })
+  const dataplaneUrlModel = computed({
+    get: () => props.modelValue?.edc?.dataplaneUrl ?? '',
+    set: value => emitEdcConfig(partners.value, defaultPartnerIdModel.value, { dataplaneUrl: value }),
   })
   const defaultPartnerIdModel = computed({
     get: () => props.modelValue?.edc?.defaultPartnerId ?? partners.value[0]?.id ?? '',
@@ -252,13 +282,16 @@ SPDX-License-Identifier: MIT
   function emitEdcConfig (
     updatedPartners: CatenaXPartner[],
     defaultPartnerId: string,
-    proxyId = proxyIdModel.value,
+    overrides: Partial<Pick<CatenaXEdcConfig, 'proxyId' | 'dspEndpoint' | 'dataplaneUrl'>> = {},
   ): void {
+    const { proxyId, dspEndpoint, dataplaneUrl } = { ...props.modelValue?.edc, ...overrides }
     const defaultPartner = updatedPartners.find(partner => partner.id === defaultPartnerId)
     emit('update:model-value', {
       accessMode: props.modelValue?.accessMode ?? 'edc',
       edc: {
-        proxyId,
+        proxyId: proxyId ?? '',
+        ...(dspEndpoint && { dspEndpoint }),
+        ...(dataplaneUrl && { dataplaneUrl }),
         defaultPartnerId: defaultPartner?.id,
         defaultCounterPartyId: defaultPartner?.counterPartyId,
         defaultCounterPartyAddress: defaultPartner?.counterPartyAddress,

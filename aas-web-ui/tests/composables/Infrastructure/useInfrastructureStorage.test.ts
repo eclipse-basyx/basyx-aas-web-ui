@@ -323,6 +323,28 @@ describe('useInfrastructureStorage.ts', () => {
     expect(stored.infrastructures[1].catenaX).toBeUndefined()
   })
 
+  it('keeps dspEndpoint and dataplaneUrl when normalizing', () => {
+    const { saveInfrastructuresToStorage } = useInfrastructureStorage()
+    const infrastructure = createInfrastructure('catena-x', true)
+    infrastructure.template = 'catena-x'
+    infrastructure.catenaX = {
+      accessMode: 'edc',
+      edc: {
+        proxyId: 'default',
+        dspEndpoint: ' https://dsp.test/api/v1/dsp ',
+        dataplaneUrl: 'https://dp.test/api/public',
+      },
+    }
+
+    saveInfrastructuresToStorage([infrastructure], 'catena-x')
+
+    const stored = JSON.parse(window.localStorage.getItem('basyxInfrastructures') ?? '{}')
+    expect(stored.infrastructures[0].catenaX.edc).toMatchObject({
+      dspEndpoint: 'https://dsp.test/api/v1/dsp',
+      dataplaneUrl: 'https://dp.test/api/public',
+    })
+  })
+
   it('preserves configured partner metadata when it matches the legacy default', () => {
     const { saveInfrastructuresToStorage } = useInfrastructureStorage()
     const infrastructure = createInfrastructure('catena-x', true)

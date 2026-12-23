@@ -8,14 +8,14 @@ import { useSubmodelDisplay } from '@/composables/AAS/SubmodelDisplay'
 import { createEmptyEdcAssetOAuth2, type EdcAssetOAuth2 } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetOAuth2'
 import { replaceEdcAssetRepositoryUrl } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcAssetRepositoryUrl'
 import { fillTemplatePlaceholders } from '@/pages/modules/EclipseDataspaceConnector/composables/EdcTemplatePlaceholders'
+import { ASSET_TEMPLATE_LABELS } from '@/pages/modules/EclipseDataspaceConnector/data/templatePlaceholderLabels'
+import AssetTemplateDefault from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset.json'
 import {
   CX_COMMON_NAMESPACE,
   CX_TAXO_NAMESPACE,
   DCT_NAMESPACE,
   EDC_NAMESPACE,
-} from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
-import { ASSET_TEMPLATE_LABELS } from '@/pages/modules/EclipseDataspaceConnector/data/templatePlaceholderLabels'
-import AssetTemplateDefault from '@/pages/modules/EclipseDataspaceConnector/data/templates/template_asset.json'
+} from '@/utils/Edc/EdcNamespaces'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 
 /**

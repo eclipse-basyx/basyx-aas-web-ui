@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { CatenaXEdcContractDefinition } from '@/composables/Client/CatenaXEdcClient'
-import { EDC_NAMESPACE } from '@/pages/modules/EclipseDataspaceConnector/data/namespaces'
+import { EDC_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
 
 type Criterion = Record<string, unknown>
 type CriterionField = 'operandLeft' | 'operator' | 'operandRight'
