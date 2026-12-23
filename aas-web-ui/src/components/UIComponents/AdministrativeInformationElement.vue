@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <v-expansion-panels class="mb-n2">
       <v-expansion-panel :color="backgroundColor" elevation="0" static tile>
         <v-expansion-panel-title class="px-2">
-          <span :class="small ? 'text-body-small' : 'text-title-small '">
+          <span :class="small ? 'text-body-small' : 'text-title-small'">
             {{ administrativeInformationTitle }}
           </span>
         </v-expansion-panel-title>

@@ -18,7 +18,7 @@ SPDX-License-Identifier: MIT
       </v-tooltip>
       <!-- SemanticIId Title -->
       <template v-if="semanticTitle && semanticTitle.trim().length > 0" #title>
-        <div class="mt-1" :class="small ? 'text-body-small' : 'text-title-small '">{{ semanticTitle + ':' }}</div>
+        <div class="mt-1" :class="small ? 'text-body-small' : 'text-title-small'">{{ semanticTitle + ':' }}</div>
       </template>
       <!-- SemanticId List -->
       <v-list-item-subtitle v-for="(semanticId, i) in semanticIdObject.keys" :key="i">

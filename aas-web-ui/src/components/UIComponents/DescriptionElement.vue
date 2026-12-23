@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <v-list-item v-if="descriptionArray && Array.isArray(descriptionArray) && descriptionArray.length > 0">
       <!-- Description Title -->
       <template #title>
-        <div class="mt-1" :class="small ? 'text-body-small' : 'text-title-small '">
+        <div class="mt-1" :class="small ? 'text-body-small' : 'text-title-small'">
           {{ descriptionTitle + ':' }}
         </div>
       </template>
