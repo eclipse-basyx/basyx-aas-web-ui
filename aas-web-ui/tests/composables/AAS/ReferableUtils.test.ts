@@ -9,7 +9,7 @@ import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
 const pinia = createPinia()
 setActivePinia(pinia) // Activate Pinia for the test environment
 
-const { checkIdShort, descriptionToDisplay, nameToDisplay, referableMatchesSearch } = useReferableUtils()
+const { checkIdShort, descriptionToDisplay, nameToDisplay, referableMatchesSearch, uniqueNameToDisplay } = useReferableUtils()
 
 describe('ReferableUtils.ts; Tests for \'nameToDisplay()\'', () => {
   // Define test data for nameToDisplay()
@@ -388,6 +388,33 @@ describe('ReferableUtils.ts; Tests for \'nameToDisplay()\'', () => {
       expect(nameToDisplay(referable, 'en', defaultNameToDisplay)).toStrictEqual(result)
     })
   }
+})
+
+describe('ReferableUtils.ts; Tests for \'uniqueNameToDisplay()\'', () => {
+  const temperatureConceptDescription = {
+    embeddedDataSpecifications: [
+      { dataSpecificationContent: { preferredName: [{ language: 'en', text: 'Temperature' }] } },
+    ],
+  }
+  const inletTemperature = { idShort: 'InletTemperature', conceptDescriptions: [temperatureConceptDescription] }
+  const outletTemperature = { idShort: 'OutletTemperature', conceptDescriptions: [temperatureConceptDescription] }
+  const temperature = { idShort: 'Temperature' }
+  const pressure = { idShort: 'Pressure' }
+  const siblings = [inletTemperature, outletTemperature, temperature, pressure]
+
+  it('appends the idShort to a name shared with a sibling', () => {
+    expect(uniqueNameToDisplay(inletTemperature, siblings)).toStrictEqual('Temperature (InletTemperature)')
+    expect(uniqueNameToDisplay(outletTemperature, siblings)).toStrictEqual('Temperature (OutletTemperature)')
+  })
+
+  it('does not append the idShort when the name equals it', () => {
+    expect(uniqueNameToDisplay(temperature, siblings)).toStrictEqual('Temperature')
+  })
+
+  it('returns a unique name unchanged', () => {
+    expect(uniqueNameToDisplay(pressure, siblings)).toStrictEqual('Pressure')
+    expect(uniqueNameToDisplay(inletTemperature, [inletTemperature, pressure])).toStrictEqual('Temperature')
+  })
 })
 
 describe('ReferableUtils.ts; Tests for \'descriptionToDisplay()\'', () => {

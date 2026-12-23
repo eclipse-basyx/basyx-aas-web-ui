@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <v-expansion-panels class="mt-3" multiple>
       <v-expansion-panel v-for="(submodelElement, index) in localSubmodelElementData" :key="submodelElement.id">
         <v-expansion-panel-title color="elevatedCard">
-          <span v-if="submodelElement.idShort">{{ nameToDisplay(submodelElement) }}</span>
+          <span v-if="submodelElement.idShort">{{ uniqueNameToDisplay(submodelElement, localSubmodelElementData) }}</span>
           <span v-else>{{ 'Element ' + (index + 1) }}</span>
         </v-expansion-panel-title>
 
@@ -112,7 +112,7 @@ SPDX-License-Identifier: MIT
     },
   })
 
-  const { nameToDisplay } = useReferableUtils()
+  const { uniqueNameToDisplay } = useReferableUtils()
 
   const localSubmodelElementData = ref<Array<any>>([])
 

@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
           <td colspan="4">
             <p class="text-title-small py-4" :class="'pl-' + level * 3">
               <v-icon class="mr-2" color="icon" size="small">mdi-folder</v-icon>
-              <span class="text-titleText">{{ nameToDisplay(submodelElement) }}</span>
+              <span class="text-titleText">{{ uniqueNameToDisplay(submodelElement, submodelElementData) }}</span>
             </p>
           </td>
         </tr>
@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
         <tr>
           <td>
             <p class="text-body-small">
-              {{ nameToDisplay(submodelElement) }}
+              {{ uniqueNameToDisplay(submodelElement, submodelElementData) }}
             </p>
           </td>
 
@@ -67,7 +67,7 @@ SPDX-License-Identifier: MIT
 
   // Composables
   const { cdDefinition } = useConceptDescriptionHandling()
-  const { descriptionToDisplay, nameToDisplay } = useReferableUtils()
+  const { descriptionToDisplay, uniqueNameToDisplay } = useReferableUtils()
   const { valueToDisplay } = useSME()
 
   // Properties

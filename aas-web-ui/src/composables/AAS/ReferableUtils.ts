@@ -102,6 +102,29 @@ export function useReferableUtils () {
   }
 
   /**
+   * Returns the display name of a Referable that is unique among its siblings.
+   *
+   * Siblings may get the same name, e.g. from the `preferredName` of a shared Concept Description.
+   * Then the `idShort` is appended in parentheses, e.g. `Temperature (InletTemperature)`,
+   * unless the name already equals the `idShort`. A unique name is returned unchanged.
+   *
+   * @param {Object} referable - The Referable object to extract the display name from.
+   * @param {Array} siblings - The Referables shown in the same group, the Referable included.
+   * @param {string} [language='en'] - The language code for the desired display name text. Defaults to 'en'.
+   * @returns {string} The display name, extended by the `idShort` if another sibling has the same name.
+   */
+  function uniqueNameToDisplay (referable: any, siblings: Array<any>, language = 'en'): string {
+    const name = nameToDisplay(referable, language)
+    const isDuplicate = siblings.some(sibling => sibling !== referable && nameToDisplay(sibling, language) === name)
+
+    if (isDuplicate && referable?.idShort && referable.idShort !== name) {
+      return `${name} (${referable.idShort})`
+    }
+
+    return name
+  }
+
+  /**
    * Extracts the description from a Referable object based on the specified language.
    * If no suitable description is found, it returns a default description.
    *
@@ -304,6 +327,7 @@ export function useReferableUtils () {
 
   return {
     nameToDisplay,
+    uniqueNameToDisplay,
     descriptionToDisplay,
     referableMatchesSearch,
     checkIdShort,
