@@ -210,7 +210,6 @@ SPDX-License-Identifier: MIT
   const aasToDownload = ref({}) // Variable to store the AAS to be downloaded
   const dividerFocused = ref(false) // Shows the divider fully while focused, as the faint divider also fades its focus ring
   const windowHeight = ref(window.innerHeight) // A ref, so resizePosition follows window resizes
-  let draggedOffset = navigationStore.getAasListHeightOffset // As dragged; a smaller window shows less of it, a larger one restores it
   const minResizeHeight = 112 // Keeps two AAS rows in the list below the selected AAS, and as much of the details
   const pinnedRowHeight = 65 // The selected AAS above the AAS list, with its margins and divider
   let viewGeneration = 0
@@ -391,7 +390,8 @@ SPDX-License-Identifier: MIT
   }
 
   function setAasListHeightOffset (offset: number): void {
-    draggedOffset = clampAasListHeightOffset(offset)
+    const draggedOffset = clampAasListHeightOffset(offset)
+    navigationStore.dispatchAasListDraggedHeightOffset(draggedOffset)
     navigationStore.dispatchAasListHeightOffset(draggedOffset)
   }
 
@@ -404,7 +404,7 @@ SPDX-License-Identifier: MIT
   // A smaller window would otherwise push the AAS details below minResizeHeight
   function keepAasListHeightOffsetInWindow (): void {
     windowHeight.value = window.innerHeight
-    const offset = clampAasListHeightOffset(draggedOffset)
+    const offset = clampAasListHeightOffset(navigationStore.getAasListDraggedHeightOffset)
     if (offset !== navigationStore.getAasListHeightOffset) navigationStore.dispatchAasListHeightOffset(offset)
   }
 

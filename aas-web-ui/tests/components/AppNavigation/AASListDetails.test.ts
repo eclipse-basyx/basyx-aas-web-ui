@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   selectedAAS: null as any,
   infrastructureId: null as any,
   aasListHeightOffset: 0,
+  aasListDraggedHeightOffset: 0,
 }))
 
 const mocks = vi.hoisted(() => ({
@@ -72,6 +73,12 @@ vi.mock('@/store/NavigationStore', () => ({
     dispatchAasListHeightOffset: (offset: number) => {
       state.aasListHeightOffset = offset
     },
+    get getAasListDraggedHeightOffset () {
+      return state.aasListDraggedHeightOffset
+    },
+    dispatchAasListDraggedHeightOffset: (offset: number) => {
+      state.aasListDraggedHeightOffset = offset
+    },
   }),
 }))
 
@@ -89,6 +96,7 @@ describe('AASListDetails', () => {
     })
     state.infrastructureId = ref('infra-1')
     state.aasListHeightOffset = 0
+    state.aasListDraggedHeightOffset = 0
   })
 
   afterEach(() => {
@@ -127,6 +135,23 @@ describe('AASListDetails', () => {
     ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), 56)
     expect(state.aasListHeightOffset).toBe(267) // Stops at the details limit
     wrapper.unmount()
+  })
+
+  it('restores the dragged height on a larger window after the AAS details were closed in between', () => {
+    window.innerHeight = 1000
+    const wrapper = mount(AASListDetails, { shallow: true })
+    ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), 1000)
+    expect(state.aasListHeightOffset).toBe(267) // Details 112px
+
+    window.innerHeight = 700
+    window.dispatchEvent(new Event('resize'))
+    expect(state.aasListHeightOffset).toBe(117)
+    wrapper.unmount() // AAS deselected
+
+    window.innerHeight = 1000
+    const remounted = mount(AASListDetails, { shallow: true }) // AAS selected again
+    expect(state.aasListHeightOffset).toBe(267) // The dragged height again
+    remounted.unmount()
   })
 
   it('cancels a delayed AAS status lookup when the selected AAS view is removed', async () => {
