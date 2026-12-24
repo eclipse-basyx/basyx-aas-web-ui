@@ -72,26 +72,17 @@ SPDX-License-Identifier: MIT
           <v-list-item-subtitle>Manage descriptor access</v-list-item-subtitle>
         </v-list-item>
 
-        <v-divider
-          v-if="
-            item.assetKind === 'Type' ||
-              item.assetInformation?.assetKind === 'Type'
-          "
-        />
-        <!-- Create Instance from Type -->
-        <v-list-item
-          v-if="
-            item.assetKind === 'Type' ||
-              item.assetInformation?.assetKind === 'Type'
-          "
-          @click="emit('instance')"
-        >
-          <template #prepend>
-            <v-icon size="x-small">mdi-file-plus</v-icon>
-          </template>
+        <template v-if="item.assetKind === 'Type' || item.assetInformation?.assetKind === 'Type'">
+          <v-divider />
+          <!-- Create Instance from Type -->
+          <v-list-item @click="emit('instance')">
+            <template #prepend>
+              <v-icon size="x-small">mdi-file-plus</v-icon>
+            </template>
 
-          <v-list-item-subtitle>Create Instance from Type</v-list-item-subtitle>
-        </v-list-item>
+            <v-list-item-subtitle>Create Instance from Type</v-list-item-subtitle>
+          </v-list-item>
+        </template>
 
         <v-divider />
         <!-- Copy AAS Endpoint to clipboard -->
