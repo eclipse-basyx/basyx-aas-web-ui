@@ -17,7 +17,7 @@ export function useAASListSelectionMove (getListRoot: () => HTMLElement | null |
     () => toValue(selectedId),
     async (id, previousId) => {
       const root = getListRoot()
-      if (!root || id === previousId || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return
       }
 
@@ -55,7 +55,8 @@ function listRow (root: HTMLElement, id: string): HTMLElement | null {
 // Shows a copy of the row moving from where it was to where it is now, and the row itself once the copy arrives
 function moveRow (row: HTMLElement, from: DOMRect): void {
   const to = row.getBoundingClientRect()
-  if (to.height === 0) { // Not shown
+  const list = row.closest('.v-virtual-scroll')?.getBoundingClientRect() // The fixed row has none
+  if (to.height === 0 || (list && (to.bottom <= list.top || to.top >= list.bottom))) { // Not shown, or drawn in the buffer outside the visible list
     return
   }
 

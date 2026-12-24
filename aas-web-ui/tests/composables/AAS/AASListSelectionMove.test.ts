@@ -26,14 +26,17 @@ function placeRow (element: any): void {
   }
 }
 
-function mountList (selected: ReturnType<typeof ref<string | undefined>>) {
+const allRowsVisible = { top: 0, bottom: 1000 }
+
+// visibleList is the visible part of the list
+function mountList (selected: ReturnType<typeof ref<string | undefined>>, visibleList = allRowsVisible) {
   let root: HTMLElement | null = null
   return mount(defineComponent({
     setup () {
       useAASListSelectionMove(() => root, selected)
       return () => h('div', { class: 'v-list', ref: (element: any) => (root = element) }, [
         selected.value ? h('div', { 'data-aas-id': selected.value, 'data-aas-pinned': '', 'ref': placeRow }) : null,
-        h('div', { class: 'v-virtual-scroll' }, ids
+        h('div', { class: 'v-virtual-scroll', ref: (element: any) => element && (element.getBoundingClientRect = () => visibleList) }, ids
           .filter(id => id !== selected.value)
           .map(id => h('div', { 'data-aas-id': id, 'ref': placeRow }))),
       ])
@@ -77,6 +80,17 @@ describe('useAASListSelectionMove', () => {
     }
     expect([...document.body.querySelectorAll('[style*="fixed"]')]).toHaveLength(0)
     expect([...document.body.querySelectorAll('[style*="hidden"]')]).toHaveLength(0)
+  })
+
+  it('moves no row into the part of the list drawn outside its visible area', async () => {
+    const selected = ref<string | undefined>('c')
+    mountList(selected, { top: rowHeight, bottom: rowHeight * 2 }) // Only the 1st list row is visible
+
+    selected.value = 'a'
+    await flushPromises()
+
+    // a moves up into the fixed row, c would land in its hidden 3rd row and does not move
+    expect(animate.mock.calls.map(call => call[0][0].transform)).toEqual([`translateY(${rowHeight}px)`])
   })
 
   it('moves nothing when the system asks for reduced motion', async () => {
