@@ -164,7 +164,7 @@ SPDX-License-Identifier: MIT
   import { clearOptionalIdShort } from '@/utils/AAS/OptionalPropertyUtils'
   import { getCreatedSubmodelElementPath } from '@/utils/AAS/SubmodelElementPathUtils'
   import { keyDown, keyUp } from '@/utils/EditorUtils'
-  import { submodelIdOfPath } from '@/utils/url'
+  import { submodelElementPathParts } from '@/utils/url'
 
   const props = defineProps<{
     modelValue: boolean
@@ -349,9 +349,7 @@ SPDX-License-Identifier: MIT
         })
       } else {
         // Extract the submodel ID and the idShortPath from the parentElement path
-        const splitted = props.parentElement.path.split('/submodel-elements/')
-        const submodelId = submodelIdOfPath(splitted[0])
-        const idShortPath = splitted[1]
+        const { submodelId, idShortPath } = submodelElementPathParts(props.parentElement.path)
 
         // Create the reference element on the parent element
         await postSubmodelElement(referenceElementObject.value, submodelId, idShortPath)

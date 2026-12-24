@@ -199,7 +199,7 @@ SPDX-License-Identifier: MIT
     stripTreeMetadata,
   } from '@/utils/AAS/OperationTreeUtils'
   import { getCreatedSubmodelElementPath } from '@/utils/AAS/SubmodelElementPathUtils'
-  import { submodelIdOfPath } from '@/utils/url'
+  import { submodelElementPathParts } from '@/utils/url'
 
   const props = withDefaults(defineProps<{
     modelValue: boolean
@@ -330,8 +330,7 @@ SPDX-License-Identifier: MIT
     if (props.parentElement.modelType === 'Submodel') {
       success = await postSubmodelElement(draft.value, props.parentElement.id)
     } else {
-      const [smPath, idShortPath] = props.parentElement.path.split('/submodel-elements/')
-      const submodelId = submodelIdOfPath(smPath)
+      const { submodelId, idShortPath } = submodelElementPathParts(props.parentElement.path)
       success = await postSubmodelElement(draft.value, submodelId, idShortPath)
     }
     if (!success) return false

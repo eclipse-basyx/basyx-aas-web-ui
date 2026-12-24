@@ -4,7 +4,7 @@
 
 import { hasItems } from '@/utils/array'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
-import { normalizeBaseUrl, stripLastSegmentOf, submodelIdOfPath, urlPathEndsWith, urlPathOf } from '@/utils/url'
+import { normalizeBaseUrl, stripLastSegmentOf, submodelElementPathParts, urlPathEndsWith, urlPathOf } from '@/utils/url'
 
 describe('Array Utilities (array.ts)', () => {
   describe('hasItems', () => {
@@ -88,20 +88,20 @@ describe('URL Utilities (url.ts)', () => {
     })
   })
 
-  describe('submodelIdOfPath', () => {
+  describe('submodelElementPathParts', () => {
     const id = base64Encode('urn:sm:1')
 
     it.each([
-      `https://example.com/submodels/${id}`,
-      `http://submodels/submodels/${id}`,
-      `http://submodels:8081/submodels/submodels/${id}`,
-      `https://example.com/shells/${base64Encode('urn:aas:1')}/submodels/${id}`,
-    ])('should decode the ID after the last /submodels/ of %s', path => {
-      expect(submodelIdOfPath(path)).toBe('urn:sm:1')
+      `https://example.com/submodels/${id}/submodel-elements/a.b`,
+      `http://submodels/submodels/${id}/submodel-elements/a.b`,
+      `http://submodels:8081/submodels/submodels/${id}/submodel-elements/a.b`,
+      `https://example.com/shells/${base64Encode('urn:aas:1')}/submodels/${id}/submodel-elements/a.b`,
+    ])('should decode the ID after the last /submodels/ of %s and return the idShort path', path => {
+      expect(submodelElementPathParts(path)).toEqual({ submodelId: 'urn:sm:1', idShortPath: 'a.b' })
     })
 
-    it('should return an empty string when the path has no /submodels/', () => {
-      expect(submodelIdOfPath('https://example.com/shells')).toBe('')
+    it('should return an empty submodel ID when the path has no /submodels/', () => {
+      expect(submodelElementPathParts('https://example.com/shells/submodel-elements/a').submodelId).toBe('')
     })
   })
 

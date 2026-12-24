@@ -4,7 +4,7 @@
 
 import { types as aasTypes } from '@aas-core-works/aas-core3.1-typescript'
 import { getSemanticIdValue } from '@/utils/AAS/SemanticIdUtils'
-import { submodelIdOfPath } from '@/utils/url'
+import { submodelElementPathParts } from '@/utils/url'
 
 export function useHierarchicalStructure_v1_xUtils () {
   /**
@@ -64,9 +64,7 @@ export function useHierarchicalStructure_v1_xUtils () {
     const entityPath = entityElement.path as string
 
     // Extract the submodel ID and idShortPath from the path
-    const splitted = entityPath.split('/submodel-elements/')
-    const submodelId = submodelIdOfPath(splitted[0])
-    const idShortPath = splitted[1] // e.g., "CompositeMachine.ElectricalEnclosure.PLC"
+    const { submodelId, idShortPath } = submodelElementPathParts(entityPath) // e.g., "CompositeMachine.ElectricalEnclosure.PLC"
 
     // Build keys array starting with Submodel
     const keys: aasTypes.Key[] = [new aasTypes.Key(aasTypes.KeyTypes.Submodel, submodelId)]
