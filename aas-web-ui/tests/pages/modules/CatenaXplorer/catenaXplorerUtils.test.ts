@@ -47,6 +47,11 @@ describe('catenaXplorerUtils.ts', () => {
       'http://localhost:5004/api/v3/shell-descriptors',
       'urn:example:aas:product-001',
     )).toBe('http://localhost:5004/api/v3/shell-descriptors/dXJuOmV4YW1wbGU6YWFzOnByb2R1Y3QtMDAx')
+
+    expect(buildShellDescriptorEndpointUrl(
+      'http://shell-descriptors',
+      'urn:example:aas:product-001',
+    )).toBe('http://shell-descriptors/shell-descriptors/dXJuOmV4YW1wbGU6YWFzOnByb2R1Y3QtMDAx')
   })
 
   it('builds an unfiltered shell descriptors request URL without asset IDs', () => {

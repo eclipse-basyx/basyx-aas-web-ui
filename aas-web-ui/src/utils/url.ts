@@ -11,7 +11,18 @@ export function normalizeBaseUrl (url: string, endpoint: string): string | undef
   }
 
   const trimmed = raw.endsWith('/') ? stripLastCharacter(raw) : raw
-  return trimmed.endsWith(endpoint) ? trimmed : `${trimmed}${endpoint}`
+  return urlPathEndsWith(trimmed, endpoint) ? trimmed : `${trimmed}${endpoint}`
+}
+
+/**
+ * Checks whether the path of `url` ends with `suffix`, so a host named like the suffix is no match,
+ * e.g. `https://submodels` with the suffix `/submodels`.
+ * @param url url
+ * @param suffix suffix to look for
+ * @returns true if the path ends with the suffix
+ */
+export function urlPathEndsWith (url: string, suffix: string): boolean {
+  return url.replace(/^(?:[^/]*:)?\/\/[^/]*/, '').endsWith(suffix) // Without scheme and host
 }
 
 /**
@@ -26,8 +37,7 @@ export function stripLastSegmentOf (url: string, suffix?: string): string {
     return url
   }
   const trimmed = url.endsWith('/') ? url.slice(0, -1) : url
-  const path = trimmed.replace(/^(?:[^/]*:)?\/\/[^/]*/, '') // Without scheme and host
-  return path.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : trimmed
+  return urlPathEndsWith(trimmed, suffix) ? trimmed.slice(0, -suffix.length) : trimmed
 }
 
 /**

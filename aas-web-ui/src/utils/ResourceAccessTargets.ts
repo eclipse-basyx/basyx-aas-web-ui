@@ -10,6 +10,7 @@ import type {
   ResourceAccessTargetKind,
 } from '@/types/ResourceAccess'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
+import { urlPathEndsWith } from '@/utils/url'
 
 interface TargetDefinition {
   componentKey: BaSyxComponentKey
@@ -116,7 +117,7 @@ function ensureEndpointRoot (baseUrl: string, root: string): string {
   if (!normalized) {
     throw new Error('The component endpoint is not configured.')
   }
-  return normalized.endsWith(root) ? normalized : `${normalized}${root}`
+  return urlPathEndsWith(normalized, root) ? normalized : `${normalized}${root}`
 }
 
 function encodeRequired (value: string | undefined, name: string): string {

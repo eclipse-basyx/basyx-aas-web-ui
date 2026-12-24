@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { hasItems } from '@/utils/array'
-import { normalizeBaseUrl, stripLastSegmentOf } from '@/utils/url'
+import { normalizeBaseUrl, stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
 
 describe('Array Utilities (array.ts)', () => {
   describe('hasItems', () => {
@@ -54,6 +54,25 @@ describe('URL Utilities (url.ts)', () => {
     it('should return original string if endpoint is already present', () => {
       expect(normalizeBaseUrl('https://example.com/companies', endpoint))
         .toBe('https://example.com/companies')
+    })
+
+    it('should append the endpoint to a host named like it', () => {
+      expect(normalizeBaseUrl('http://companies', endpoint)).toBe('http://companies/companies')
+      expect(normalizeBaseUrl('http://companies/companies/', endpoint)).toBe('http://companies/companies')
+    })
+  })
+
+  describe('urlPathEndsWith', () => {
+    it.each([
+      ['https://example.com/submodels', '/submodels', true],
+      ['http://submodels', '/submodels', false],
+      ['http://submodels/', '/submodels', false],
+      ['http://submodels:8081', '/submodels', false],
+      ['http://submodels/submodels', '/submodels', true],
+      ['https://query/submodels', '/query/submodels', false],
+      ['/api/shells', '/shells', true],
+    ])('should look for the suffix only in the path of %s', (url, suffix, expected) => {
+      expect(urlPathEndsWith(url, suffix)).toBe(expected)
     })
   })
 

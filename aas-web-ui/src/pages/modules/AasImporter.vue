@@ -186,6 +186,7 @@ SPDX-License-Identifier: MIT
     getActiveComponentUrlForTemplate,
     usesSubmodelSuperpath,
   } from '@/utils/InfrastructureUtils'
+  import { urlPathEndsWith } from '@/utils/url'
 
   // Module shortcuts definition - available when this module is active
   export const shortcuts: PageShortcutDefinitions = () => [
@@ -372,7 +373,7 @@ SPDX-License-Identifier: MIT
     if (normalizedAasRepoUrl.endsWith('/')) {
       normalizedAasRepoUrl = normalizedAasRepoUrl.slice(0, -1)
     }
-    const shellsPath = normalizedAasRepoUrl.endsWith('/shells')
+    const shellsPath = urlPathEndsWith(normalizedAasRepoUrl, '/shells')
       ? normalizedAasRepoUrl
       : `${normalizedAasRepoUrl}/shells`
     return `${shellsPath}/${base64Encode(aasId)}`
@@ -532,7 +533,7 @@ SPDX-License-Identifier: MIT
                   'Source infrastructure has no Submodel Repository configured and source superpath is disabled',
                 )
               }
-              smEndpoint = sourceSubmodelRepoUrl.endsWith('/submodels')
+              smEndpoint = urlPathEndsWith(sourceSubmodelRepoUrl, '/submodels')
                 ? sourceSubmodelRepoUrl
                 : sourceSubmodelRepoUrl + '/submodels'
               smEndpoint += '/' + base64Encode(smId)

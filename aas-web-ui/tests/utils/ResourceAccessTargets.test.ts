@@ -20,6 +20,7 @@ describe('ResourceAccessTargets', () => {
     ['aas-descriptor', 'https://host/api', { resourceId: 'aas' }, 'https://host/api/shell-descriptors/YWFz/$access'],
     ['submodel-descriptor', 'https://host/api', { resourceId: 'sm' }, 'https://host/api/submodel-descriptors/c20/$access'],
     ['discovery', 'https://host/api/lookup/shells', { resourceId: 'aas' }, 'https://host/api/lookup/shells/YWFz/$access'],
+    ['aas', 'http://shells', { resourceId: 'aas' }, 'http://shells/shells/YWFz/$access'],
     ['concept-description', 'https://host/api', { resourceId: 'cd' }, 'https://host/api/concept-descriptions/Y2Q/$access'],
   ] as const)('builds %s endpoints', (kind, baseUrl, fields, expected) => {
     const target = buildResourceAccessTarget({ kind, baseUrl, ...fields })

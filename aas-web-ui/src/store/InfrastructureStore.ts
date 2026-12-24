@@ -24,7 +24,7 @@ import {
 } from '@/utils/EndpointUrls'
 import { getActiveComponentKeys, isComponentActiveForTemplate } from '@/utils/InfrastructureUtils'
 import { hasResourceAccessProfile } from '@/utils/ResourceAccessProfile'
-import { normalizeEndpointUrl } from '@/utils/url'
+import { normalizeEndpointUrl, stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
 
 export const useInfrastructureStore = defineStore('infrastructureStore', () => {
   // Stores
@@ -233,7 +233,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       if (!url || !path || key === 'CompanyLookup') {
         continue
       }
-      const root = url.endsWith(path) ? url : `${url}${path}`
+      const root = urlPathEndsWith(url, path) ? url : `${url}${path}`
       if (endpoint.startsWith(`${root}/`)) {
         return key
       }
@@ -746,7 +746,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
     }
 
     const suffix = component.pathCheck ?? ''
-    const root = suffix && base.endsWith(suffix) ? base.slice(0, -suffix.length) : base
+    const root = stripLastSegmentOf(base, suffix)
     const context = `Connecting to ${component.label}`
     const options = securityContext ? {} : { connectionCheck: componentKey }
     const description = await getRequest(

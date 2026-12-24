@@ -478,6 +478,15 @@ describe('InfrastructureStore', () => {
       )
     })
 
+    it.each(['http://submodels', 'http://submodels/submodels'])('requests the description of %s below its host', async url => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+
+      await store.probeComponentConnection('SubmodelRepo', url)
+
+      expect(mocks.getRequest.mock.calls[0]?.[0]).toBe('http://submodels/description')
+    })
+
     it.each([true, false])('keeps saved component state intact during a draft probe (explicit context: %s)', async explicitContext => {
       const savedUrl = 'https://aas.example/shells'
       const { store, component } = await configuredAASRepository(savedUrl)
