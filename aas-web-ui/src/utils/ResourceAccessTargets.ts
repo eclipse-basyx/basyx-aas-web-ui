@@ -10,7 +10,7 @@ import type {
   ResourceAccessTargetKind,
 } from '@/types/ResourceAccess'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
-import { urlPathEndsWith } from '@/utils/url'
+import { urlPathEndsWith, urlPathOf } from '@/utils/url'
 
 interface TargetDefinition {
   componentKey: BaSyxComponentKey
@@ -85,7 +85,7 @@ export function targetFromAccessObject (object: AccessObject, baseUrlOf: (compon
 export function targetFromSubmodelEndpoint (endpoint: string, label: string): ResourceAccessTarget | undefined {
   const normalized = endpoint.trim().replace(/\/+$/, '')
   const match = /\/submodels\/[^/]+(\/submodel-elements\/[^/]+)?$/.exec(normalized)
-  if (!match || normalized.includes('/shells/')) {
+  if (!match || urlPathOf(normalized).includes('/shells/')) {
     return undefined
   }
   return {

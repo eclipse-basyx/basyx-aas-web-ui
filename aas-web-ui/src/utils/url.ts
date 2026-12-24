@@ -16,6 +16,16 @@ export function normalizeBaseUrl (url: string, endpoint: string): string | undef
 }
 
 /**
+ * Returns the path of `url` without scheme and host, e.g. `/submodels` for `http://submodels/submodels`.
+ * A value without scheme and host, e.g. `/api/shells`, is returned as it is.
+ * @param url url
+ * @returns path of the url
+ */
+export function urlPathOf (url: string): string {
+  return url.replace(/^(?:[^/]*:)?\/\/[^/]*/, '')
+}
+
+/**
  * Checks whether the path of `url` ends with `suffix`, so a host named like the suffix is no match,
  * e.g. `https://submodels` with the suffix `/submodels`.
  * @param url url
@@ -23,7 +33,7 @@ export function normalizeBaseUrl (url: string, endpoint: string): string | undef
  * @returns true if the path ends with the suffix
  */
 export function urlPathEndsWith (url: string, suffix: string): boolean {
-  return url.replace(/^(?:[^/]*:)?\/\/[^/]*/, '').endsWith(suffix) // Without scheme and host
+  return urlPathOf(url).endsWith(suffix)
 }
 
 /**

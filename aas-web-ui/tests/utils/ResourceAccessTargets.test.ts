@@ -49,6 +49,7 @@ describe('ResourceAccessTargets', () => {
       componentKey: 'SubmodelRepo',
     })
     expect(targetFromSubmodelEndpoint('https://host/shells/YWFz/submodels/c20', 'Nested')).toBeUndefined()
+    expect(targetFromSubmodelEndpoint('http://shells/submodels/c20', 'Submodel')?.kind).toBe('submodel')
   })
 
   it('builds viewer targets for accepted shells, Submodels and elements only', () => {

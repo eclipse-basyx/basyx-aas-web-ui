@@ -4,7 +4,7 @@
 
 import { hasItems } from '@/utils/array'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
-import { normalizeBaseUrl, stripLastSegmentOf, submodelIdOfPath, urlPathEndsWith } from '@/utils/url'
+import { normalizeBaseUrl, stripLastSegmentOf, submodelIdOfPath, urlPathEndsWith, urlPathOf } from '@/utils/url'
 
 describe('Array Utilities (array.ts)', () => {
   describe('hasItems', () => {
@@ -60,6 +60,17 @@ describe('URL Utilities (url.ts)', () => {
     it('should append the endpoint to a host named like it', () => {
       expect(normalizeBaseUrl('http://companies', endpoint)).toBe('http://companies/companies')
       expect(normalizeBaseUrl('http://companies/companies/', endpoint)).toBe('http://companies/companies')
+    })
+  })
+
+  describe('urlPathOf', () => {
+    it.each([
+      ['http://submodels/submodels', '/submodels'],
+      ['http://shells:8081', ''],
+      ['//shells/api', '/api'],
+      ['/api/shells', '/api/shells'],
+    ])('should return the path of %s without scheme and host', (url, expected) => {
+      expect(urlPathOf(url)).toBe(expected)
     })
   })
 
