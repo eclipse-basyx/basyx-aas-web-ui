@@ -50,6 +50,17 @@ describe('AASRepositoryClient.ts', () => {
     mockState.aasRepoUrl = 'https://example.test/shells'
   })
 
+  it.each([
+    ['https://example.test/shells/', 'https://example.test/upload'],
+    ['http://shells', 'http://shells/upload'],
+    ['http://shells/api/shells', 'http://shells/api/upload'],
+  ])('uploads an AAS of the repository %s to %s', async (aasRepoUrl, expected) => {
+    mockState.aasRepoUrl = aasRepoUrl
+    const { useAASRepositoryClient } = await import('@/composables/Client/AASRepositoryClient')
+    await useAASRepositoryClient().uploadAas(new File(['x'], 'a.aasx'), false)
+    expect(mockDeps.postRequest.mock.calls[0]![0]).toBe(expected)
+  })
+
   it('does not request capabilities when the ReBAC profile is absent', async () => {
     mockState.profileEnabled = false
     const { useAASRepositoryClient } = await import('@/composables/Client/AASRepositoryClient')

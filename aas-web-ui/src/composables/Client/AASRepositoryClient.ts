@@ -15,6 +15,7 @@ import { AAS_REPOSITORY_ENDPOINT_PATH, endpointUrl, resourceUrl } from '@/utils/
 import { downloadFile } from '@/utils/generalUtils'
 import { getActiveComponentUrlForTemplate } from '@/utils/InfrastructureUtils'
 import { stripLastCharacter } from '@/utils/StringUtils'
+import { stripLastSegmentOf } from '@/utils/url'
 
 export type AasListPageOptions = PaginationPageOptions & {
   /**
@@ -58,17 +59,14 @@ export function useAASRepositoryClient () {
   // Computed Properties
   const aasRepositoryUrl = computed(() => infrastructureStore.getAASRepoURL)
   const uploadURL = computed(() => {
-    let aasRepoUrl = aasRepositoryUrl.value.trim()
+    const aasRepoUrl = aasRepositoryUrl.value.trim()
     if (aasRepoUrl === '') {
       return ''
-    }
-    if (aasRepoUrl.endsWith('/')) {
-      aasRepoUrl = stripLastCharacter(aasRepoUrl)
     }
 
     // remove '/shells' AAS Repository URL and add '/upload' to construct the upload URL
     // TODO: This is a workaround, as the AAS Repository does not provide an upload endpoint but rather the AAS Environment. This should be changed in the future.
-    return aasRepoUrl.replace(AAS_REPOSITORY_ENDPOINT_PATH, '') + '/upload'
+    return stripLastSegmentOf(aasRepoUrl, AAS_REPOSITORY_ENDPOINT_PATH) + '/upload'
   })
 
   /**
