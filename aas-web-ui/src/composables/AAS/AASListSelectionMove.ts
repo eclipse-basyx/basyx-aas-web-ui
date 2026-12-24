@@ -13,9 +13,17 @@ const duration = 300
  * A copy of each row moves above the page, so the scroll containers do not cut it off.
  */
 export function useAASListSelectionMove (getListRoot: () => HTMLElement | null | undefined, selectedId: MaybeRefOrGetter<string | undefined>) {
+  let stopMoves: Array<() => void> = []
+
   watch(
     () => toValue(selectedId),
     async (id, previousId) => {
+      // A new selection ends the moves of the last one, so their copies do not overlap the new ones
+      for (const stop of stopMoves) {
+        stop()
+      }
+      stopMoves = []
+
       const root = getListRoot()
       if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return
@@ -40,10 +48,10 @@ export function useAASListSelectionMove (getListRoot: () => HTMLElement | null |
       const pinnedRow = root.querySelector<HTMLElement>('[data-aas-pinned]')
       const previousRow = previousId ? listRow(root, previousId) : null
       if (id && pinnedRow && from.has(id)) {
-        moveRow(pinnedRow, from.get(id)!)
+        stopMoves.push(moveRow(pinnedRow, from.get(id)!))
       }
       if (previousId && previousRow && from.has(previousId)) {
-        moveRow(previousRow, from.get(previousId)!)
+        stopMoves.push(moveRow(previousRow, from.get(previousId)!))
       }
     },
   )
@@ -59,11 +67,12 @@ function isShown (row: HTMLElement, rect: DOMRect): boolean {
   return rect.height > 0 && !(list && (rect.bottom <= list.top || rect.top >= list.bottom))
 }
 
-// Shows a copy of the row moving from where it was to where it is now, and the row itself once the copy arrives
-function moveRow (row: HTMLElement, from: DOMRect): void {
+// Shows a copy of the row moving from where it was to where it is now, and the row itself once the copy arrives.
+// Returns a function that ends the move at once.
+function moveRow (row: HTMLElement, from: DOMRect): () => void {
   const to = row.getBoundingClientRect()
   if (!isShown(row, to)) {
-    return
+    return () => {}
   }
 
   const copy = row.cloneNode(true) as HTMLElement
@@ -83,10 +92,17 @@ function moveRow (row: HTMLElement, from: DOMRect): void {
     [{ transform: `translateY(${from.top - to.top}px)` }, { transform: 'none' }],
     { duration, easing: 'ease-in-out' },
   )
+  // Runs once: the events of a move ended at once come later, and Vue may have reused the row by then
   const showRow = (): void => {
+    animation.removeEventListener('finish', showRow)
+    animation.removeEventListener('cancel', showRow)
     copy.remove()
     row.style.visibility = ''
   }
   animation.addEventListener('finish', showRow)
   animation.addEventListener('cancel', showRow)
+  return () => {
+    showRow()
+    animation.cancel()
+  }
 }

@@ -48,7 +48,7 @@ describe('useAASListSelectionMove', () => {
   const animate = vi.fn()
 
   beforeEach(() => {
-    animate.mockReset().mockImplementation(() => new EventTarget())
+    animate.mockReset().mockImplementation(() => Object.assign(new EventTarget(), { cancel: vi.fn() }))
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
     Element.prototype.animate = animate
   })
@@ -80,6 +80,24 @@ describe('useAASListSelectionMove', () => {
     }
     expect([...document.body.querySelectorAll('[style*="fixed"]')]).toHaveLength(0)
     expect([...document.body.querySelectorAll('[style*="hidden"]')]).toHaveLength(0)
+  })
+
+  it('ends the moves of the last selection when the selection changes again', async () => {
+    const selected = ref<string | undefined>('a')
+    mountList(selected)
+
+    selected.value = 'c'
+    await flushPromises()
+    const firstMoves = animate.mock.results.map(result => result.value)
+
+    selected.value = 'b' // Before the moves of c and a have finished
+    await flushPromises()
+
+    for (const move of firstMoves) {
+      expect(move.cancel).toHaveBeenCalled()
+    }
+    const copies = [...document.body.children].filter(element => (element as HTMLElement).style.position === 'fixed')
+    expect(copies.map(copy => (copy as HTMLElement).dataset.aasId)).toEqual(['b', 'c'])
   })
 
   it('moves no row into the part of the list drawn outside its visible area', async () => {
