@@ -113,7 +113,6 @@ SPDX-License-Identifier: MIT
               :data-aas-id="pinnedAas.id"
               :item="pinnedAas"
               pinned
-              selected
               @select="selectAas(pinnedAas)"
             />
           </div>
@@ -143,7 +142,6 @@ SPDX-License-Identifier: MIT
               v-if="item && Object.keys(item).length > 0"
               :data-aas-id="item.id"
               :item="item"
-              :selected="isSelected(item)"
               @select="selectAas(item)"
             />
           </template>

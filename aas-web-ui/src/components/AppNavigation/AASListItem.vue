@@ -6,9 +6,9 @@ SPDX-License-Identifier: MIT
 
 <template>
   <v-list-item
-    :active="selected"
+    :active="pinned"
     base-color="listItem"
-    :border="selected ? `primary ${pinned ? 'md' : 'sm'}` : 'listItem sm'"
+    :border="pinned ? 'primary md' : 'listItem sm'"
     class="mt-2 mx-2"
     :class="{ 'fade-selection': pinned }"
     color="primarySurface"
@@ -16,7 +16,7 @@ SPDX-License-Identifier: MIT
     :prepend-gap="8"
     :ripple="{ class: 'text-primarySurface' }"
     :style="{
-      'border-color': borderColor(selected),
+      'border-color': borderColor(pinned),
       '--fade-border-color': borderColor(false),
     }"
     variant="tonal"
@@ -24,9 +24,9 @@ SPDX-License-Identifier: MIT
   >
     <template #prepend>
       <v-icon
-        :class="selected ? undefined : 'opacity-60'"
-        :color="selected ? 'primary' : 'listItem'"
-        :icon="selected ? 'mdi-check-circle' : 'mdi-circle-outline'"
+        :class="pinned ? undefined : 'opacity-60'"
+        :color="pinned ? 'primary' : 'listItem'"
+        :icon="pinned ? 'mdi-check-circle' : 'mdi-circle-outline'"
         size="20"
       />
     </template>
@@ -73,8 +73,7 @@ SPDX-License-Identifier: MIT
   // One AAS of an AAS list, in the list or as the selected AAS above it; the append slot takes its actions
   defineProps<{
     item: any
-    selected: boolean
-    pinned?: boolean // Shown above the list, with a thicker border, fading its selection in
+    pinned?: boolean // The selected AAS, shown above the list with a thicker border, fading its selection in
   }>()
 
   const emit = defineEmits<{

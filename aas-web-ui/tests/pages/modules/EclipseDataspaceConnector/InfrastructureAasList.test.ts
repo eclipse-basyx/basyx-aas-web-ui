@@ -110,7 +110,7 @@ describe('InfrastructureAasList', () => {
 
     // The fixed row shows the selected AAS and deselects it on click
     const fixedRow = wrapper.findComponent(AASListItem)
-    expect(fixedRow.props()).toMatchObject({ item: vm.pinnedAas, selected: true })
+    expect(fixedRow.props()).toMatchObject({ item: vm.pinnedAas, pinned: true })
     fixedRow.vm.$emit('select')
     await flushPromises()
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([null])
