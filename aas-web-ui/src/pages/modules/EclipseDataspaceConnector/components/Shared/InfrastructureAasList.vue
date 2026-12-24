@@ -124,8 +124,9 @@ SPDX-License-Identifier: MIT
         </template>
 
         <v-empty-state
-          v-if="querySearch.activeMode.value && aasList.length === 0 && !pinnedAas"
-          class="text-divider"
+          v-if="querySearch.activeMode.value && allLoadedAas.length === 0"
+          class="text-divider flex-grow-1"
+          min-height="0"
           text="No Asset Administration Shells match the active query"
           title="No matching AAS"
         />

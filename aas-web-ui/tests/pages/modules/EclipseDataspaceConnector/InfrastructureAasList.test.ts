@@ -145,6 +145,23 @@ describe('InfrastructureAasList', () => {
     expect(vm.advancedQueryDialog).toBe(false)
   })
 
+  it('shows no empty state when the query matches only the selected AAS', async () => {
+    mocks.fetchAasRepositoryDescription.mockResolvedValue({ profiles: [aasRepositoryQueryProfile] })
+    mocks.queryPage.mockResolvedValue({ items: [aas('urn:aas:alpha')], hasMore: false, success: true })
+    const { wrapper, vm } = await mountList()
+    await wrapper.setProps({ modelValue: vm.aasList[0] } as any)
+
+    await vm.executeAdvancedQuery({ $condition: { $boolean: true } })
+
+    expect(vm.aasList).toEqual([])
+    expect(vm.pinnedAas.id).toBe('urn:aas:alpha')
+    expect(wrapper.html()).not.toContain('No matching AAS')
+
+    mocks.queryPage.mockResolvedValue({ items: [], hasMore: false, success: true })
+    await vm.executeAdvancedQuery({ $condition: { $boolean: false } })
+    expect(wrapper.html()).toContain('No matching AAS')
+  })
+
   it('reports an AAS Repository without AAS', async () => {
     mocks.fetchAasListPage.mockResolvedValue({ items: [], hasMore: false })
     const { wrapper } = await mountList()
