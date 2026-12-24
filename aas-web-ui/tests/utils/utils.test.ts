@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import { hasItems } from '@/utils/array'
-import { normalizeBaseUrl, stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
+import { base64Encode } from '@/utils/EncodeDecodeUtils'
+import { normalizeBaseUrl, stripLastSegmentOf, submodelIdOfPath, urlPathEndsWith } from '@/utils/url'
 
 describe('Array Utilities (array.ts)', () => {
   describe('hasItems', () => {
@@ -73,6 +74,23 @@ describe('URL Utilities (url.ts)', () => {
       ['/api/shells', '/shells', true],
     ])('should look for the suffix only in the path of %s', (url, suffix, expected) => {
       expect(urlPathEndsWith(url, suffix)).toBe(expected)
+    })
+  })
+
+  describe('submodelIdOfPath', () => {
+    const id = base64Encode('urn:sm:1')
+
+    it.each([
+      `https://example.com/submodels/${id}`,
+      `http://submodels/submodels/${id}`,
+      `http://submodels:8081/submodels/submodels/${id}`,
+      `https://example.com/shells/${base64Encode('urn:aas:1')}/submodels/${id}`,
+    ])('should decode the ID after the last /submodels/ of %s', path => {
+      expect(submodelIdOfPath(path)).toBe('urn:sm:1')
+    })
+
+    it('should return an empty string when the path has no /submodels/', () => {
+      expect(submodelIdOfPath('https://example.com/shells')).toBe('')
     })
   })
 

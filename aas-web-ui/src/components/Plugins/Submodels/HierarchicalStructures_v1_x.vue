@@ -251,7 +251,7 @@ SPDX-License-Identifier: MIT
   import { useEnvStore } from '@/store/EnvironmentStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { getSubmodelElementBySemanticId } from '@/utils/AAS/SemanticIdUtils'
-  import { base64Decode } from '@/utils/EncodeDecodeUtils'
+  import { submodelIdOfPath } from '@/utils/url'
   import '@vue-flow/core/dist/style.css'
   import '@vue-flow/core/dist/theme-default.css'
 
@@ -1146,7 +1146,7 @@ SPDX-License-Identifier: MIT
         // Create new relationship - use POST on the source entity
         const sourcePath = sourceEntity.path as string
         const splitted = sourcePath.split('/submodel-elements/')
-        const submodelId = base64Decode(splitted[0].split('/submodels/', 2)[1])
+        const submodelId = submodelIdOfPath(splitted[0])
         const idShortPath = splitted[1]
 
         success = await postSubmodelElement(relationshipElement, submodelId, idShortPath)

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { base64Decode } from '@/utils/EncodeDecodeUtils'
 import { hasContent, stripLastCharacter } from '@/utils/StringUtils'
 
 export function normalizeBaseUrl (url: string, endpoint: string): string | undefined {
@@ -38,6 +39,19 @@ export function stripLastSegmentOf (url: string, suffix?: string): string {
   }
   const trimmed = url.endsWith('/') ? url.slice(0, -1) : url
   return urlPathEndsWith(trimmed, suffix) ? trimmed.slice(0, -suffix.length) : trimmed
+}
+
+/**
+ * Returns the decoded submodel ID of a path that ends in `/submodels/{base64 ID}`.
+ * A base64url ID holds no slash, so the last `/submodels/` precedes it,
+ * and a host named `submodels` is skipped, e.g. `http://submodels/submodels/{ID}`.
+ * @param path submodel path
+ * @returns decoded submodel ID, or an empty string when the path has no `/submodels/`
+ */
+export function submodelIdOfPath (path: string): string {
+  const marker = '/submodels/'
+  const start = path.lastIndexOf(marker)
+  return start === -1 ? '' : base64Decode(path.slice(start + marker.length))
 }
 
 /**
