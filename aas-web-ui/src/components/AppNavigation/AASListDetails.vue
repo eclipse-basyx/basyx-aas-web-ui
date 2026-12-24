@@ -7,18 +7,23 @@ SPDX-License-Identifier: MIT
 <template>
   <v-container class="pa-0" fluid>
     <v-sheet>
-      <v-divider v-if="!singleAas && !isMobile" />
-
-      <!-- Drag the header, or focus it and press the arrow keys, to resize the AAS list above and the AAS details below -->
-      <v-card-title
-        :aria-label="resizable ? 'Resize AAS list and AAS details' : undefined"
-        :aria-orientation="resizable ? 'horizontal' : undefined"
-        class="bg-detailsHeader px-1 py-0 d-flex align-center"
-        :role="resizable ? 'separator' : undefined"
-        :style="{ height: '32px', cursor: resizable ? 'row-resize' : undefined, touchAction: resizable ? 'none' : undefined }"
-        :tabindex="resizable ? 0 : undefined"
+      <!-- Focus the divider and press the arrow keys, or drag the header, to resize the AAS list above and the AAS details below -->
+      <v-divider
+        v-if="resizable"
+        aria-label="Resize AAS list and AAS details"
+        :aria-valuenow="resizePosition"
+        :color="dividerFocused ? 'primary' : undefined"
+        :opacity="dividerFocused ? 1 : undefined"
+        tabindex="0"
+        @blur="dividerFocused = false"
+        @focus="dividerFocused = true"
         @keydown.down="resizeByKey($event, 56)"
         @keydown.up="resizeByKey($event, -56)"
+      />
+
+      <v-card-title
+        class="bg-detailsHeader px-1 py-0 d-flex align-center"
+        :style="{ height: '32px', cursor: resizable ? 'row-resize' : undefined, touchAction: resizable ? 'none' : undefined }"
         @pointerdown="startResize"
       >
         <!-- AAS Status -->
@@ -203,6 +208,8 @@ SPDX-License-Identifier: MIT
   const statusCheckInterval = ref<number | undefined>(undefined)
   const downloadAASDialog = ref(false) // Variable to store if the DownloadAAS Dialog should be shown
   const aasToDownload = ref({}) // Variable to store the AAS to be downloaded
+  const dividerFocused = ref(false) // Shows the divider fully while focused, as the faint divider also fades its focus ring
+  const windowHeight = ref(window.innerHeight) // A ref, so resizePosition follows window resizes
   const minResizeHeight = 112 // Keeps two AAS rows in the list below the selected AAS, and as much of the details
   const pinnedRowHeight = 65 // The selected AAS above the AAS list, with its margins and divider
   let viewGeneration = 0
@@ -212,6 +219,12 @@ SPDX-License-Identifier: MIT
   const isMobile = computed(() => navigationStore.getIsMobile)
   const singleAas = computed(() => envStore.getSingleAas)
   const resizable = computed(() => !isMobile.value && !singleAas.value) // Only here the AAS list is shown above the details
+  // The divider position for screen readers: 0 with the AAS list at its minimum, 100 with the AAS details at theirs
+  const resizePosition = computed(() => {
+    const min = clampAasListHeightOffset(-Infinity)
+    const max = clampAasListHeightOffset(Infinity)
+    return max > min ? Math.round(100 * (navigationStore.getAasListHeightOffset - min) / (max - min)) : 0
+  })
   const selectedAAS = computed(() => aasStore.getSelectedAAS) // Get the selected AAS from Store
   const aasRegistryURL = computed(() => infrastructureStore.getAASRegistryURL) // Get AAS Registry URL from Store
   const aasRepoURL = computed(() => infrastructureStore.getAASRepoURL) // Get the AAS Repository URL from the Store
@@ -355,7 +368,7 @@ SPDX-License-Identifier: MIT
 
   // Drags the header to move height between the AAS list above and the AAS details below
   function startResize (event: PointerEvent): void {
-    if (!resizable.value) return
+    if (!resizable.value || event.button !== 0) return // Main button, touch or pen only
 
     event.preventDefault() // No text selection while dragging
     const handle = event.currentTarget as HTMLElement
@@ -380,12 +393,13 @@ SPDX-License-Identifier: MIT
 
   // Keeps minResizeHeight for the AAS list (50vh - 131px + offset, see listHeight in AASList) and the AAS details (50vh - 121px - offset)
   function clampAasListHeightOffset (offset: number): number {
-    const halfWindowHeight = window.innerHeight / 2
+    const halfWindowHeight = windowHeight.value / 2
     return Math.min(halfWindowHeight - 121 - minResizeHeight, Math.max(minResizeHeight + pinnedRowHeight + 131 - halfWindowHeight, offset))
   }
 
   // A smaller window would otherwise push the AAS details below minResizeHeight
   function keepAasListHeightOffsetInWindow (): void {
+    windowHeight.value = window.innerHeight
     const offset = clampAasListHeightOffset(navigationStore.getAasListHeightOffset)
     if (offset !== navigationStore.getAasListHeightOffset) navigationStore.dispatchAasListHeightOffset(offset)
   }

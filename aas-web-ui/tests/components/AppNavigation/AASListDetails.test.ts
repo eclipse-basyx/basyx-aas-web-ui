@@ -101,12 +101,14 @@ describe('AASListDetails', () => {
     const wrapper = mount(AASListDetails, { shallow: true })
     const handle = document.createElement('div')
     handle.setPointerCapture = vi.fn()
-    const drag = (deltaY: number): void => {
-      ;(wrapper.vm as any).startResize({ clientY: 500, pointerId: 1, currentTarget: handle, preventDefault: vi.fn() })
+    const drag = (deltaY: number, button = 0): void => {
+      ;(wrapper.vm as any).startResize({ button, clientY: 500, pointerId: 1, currentTarget: handle, preventDefault: vi.fn() })
       handle.dispatchEvent(new MouseEvent('pointermove', { clientY: 500 + deltaY }))
       handle.dispatchEvent(new Event('lostpointercapture'))
     }
 
+    drag(-1000, 2)
+    expect(state.aasListHeightOffset).toBe(0) // No resize with the right mouse button
     drag(-1000)
     expect(state.aasListHeightOffset).toBe(-192) // List 112px below the 65px of the selected AAS
     drag(1000)
