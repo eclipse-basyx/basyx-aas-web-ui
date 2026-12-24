@@ -118,10 +118,14 @@ describe('AASListDetails', () => {
     window.dispatchEvent(new Event('resize'))
     expect(state.aasListHeightOffset).toBe(117) // Details 112px again
 
+    window.innerHeight = 1000
+    window.dispatchEvent(new Event('resize'))
+    expect(state.aasListHeightOffset).toBe(267) // The dragged height again
+
     ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), -56)
-    expect(state.aasListHeightOffset).toBe(61) // One AAS row up
+    expect(state.aasListHeightOffset).toBe(211) // One AAS row up
     ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), 56)
-    expect(state.aasListHeightOffset).toBe(117) // Stops at the details limit
+    expect(state.aasListHeightOffset).toBe(267) // Stops at the details limit
     wrapper.unmount()
   })
 
