@@ -25,8 +25,9 @@ export function useAASListSelectionMove (getListRoot: () => HTMLElement | null |
       const from = new Map<string, DOMRect>()
       const newRow = id ? listRow(root, id) : null
       const previousPinnedRow = root.querySelector('[data-aas-pinned]')
-      if (id && newRow) {
-        from.set(id, newRow.getBoundingClientRect())
+      const newRowRect = newRow?.getBoundingClientRect()
+      if (id && newRow && newRowRect && isShown(newRow, newRowRect)) {
+        from.set(id, newRowRect)
       }
       if (previousId && previousPinnedRow) {
         from.set(previousId, previousPinnedRow.getBoundingClientRect())
@@ -52,11 +53,16 @@ function listRow (root: HTMLElement, id: string): HTMLElement | null {
   return root.querySelector<HTMLElement>(`.v-virtual-scroll [data-aas-id="${CSS.escape(id)}"]`)
 }
 
+// False when the row is not shown, or drawn in the buffer outside the visible list
+function isShown (row: HTMLElement, rect: DOMRect): boolean {
+  const list = row.closest('.v-virtual-scroll')?.getBoundingClientRect() // The fixed row has none
+  return rect.height > 0 && !(list && (rect.bottom <= list.top || rect.top >= list.bottom))
+}
+
 // Shows a copy of the row moving from where it was to where it is now, and the row itself once the copy arrives
 function moveRow (row: HTMLElement, from: DOMRect): void {
   const to = row.getBoundingClientRect()
-  const list = row.closest('.v-virtual-scroll')?.getBoundingClientRect() // The fixed row has none
-  if (to.height === 0 || (list && (to.bottom <= list.top || to.top >= list.bottom))) { // Not shown, or drawn in the buffer outside the visible list
+  if (!isShown(row, to)) {
     return
   }
 

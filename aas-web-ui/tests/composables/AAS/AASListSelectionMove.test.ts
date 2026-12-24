@@ -93,6 +93,17 @@ describe('useAASListSelectionMove', () => {
     expect(animate.mock.calls.map(call => call[0][0].transform)).toEqual([`translateY(${rowHeight}px)`])
   })
 
+  it('moves no row out of the part of the list drawn outside its visible area', async () => {
+    const selected = ref<string | undefined>('a')
+    mountList(selected, { top: rowHeight, bottom: rowHeight * 3 }) // Only the 1st and 2nd list rows are visible
+
+    selected.value = 'c'
+    await flushPromises()
+
+    // c would start from its hidden 3rd row and does not move, a moves down into its row
+    expect(animate.mock.calls.map(call => call[0][0].transform)).toEqual([`translateY(-${rowHeight}px)`])
+  })
+
   it('moves nothing when the system asks for reduced motion', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const selected = ref<string | undefined>('a')
