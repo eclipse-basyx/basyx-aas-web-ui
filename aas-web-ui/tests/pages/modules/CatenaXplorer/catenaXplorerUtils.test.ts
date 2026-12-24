@@ -449,6 +449,7 @@ describe('catenaXplorerUtils.ts', () => {
     expect(getDataplaneUrl(` ${href}/ `, 'urn:x:1')).toBe('https://dp.test/api/public')
     expect(getDataplaneUrl(href, 'urn:x:2')).toBe('')
     expect(getDataplaneUrl('https://dp.test/other', 'urn:x:1')).toBe('')
+    expect(getDataplaneUrl(`http://submodels/${base64Encode('urn:x:1')}`, 'urn:x:1')).toBe('')
   })
 
   it('sets the DSP values and keeps everything else', () => {

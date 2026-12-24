@@ -475,7 +475,7 @@ export function withoutEndpoint (submodelDescriptor: any, index: number): any {
 export function getDataplaneUrl (href: string, submodelId: string): string {
   const url = normalizeEndpointUrl(href)
   const suffix = `/submodels/${base64Encode(submodelId)}`
-  return url.endsWith(suffix) ? url.slice(0, -suffix.length) : ''
+  return urlPathEndsWith(url, suffix) ? url.slice(0, -suffix.length) : ''
 }
 
 // Sets only href, protocol and the DSP values of the body, so other fields of the endpoint survive an edit
