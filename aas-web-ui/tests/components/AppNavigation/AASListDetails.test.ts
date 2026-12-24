@@ -10,6 +10,7 @@ import AASListDetails from '@/components/AppNavigation/AASListDetails.vue'
 const state = vi.hoisted(() => ({
   selectedAAS: null as any,
   infrastructureId: null as any,
+  aasListHeightOffset: 0,
 }))
 
 const mocks = vi.hoisted(() => ({
@@ -65,6 +66,12 @@ vi.mock('@/store/NavigationStore', () => ({
     getIsMobile: false,
     getAutoSync: { state: false, interval: 1000 },
     getStatusCheck: { state: false, interval: 1000 },
+    get getAasListHeightOffset () {
+      return state.aasListHeightOffset
+    },
+    dispatchAasListHeightOffset: (offset: number) => {
+      state.aasListHeightOffset = offset
+    },
   }),
 }))
 
@@ -81,10 +88,39 @@ describe('AASListDetails', () => {
       assetInformation: { assetKind: 'Instance' },
     })
     state.infrastructureId = ref('infra-1')
+    state.aasListHeightOffset = 0
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    window.innerHeight = 768
+  })
+
+  it('keeps 112px each for the AAS list below the selected AAS and for the AAS details while dragging and after the window shrinks', async () => {
+    window.innerHeight = 1000 // List 50vh - 131px + offset, details 50vh - 121px - offset
+    const wrapper = mount(AASListDetails, { shallow: true })
+    const handle = document.createElement('div')
+    handle.setPointerCapture = vi.fn()
+    const drag = (deltaY: number): void => {
+      ;(wrapper.vm as any).startResize({ clientY: 500, pointerId: 1, currentTarget: handle, preventDefault: vi.fn() })
+      handle.dispatchEvent(new MouseEvent('pointermove', { clientY: 500 + deltaY }))
+      handle.dispatchEvent(new Event('lostpointercapture'))
+    }
+
+    drag(-1000)
+    expect(state.aasListHeightOffset).toBe(-192) // List 112px below the 65px of the selected AAS
+    drag(1000)
+    expect(state.aasListHeightOffset).toBe(267) // Details 112px
+
+    window.innerHeight = 700
+    window.dispatchEvent(new Event('resize'))
+    expect(state.aasListHeightOffset).toBe(117) // Details 112px again
+
+    ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), -56)
+    expect(state.aasListHeightOffset).toBe(61) // One AAS row up
+    ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), 56)
+    expect(state.aasListHeightOffset).toBe(117) // Stops at the details limit
+    wrapper.unmount()
   })
 
   it('cancels a delayed AAS status lookup when the selected AAS view is removed', async () => {

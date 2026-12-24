@@ -5,14 +5,20 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-  <v-container ref="detailsContainer" class="pa-0" fluid>
+  <v-container class="pa-0" fluid>
     <v-sheet>
       <v-divider v-if="!singleAas && !isMobile" />
 
-      <!-- Drag the header to resize the AAS list above and the AAS details below -->
+      <!-- Drag the header, or focus it and press the arrow keys, to resize the AAS list above and the AAS details below -->
       <v-card-title
+        :aria-label="resizable ? 'Resize AAS list and AAS details' : undefined"
+        :aria-orientation="resizable ? 'horizontal' : undefined"
         class="bg-detailsHeader px-1 py-0 d-flex align-center"
-        :style="{ height: '32px', cursor: resizable ? 'row-resize' : undefined }"
+        :role="resizable ? 'separator' : undefined"
+        :style="{ height: '32px', cursor: resizable ? 'row-resize' : undefined, touchAction: resizable ? 'none' : undefined }"
+        :tabindex="resizable ? 0 : undefined"
+        @keydown.down="resizeByKey($event, 56)"
+        @keydown.up="resizeByKey($event, -56)"
         @pointerdown="startResize"
       >
         <!-- AAS Status -->
@@ -86,12 +92,7 @@ SPDX-License-Identifier: MIT
 
       <v-divider />
 
-      <v-card-text
-        ref="detailsCardText"
-        class="bg-detailsCard pa-0"
-        style="overflow-y: auto"
-        :style="{ height: detailsListHeight }"
-      >
+      <v-card-text class="bg-detailsCard pa-0" style="overflow-y: auto" :style="{ height: detailsListHeight }">
         <!-- Asset Information -->
         <!-- 1) AssetInformation is mandatory for an AssetAdministrationShell -->
         <!-- 2) Minimal (empty) AssetInformation (generated with aas4j) will be { assetKind: null } -->
@@ -171,7 +172,6 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-  import type { ComponentPublicInstance } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useAASHandling } from '@/composables/AAS/AASHandling'
   import { useAASRepositoryClient } from '@/composables/Client/AASRepositoryClient'
@@ -203,9 +203,8 @@ SPDX-License-Identifier: MIT
   const statusCheckInterval = ref<number | undefined>(undefined)
   const downloadAASDialog = ref(false) // Variable to store if the DownloadAAS Dialog should be shown
   const aasToDownload = ref({}) // Variable to store the AAS to be downloaded
-  const detailsContainer = useTemplateRef<ComponentPublicInstance>('detailsContainer')
-  const detailsCardText = useTemplateRef<ComponentPublicInstance>('detailsCardText')
-  const minResizeHeight = 112 // Keeps two AAS rows in the list, and as much of the details
+  const minResizeHeight = 112 // Keeps two AAS rows in the list below the selected AAS, and as much of the details
+  const pinnedRowHeight = 65 // The selected AAS above the AAS list, with its margins and divider
   let viewGeneration = 0
   let isUnmounted = false
 
@@ -322,6 +321,9 @@ SPDX-License-Identifier: MIT
   )
 
   onMounted(async () => {
+    keepAasListHeightOffsetInWindow()
+    window.addEventListener('resize', keepAasListHeightOffsetInWindow)
+
     if (autoSync.value.state) {
       // create new interval
       autoSyncInterval.value = window.setInterval(async () => {
@@ -344,6 +346,7 @@ SPDX-License-Identifier: MIT
   })
 
   onBeforeUnmount(() => {
+    window.removeEventListener('resize', keepAasListHeightOffsetInWindow)
     isUnmounted = true
     invalidatePendingRequests()
     window.clearInterval(autoSyncInterval.value)
@@ -352,23 +355,39 @@ SPDX-License-Identifier: MIT
 
   // Drags the header to move height between the AAS list above and the AAS details below
   function startResize (event: PointerEvent): void {
-    const list = detailsContainer.value?.$el.previousElementSibling as HTMLElement | null // The AAS list of AASList
-    const details = detailsCardText.value?.$el as HTMLElement | undefined
-    if (!resizable.value || !list || !details) return
+    if (!resizable.value) return
 
     event.preventDefault() // No text selection while dragging
     const handle = event.currentTarget as HTMLElement
     const startY = event.clientY
     const startOffset = navigationStore.getAasListHeightOffset
-    const minOffset = Math.min(startOffset, startOffset - (list.offsetHeight - minResizeHeight))
-    const maxOffset = Math.max(startOffset, startOffset + (details.offsetHeight - minResizeHeight))
     const resize = (moveEvent: PointerEvent): void => {
-      navigationStore.dispatchAasListHeightOffset(Math.min(maxOffset, Math.max(minOffset, startOffset + moveEvent.clientY - startY)))
+      navigationStore.dispatchAasListHeightOffset(clampAasListHeightOffset(startOffset + moveEvent.clientY - startY))
     }
 
     handle.setPointerCapture(event.pointerId)
     handle.addEventListener('pointermove', resize)
     handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', resize), { once: true })
+  }
+
+  // Moves the divider by one AAS row per arrow key
+  function resizeByKey (event: KeyboardEvent, deltaY: number): void {
+    if (!resizable.value) return
+
+    event.preventDefault() // No page scroll
+    navigationStore.dispatchAasListHeightOffset(clampAasListHeightOffset(navigationStore.getAasListHeightOffset + deltaY))
+  }
+
+  // Keeps minResizeHeight for the AAS list (50vh - 131px + offset, see listHeight in AASList) and the AAS details (50vh - 121px - offset)
+  function clampAasListHeightOffset (offset: number): number {
+    const halfWindowHeight = window.innerHeight / 2
+    return Math.min(halfWindowHeight - 121 - minResizeHeight, Math.max(minResizeHeight + pinnedRowHeight + 131 - halfWindowHeight, offset))
+  }
+
+  // A smaller window would otherwise push the AAS details below minResizeHeight
+  function keepAasListHeightOffsetInWindow (): void {
+    const offset = clampAasListHeightOffset(navigationStore.getAasListHeightOffset)
+    if (offset !== navigationStore.getAasListHeightOffset) navigationStore.dispatchAasListHeightOffset(offset)
   }
 
   function invalidatePendingRequests (): void {
