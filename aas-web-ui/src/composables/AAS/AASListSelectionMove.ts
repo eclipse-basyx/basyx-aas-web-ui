@@ -76,6 +76,7 @@ function moveRow (row: HTMLElement, from: DOMRect): () => void {
   }
 
   const copy = row.cloneNode(true) as HTMLElement
+  copy.inert = true // The copy takes no focus and is not read a second time
   Object.assign(copy.style, {
     position: 'fixed',
     left: `${to.left}px`,

@@ -74,6 +74,7 @@ describe('useAASListSelectionMove', () => {
     ])
     const copies = [...document.body.children].filter(element => (element as HTMLElement).style.position === 'fixed')
     expect(copies.map(copy => (copy as HTMLElement).dataset.aasId)).toEqual(['c', 'a'])
+    expect(copies.every(copy => (copy as HTMLElement).inert)).toBe(true)
 
     for (const result of animate.mock.results) {
       result.value.dispatchEvent(new Event('finish'))
