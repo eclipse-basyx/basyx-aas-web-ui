@@ -137,6 +137,18 @@ describe('AASListDetails', () => {
     wrapper.unmount()
   })
 
+  it('moves the divider between both limits on a window too small to keep 112px for the AAS list and the AAS details', () => {
+    window.innerHeight = 440 // The list needs an offset of at least 88px, the details one of at most -13px
+    const wrapper = mount(AASListDetails, { shallow: true })
+    expect(state.aasListHeightOffset).toBe(0) // The dragged height stays
+
+    ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), 1000)
+    expect(state.aasListHeightOffset).toBe(88) // List 112px below the 65px of the selected AAS
+    ;(wrapper.vm as any).resizeByKey(new KeyboardEvent('keydown'), -1000)
+    expect(state.aasListHeightOffset).toBe(-13) // Details 112px
+    wrapper.unmount()
+  })
+
   it('restores the dragged height on a larger window after the AAS details were closed in between', () => {
     window.innerHeight = 1000
     const wrapper = mount(AASListDetails, { shallow: true })

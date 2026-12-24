@@ -395,10 +395,13 @@ SPDX-License-Identifier: MIT
     navigationStore.dispatchAasListHeightOffset(draggedOffset)
   }
 
-  // Keeps minResizeHeight for the AAS list (50vh - 131px + offset, see listHeight in AASList) and the AAS details (50vh - 121px - offset)
+  // Keeps minResizeHeight for the AAS list (50vh - 131px + offset, see listHeight in AASList) and the AAS details (50vh - 121px - offset).
+  // A window too small for both lets the divider move between the two limits, so the user decides which one gets the space.
   function clampAasListHeightOffset (offset: number): number {
     const halfWindowHeight = windowHeight.value / 2
-    return Math.min(halfWindowHeight - 121 - minResizeHeight, Math.max(minResizeHeight + pinnedRowHeight + 131 - halfWindowHeight, offset))
+    const listLimit = minResizeHeight + pinnedRowHeight + 131 - halfWindowHeight
+    const detailsLimit = halfWindowHeight - 121 - minResizeHeight
+    return Math.min(Math.max(listLimit, detailsLimit), Math.max(Math.min(listLimit, detailsLimit), offset))
   }
 
   // A smaller window would otherwise push the AAS details below minResizeHeight
