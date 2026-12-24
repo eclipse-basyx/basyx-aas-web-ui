@@ -173,7 +173,6 @@ SPDX-License-Identifier: MIT
             <div class="bg-detailsCard flex-shrink-0 pb-2 overflow-y-hidden" style="scrollbar-gutter: stable">
               <AASListItem
                 :key="pinnedAas.id"
-                :data-aas-id="pinnedAas.id"
                 :item="pinnedAas"
                 pinned
                 @select="selectAAS(pinnedAas)"
@@ -215,7 +214,6 @@ SPDX-License-Identifier: MIT
               <!-- Single AAS -->
               <AASListItem
                 v-if="item && Object.keys(item).length > 0"
-                :data-aas-id="item.id"
                 :item="item"
                 @select="selectAAS(item)"
               >

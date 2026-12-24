@@ -12,6 +12,7 @@ SPDX-License-Identifier: MIT
     class="mt-2 mx-2"
     :class="{ 'fade-selection': pinned }"
     color="primarySurface"
+    :data-aas-id="item.id"
     :data-aas-pinned="pinned || undefined"
     :prepend-gap="8"
     :ripple="{ class: 'text-primarySurface' }"
