@@ -109,27 +109,6 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     () => toValue(options.selectedAas)?.id,
   )
 
-  // The fixed row shows an empty scrollbar only while the list shows one, so both keep the same width
-  const listHasScrollbar = ref(false)
-  const scrollbarObserver = typeof ResizeObserver === 'undefined'
-    ? undefined
-    : new ResizeObserver(() => {
-        const container = getVirtualScrollContainer()
-        listHasScrollbar.value = !!container && container.scrollHeight > container.clientHeight
-      })
-  watch(virtualScrollRef, () => {
-    scrollbarObserver?.disconnect()
-    listHasScrollbar.value = false
-    const container = getVirtualScrollContainer()
-    if (container) {
-      scrollbarObserver?.observe(container) // List height
-      if (container.firstElementChild) {
-        scrollbarObserver?.observe(container.firstElementChild, { box: 'border-box' }) // Content height, kept in padding
-      }
-    }
-  }, { flush: 'post' })
-  onScopeDispose(() => scrollbarObserver?.disconnect())
-
   // Computed Properties
   const listLoading = computed(() => isLoadingInitialPage.value)
   const parsedSearch = computed(() => parseQuerySearchExpression(
@@ -308,7 +287,6 @@ export function useAASListSearch (options: UseAASListSearchOptions) {
     virtualScrollRef,
     aasList,
     pinnedAas,
-    listHasScrollbar,
     allLoadedAas,
     searchValue,
     advancedQueryDialog,

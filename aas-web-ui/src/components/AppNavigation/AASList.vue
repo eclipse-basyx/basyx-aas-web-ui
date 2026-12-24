@@ -168,14 +168,12 @@ SPDX-License-Identifier: MIT
         </template>
 
         <template v-else>
-          <!-- Selected AAS above a divider, stays in place while the list scrolls; its empty scrollbar keeps it as wide as the list items -->
+          <!-- Selected AAS above a divider, stays in place while the list scrolls; both keep a scrollbar gutter, so they stay as wide as each other -->
           <template v-if="pinnedAas">
-            <div class="bg-detailsCard flex-shrink-0 pb-2" :class="{ 'overflow-y-scroll': listHasScrollbar }">
+            <div class="bg-detailsCard flex-shrink-0 pb-2 overflow-y-hidden" style="scrollbar-gutter: stable">
               <AASListItem
                 :key="pinnedAas.id"
                 :data-aas-id="pinnedAas.id"
-                data-aas-pinned
-                fade-selection
                 :item="pinnedAas"
                 pinned
                 selected
@@ -212,6 +210,7 @@ SPDX-License-Identifier: MIT
             class="pb-2 bg-card"
             :item-height="56"
             :items="aasList"
+            style="scrollbar-gutter: stable"
           >
             <template #default="{ item }">
               <!-- Single AAS -->
@@ -387,7 +386,6 @@ SPDX-License-Identifier: MIT
     virtualScrollRef,
     aasList,
     pinnedAas,
-    listHasScrollbar,
     allLoadedAas,
     searchValue,
     advancedQueryDialog,

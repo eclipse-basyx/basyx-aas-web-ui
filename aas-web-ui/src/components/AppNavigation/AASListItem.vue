@@ -10,8 +10,9 @@ SPDX-License-Identifier: MIT
     base-color="listItem"
     :border="selected ? `primary ${pinned ? 'md' : 'sm'}` : 'listItem sm'"
     class="mt-2 mx-2"
-    :class="{ 'fade-selection': fadeSelection }"
+    :class="{ 'fade-selection': pinned }"
     color="primarySurface"
+    :data-aas-pinned="pinned || undefined"
     :prepend-gap="8"
     :ripple="{ class: 'text-primarySurface' }"
     :style="{
@@ -73,8 +74,7 @@ SPDX-License-Identifier: MIT
   defineProps<{
     item: any
     selected: boolean
-    pinned?: boolean // Shown above the list, with a thicker border
-    fadeSelection?: boolean // Fades background and border in from unselected
+    pinned?: boolean // Shown above the list, with a thicker border, fading its selection in
   }>()
 
   const emit = defineEmits<{
@@ -102,7 +102,7 @@ SPDX-License-Identifier: MIT
 </script>
 
 <style scoped>
-  /* Fades background and border in from unselected, see fadeSelection */
+  /* Fades background and border in from unselected, see pinned */
   .fade-selection {
     animation: fade-selection-border 0.3s ease-out;
   }
