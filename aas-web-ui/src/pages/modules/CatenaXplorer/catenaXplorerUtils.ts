@@ -5,6 +5,7 @@
 import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
 import { EDC_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
+import { endpointUrl } from '@/utils/EndpointUrls'
 import { normalizeEndpointUrl, stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
 
 export interface AssetIdFilterOption {
@@ -72,17 +73,7 @@ function uniqueValues (values: string[]): string[] {
 }
 
 function getShellDescriptorsEndpointUrl (dtrUrl: string): string {
-  const normalizedUrl = toTrimmedString(dtrUrl).replace(/\/+$/, '')
-
-  if (normalizedUrl === '') {
-    return '/shell-descriptors'
-  }
-
-  if (urlPathEndsWith(normalizedUrl, '/shell-descriptors')) {
-    return normalizedUrl
-  }
-
-  return `${normalizedUrl}/shell-descriptors`
+  return endpointUrl(toTrimmedString(dtrUrl).replace(/\/+$/, ''), '/shell-descriptors') || '/shell-descriptors'
 }
 
 export function buildShellDescriptorEndpointUrl (dtrUrl: string, descriptorId: string): string {

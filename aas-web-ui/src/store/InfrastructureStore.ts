@@ -19,12 +19,13 @@ import {
   AAS_REGISTRY_ENDPOINT_PATH,
   AAS_REPOSITORY_ENDPOINT_PATH,
   CONCEPT_DESCRIPTION_REPOSITORY_ENDPOINT_PATH,
+  endpointUrl,
   SUBMODEL_REGISTRY_ENDPOINT_PATH,
   SUBMODEL_REPOSITORY_ENDPOINT_PATH,
 } from '@/utils/EndpointUrls'
 import { getActiveComponentKeys, isComponentActiveForTemplate } from '@/utils/InfrastructureUtils'
 import { hasResourceAccessProfile } from '@/utils/ResourceAccessProfile'
-import { normalizeEndpointUrl, stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
+import { normalizeEndpointUrl, stripLastSegmentOf } from '@/utils/url'
 
 export const useInfrastructureStore = defineStore('infrastructureStore', () => {
   // Stores
@@ -233,7 +234,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       if (!url || !path || key === 'CompanyLookup') {
         continue
       }
-      const root = urlPathEndsWith(url, path) ? url : `${url}${path}`
+      const root = endpointUrl(url, path)
       if (endpoint.startsWith(`${root}/`)) {
         return key
       }

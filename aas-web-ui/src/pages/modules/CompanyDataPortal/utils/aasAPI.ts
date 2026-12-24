@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import * as aas from '@aas-core-works/aas-core3.1-typescript'
-import { stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
+import { endpointUrl } from '@/utils/EndpointUrls'
+import { stripLastSegmentOf } from '@/utils/url'
 import { useFormStore } from '../stores/formData'
 import { getSubmodel } from './mainSubmodel'
 
@@ -39,7 +40,7 @@ export async function createAAS (
 
   const body = JSON.stringify(aas.jsonization.toJsonable(shell), null, 2)
 
-  const res = await fetch(urlPathEndsWith(baseUrl, '/shells') ? baseUrl : `${baseUrl}/shells`, {
+  const res = await fetch(endpointUrl(baseUrl, '/shells'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
