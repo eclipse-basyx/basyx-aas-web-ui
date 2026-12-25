@@ -73,6 +73,7 @@ vi.mock('@/store/EnvironmentStore', () => ({
     getEnvSubmodelRepoPath: '',
     getEnvConceptDescriptionRepoPath: '',
     getEnvCompanyLookupPath: '',
+    getEnvDppApiPath: '',
     getKeycloakActive: false,
     getOidcActive: false,
     getPreconfiguredAuth: false,
@@ -99,6 +100,7 @@ function infrastructure (id: string, registryUrl: string): InfrastructureConfig 
       SubmodelRepo: { url: '' },
       ConceptDescriptionRepo: { url: '' },
       CompanyLookup: { url: '' },
+      DppApi: { url: '' },
     },
   }
 }

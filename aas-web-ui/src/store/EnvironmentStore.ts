@@ -54,6 +54,7 @@ export const useEnvStore = defineStore('envStore', () => {
   const submodelRepoPath = ref(withProductionPlaceholder(import.meta.env.VITE_SUBMODEL_REPO_PATH, '/__SUBMODEL_REPO_PATH_PLACEHOLDER__/'))
   const conceptDescriptionRepoPath = ref(withProductionPlaceholder(import.meta.env.VITE_CD_REPO_PATH, '/__CD_REPO_PATH_PLACEHOLDER__/'))
   const companyLookupPath = ref(withProductionPlaceholder(import.meta.env.VITE_COMPANY_LOOKUP_PATH, '/__COMPANY_LOOKUP_PATH_PLACEHOLDER__/'))
+  const dppApiPath = ref(withProductionPlaceholder(import.meta.env.VITE_DPP_API_PATH, '/__DPP_API_PATH_PLACEHOLDER__/'))
   const primaryLightColor = ref(withProductionPlaceholder(import.meta.env.VITE_PRIMARY_LIGHT_COLOR, '/__PRIMARY_LIGHT_COLOR_PLACEHOLDER__/'))
   const primaryDarkColor = ref(withProductionPlaceholder(import.meta.env.VITE_PRIMARY_DARK_COLOR, '/__PRIMARY_DARK_COLOR_PLACEHOLDER__/'))
   const influxdbToken = ref(withProductionPlaceholder(import.meta.env.VITE_INFLUXDB_TOKEN, '/__INFLUXDB_TOKEN_PLACEHOLDER__/'))
@@ -103,6 +104,7 @@ export const useEnvStore = defineStore('envStore', () => {
   const getEnvSubmodelRepoPath = computed(() => submodelRepoPath.value)
   const getEnvConceptDescriptionRepoPath = computed(() => conceptDescriptionRepoPath.value)
   const getEnvCompanyLookupPath = computed(() => companyLookupPath.value)
+  const getEnvDppApiPath = computed(() => dppApiPath.value)
   const getEnvPrimaryLightColor = computed(() => primaryLightColor.value)
   const getEnvPrimaryDarkColor = computed(() => primaryDarkColor.value)
   const getEnvInfluxdbToken = computed(() => influxdbToken.value)
@@ -189,6 +191,7 @@ export const useEnvStore = defineStore('envStore', () => {
     SUBMODEL_REPO_PATH: getEnvSubmodelRepoPath,
     CD_REPO_PATH: getEnvConceptDescriptionRepoPath,
     COMPANY_LOOKUP_PATH: getEnvCompanyLookupPath,
+    DPP_API_PATH: getEnvDppApiPath,
     PRIMARY_LIGHT_COLOR: getEnvPrimaryLightColor,
     PRIMARY_DARK_COLOR: getEnvPrimaryDarkColor,
     INFLUXDB_TOKEN: getEnvInfluxdbToken,
@@ -286,6 +289,7 @@ export const useEnvStore = defineStore('envStore', () => {
     getEnvSubmodelRepoPath,
     getEnvConceptDescriptionRepoPath,
     getEnvCompanyLookupPath,
+    getEnvDppApiPath,
     getEnvPrimaryLightColor,
     getEnvPrimaryDarkColor,
     getEnvInfluxdbToken,
