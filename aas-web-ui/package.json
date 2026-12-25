@@ -70,7 +70,7 @@
     "uuid": "^14.0.3",
     "vue": "^3.5.48",
     "vue-draggable-plus": "^0.6.1",
-    "vue-i18n": "^11.5.3",
+    "vue-i18n": "^11.6.0",
     "vue-router": "^5.7.6",
     "vuetify": "^4.4.1",
     "web-ifc": "^0.0.81",
