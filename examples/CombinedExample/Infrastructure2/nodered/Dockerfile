@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-FROM nodered/node-red:5.0.11-24
+FROM nodered/node-red:5.0.12-24
 
 # Copy flows and settings
 COPY flows.json /data/flows.json
