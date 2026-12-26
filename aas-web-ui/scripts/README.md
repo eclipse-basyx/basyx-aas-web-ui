@@ -27,6 +27,7 @@ The UI only knows a submodel's semantic ID. To show a readable name for it, it l
 
 - `useSubmodelDisplay()` (`src/composables/AAS/SubmodelDisplay.ts`): the title and version of a submodel in the
   submodel list, when the submodel has no display name.
+- The DPP Viewer module: the tab labels and section titles of a DPP's content sections.
 
 `smts` has two parts:
 
