@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { withoutIrdiUrn } from '@/utils/AAS/SemanticIdUtils'
+
 export const smts = [
   {
     name: 'Digital Nameplate for industrial equipment',
@@ -58,3 +60,8 @@ export const smts = [
     version: '1.1',
   },
 ]
+
+/** The submodel template with the given semantic ID, an IRDI matching with or without its URN prefix */
+export function getSmtBySemanticId (semanticId: string): (typeof smts)[number] | undefined {
+  return smts.find(smt => withoutIrdiUrn(smt.semanticId) === withoutIrdiUrn(semanticId))
+}
