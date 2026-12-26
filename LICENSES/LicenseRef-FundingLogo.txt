@@ -1,0 +1,11 @@
+The funding logo under this license is not licensed under the MIT License
+of Eclipse BaSyx.
+
+It combines the emblem of the European Union with the logo of the German
+Federal Ministry for Economic Affairs and Energy. It is included only to
+state the public funding of the parts of the BaSyx AAS Web UI that are named
+next to it.
+
+No other rights are granted. The rights remain with the European Union and
+the Federal Ministry. Ask them before you use, copy, change or distribute the
+logo for any other purpose.
