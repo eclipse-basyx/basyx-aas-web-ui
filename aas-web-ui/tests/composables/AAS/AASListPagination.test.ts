@@ -204,14 +204,13 @@ describe('AASListPagination.ts', () => {
     expect(pagination.isLoadingInitialPage.value).toBe(false)
   })
 
-  it('initializes first page and invokes completion callback', async () => {
+  it('initializes the first page', async () => {
     const fetchPage = vi.fn().mockResolvedValue({
       items: [{ id: 'aas-1' }],
       nextCursor: undefined,
       hasMore: false,
     })
     const onPageItems = vi.fn()
-    const afterInitialPageLoaded = vi.fn()
 
     const pagination = useAASListPagination({
       virtualScrollRef: createVirtualScrollRef(560),
@@ -226,12 +225,11 @@ describe('AASListPagination.ts', () => {
       onPageItems,
     })
 
-    await pagination.initialize(afterInitialPageLoaded)
+    await pagination.initialize()
     await nextTick()
 
     expect(fetchPage).toHaveBeenCalledTimes(1)
     expect(onPageItems).toHaveBeenCalledWith([{ id: 'aas-1' }])
-    expect(afterInitialPageLoaded).toHaveBeenCalledTimes(1)
     expect(pagination.isLoadingInitialPage.value).toBe(false)
     expect(pagination.pageLoading.value).toBe(false)
   })

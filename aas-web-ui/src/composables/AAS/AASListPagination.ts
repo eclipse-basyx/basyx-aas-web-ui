@@ -176,19 +176,13 @@ export function useAASListPagination<TItem = unknown> (options: UseAASListPagina
     pageLoading.value = false
   }
 
-  async function initialize (afterInitialPageLoaded?: () => void): Promise<void> {
+  async function initialize (): Promise<void> {
     const generation = beginPaginationGeneration()
     resetPaginationState(true)
     isLoadingInitialPage.value = true
 
     try {
       await fetchNextPage()
-
-      if (generation !== paginationGeneration.value) {
-        return
-      }
-
-      afterInitialPageLoaded?.()
     } finally {
       if (generation === paginationGeneration.value) {
         isLoadingInitialPage.value = false

@@ -51,6 +51,8 @@ export const useNavigationStore = defineStore('navigationStore', () => {
   const urlQuery = ref<LocationQuery>({} as LocationQuery)
   const moduleRoutes = ref<Array<ModuleNavigationRoute>>([])
   const routeTransition = ref<RouteTransition | null>(null)
+  const aasListHeightOffset = ref(0) // How far the divider between AAS list and AAS details was dragged down, in px
+  const aasListDraggedHeightOffset = ref(0) // As dragged; a smaller window shows less of it, a larger one restores it
 
   // Core query params that are always allowed (UI framework params)
   const coreQueryParams = [
@@ -78,6 +80,8 @@ export const useNavigationStore = defineStore('navigationStore', () => {
   const getPlugins = computed(() => plugins.value)
   const getTriggerAASListReload = computed(() => triggerAASListReload.value)
   const getClearAASList = computed(() => clearAASList.value)
+  const getAasListHeightOffset = computed(() => aasListHeightOffset.value)
+  const getAasListDraggedHeightOffset = computed(() => aasListDraggedHeightOffset.value)
   const getClearTreeview = computed(() => clearTreeview.value)
   const getTriggerAASListScroll = computed(() => triggerAASListScroll.value)
   const getTriggerTreeviewReload = computed(() => triggerTreeviewReload.value)
@@ -110,6 +114,14 @@ export const useNavigationStore = defineStore('navigationStore', () => {
 
   function dispatchStatusCheck (updatedStatusCheck: StatusCheckType): void {
     statusCheck.value = updatedStatusCheck
+  }
+
+  function dispatchAasListHeightOffset (offset: number): void {
+    aasListHeightOffset.value = offset
+  }
+
+  function dispatchAasListDraggedHeightOffset (offset: number): void {
+    aasListDraggedHeightOffset.value = offset
   }
 
   function dispatchIsMobile (dispatchedIsMobile: boolean): void {
@@ -281,6 +293,8 @@ export const useNavigationStore = defineStore('navigationStore', () => {
     getPlugins,
     getTriggerAASListReload,
     getClearAASList,
+    getAasListHeightOffset,
+    getAasListDraggedHeightOffset,
     getClearTreeview,
     getTriggerAASListScroll,
     getTriggerTreeviewReload,
@@ -297,6 +311,8 @@ export const useNavigationStore = defineStore('navigationStore', () => {
     dispatchAutoSync,
     dispatchStatusCheck,
     dispatchIsMobile,
+    dispatchAasListHeightOffset,
+    dispatchAasListDraggedHeightOffset,
     dispatchPlatform,
     dispatchPlugins,
     dispatchTriggerAASListReload,

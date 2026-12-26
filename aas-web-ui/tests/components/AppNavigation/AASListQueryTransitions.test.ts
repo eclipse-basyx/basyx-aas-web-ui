@@ -679,10 +679,8 @@ describe('AAS list query transitions', () => {
     ;(wrapper.vm as any).handleSearchInput('query-aas')
     await (wrapper.vm as any).submitSearch()
 
-    expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual([
-      'selected-aas',
-      'query-aas',
-    ])
+    expect((wrapper.vm as any).pinnedAas.id).toBe('selected-aas')
+    expect((wrapper.vm as any).aasList.map((item: any) => item.id)).toEqual(['query-aas'])
   })
 
   it('keeps the normal page transition active when a query fails', async () => {

@@ -22,7 +22,10 @@ SPDX-License-Identifier: MIT
     <template #prepend>
       <!-- Checkbox for multi-selection, clicks toggle the selection through the list item -->
       <v-list-item-action v-if="selectable" start>
-        <v-checkbox-btn color="primary" :model-value="selected" tabindex="-1" />
+        <!-- 20 px like the selection circles of the AAS lists -->
+        <v-defaults-provider :defaults="{ VIcon: { size: 20 } }">
+          <v-checkbox-btn color="primary" :model-value="selected" tabindex="-1" />
+        </v-defaults-provider>
       </v-list-item-action>
 
       <v-chip
