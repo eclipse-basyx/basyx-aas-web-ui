@@ -12,7 +12,13 @@ import { useInfrastructureStorage } from '@/composables/Infrastructure/useInfras
 import { type RequestSecurityContext, useRequestHandling } from '@/composables/RequestHandling'
 import { useEnvStore } from '@/store/EnvironmentStore'
 import { useNavigationStore } from '@/store/NavigationStore'
-import { getFallbackConnectionFailure, isValidConnectionResponse, isValidServiceDescription } from '@/utils/ComponentConnectionUtils'
+import {
+  DPP_API_CONNECTION_CHECK_PATH,
+  getFallbackConnectionFailure,
+  isDppApiResult,
+  isValidConnectionResponse,
+  isValidServiceDescription,
+} from '@/utils/ComponentConnectionUtils'
 import { isValidCustomHeader } from '@/utils/CustomHeaderUtils'
 import {
   AAS_DISCOVERY_ENDPOINT_PATH,
@@ -49,6 +55,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
   const EnvSubmodelRepoPath = computed(() => envStore.getEnvSubmodelRepoPath)
   const EnvConceptDescriptionRepoPath = computed(() => envStore.getEnvConceptDescriptionRepoPath)
   const EnvCompanyLookupPath = computed(() => envStore.getEnvCompanyLookupPath)
+  const EnvDppApiPath = computed(() => envStore.getEnvDppApiPath)
   const EnvKeycloakActive = computed(() => envStore.getKeycloakActive)
   const EnvKeycloakUrl = computed(() => envStore.getKeycloakUrl)
   const EnvKeycloakRealm = computed(() => envStore.getKeycloakRealm)
@@ -75,6 +82,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
   const SubmodelRepoURL = ref<string>('')
   const ConceptDescriptionRepoURL = ref<string>('')
   const CompanyLookupURL = ref<string>('')
+  const DppApiURL = ref<string>('')
 
   // Reactive BaSyx Components Configurations
   const basyxComponents = reactive<Record<BaSyxComponentKey, BaSyxComponent>>({
@@ -148,6 +156,15 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       pathCheck: COMPANY_LOOKUP_ENDPOINT_PATHS.COMPANIES,
       additionalParams: '?limit=1',
     },
+    DppApi: {
+      url: DppApiURL,
+      loading: ref(false),
+      connected: ref(null),
+      description: ref(null),
+      connect: () => connectComponent('DppApi'),
+      label: 'DPP API URL',
+      pathCheck: DPP_API_CONNECTION_CHECK_PATH,
+    },
   })
   const componentConnectionGenerations = new Map<BaSyxComponentKey, number>()
   const componentConnectionResults = reactive<Partial<Record<BaSyxComponentKey, ComponentConnectionResult>>>({})
@@ -196,6 +213,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
   const getCompanyLookupURL = computed(() =>
     getActiveComponentUrl('CompanyLookup', CompanyLookupURL.value),
   )
+  const getDppApiURL = computed(() => getActiveComponentUrl('DppApi', DppApiURL.value))
   const getBasyxComponents = computed(() => basyxComponents)
   const getComponentConnectionResults = computed(() => componentConnectionResults)
   const getIsAuthenticating = computed(() => isAuthenticating.value)
@@ -211,6 +229,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
     SubmodelRepo: getSubmodelRepoURL,
     ConceptDescriptionRepo: getConceptDescriptionRepoURL,
     CompanyLookup: getCompanyLookupURL,
+    DppApi: getDppApiURL,
   }
 
   const resourceAccessProfiles = ref<Partial<Record<BaSyxComponentKey, { url: string, infrastructureId: string, enabled: boolean, requestId: number }>>>({})
@@ -230,7 +249,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
     for (const key of Object.keys(basyxComponentUrlGetters) as BaSyxComponentKey[]) {
       const path = basyxComponents[key].pathCheck
       const url = normalizeEndpointUrl(basyxComponentUrlGetters[key].value)
-      if (!url || !path || key === 'CompanyLookup') {
+      if (!url || !path || key === 'CompanyLookup' || key === 'DppApi') {
         continue
       }
       const root = url.endsWith(path) ? url : `${url}${path}`
@@ -312,6 +331,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       submodelRepoPath: EnvSubmodelRepoPath.value,
       conceptDescriptionRepoPath: EnvConceptDescriptionRepoPath.value,
       companyLookupPath: EnvCompanyLookupPath.value,
+      dppApiPath: EnvDppApiPath.value,
       keycloakActive: EnvKeycloakActive.value,
       keycloakUrl: EnvKeycloakUrl.value,
       keycloakRealm: EnvKeycloakRealm.value,
@@ -364,6 +384,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       SubmodelRepoURL.value = initialInfra.components.SubmodelRepo.url
       ConceptDescriptionRepoURL.value = initialInfra.components.ConceptDescriptionRepo.url
       CompanyLookupURL.value = initialInfra.components.CompanyLookup.url
+      DppApiURL.value = initialInfra.components.DppApi.url
     }
 
     // Connect components after infrastructure is loaded and synced
@@ -385,6 +406,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       SubmodelRepoURL.value = infra.components.SubmodelRepo.url
       ConceptDescriptionRepoURL.value = infra.components.ConceptDescriptionRepo.url
       CompanyLookupURL.value = infra.components.CompanyLookup.url
+      DppApiURL.value = infra.components.DppApi.url
     }
   })
 
@@ -417,6 +439,10 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       }
       case 'CompanyLookup': {
         CompanyLookupURL.value = url
+        break
+      }
+      case 'DppApi': {
+        DppApiURL.value = url
         break
       }
       default: {
@@ -512,6 +538,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
         SubmodelRepoURL.value = infrastructure.components.SubmodelRepo.url
         ConceptDescriptionRepoURL.value = infrastructure.components.ConceptDescriptionRepo.url
         CompanyLookupURL.value = infrastructure.components.CompanyLookup.url
+        DppApiURL.value = infrastructure.components.DppApi.url
         if (connectionConfigurationChanged) {
           await connectComponents()
         }
@@ -540,6 +567,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
             submodelRepoPath: EnvSubmodelRepoPath.value,
             conceptDescriptionRepoPath: EnvConceptDescriptionRepoPath.value,
             companyLookupPath: EnvCompanyLookupPath.value,
+            dppApiPath: EnvDppApiPath.value,
             keycloakActive: EnvKeycloakActive.value,
             keycloakUrl: EnvKeycloakUrl.value,
             keycloakRealm: EnvKeycloakRealm.value,
@@ -616,6 +644,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       SubmodelRepoURL.value = selectedInfra.components.SubmodelRepo.url
       ConceptDescriptionRepoURL.value = selectedInfra.components.ConceptDescriptionRepo.url
       CompanyLookupURL.value = selectedInfra.components.CompanyLookup.url
+      DppApiURL.value = selectedInfra.components.DppApi.url
     }
 
     const aasListReloadsItself = aasListSources().some((source, index) => source !== previousAasListSources[index])
@@ -759,13 +788,19 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
       return { state: 'connected', description: { profiles: [...description.data.profiles] } }
     }
 
+    // A 404 Result for the unknown DPP shows that the DPP API answers
+    const isDppApi = componentKey === 'DppApi'
     const fallback = await getRequest(
-      `${root}${suffix}${component.additionalParams ?? ''}`, context, false, new Headers(), options, 'auto', securityContext,
+      `${root}${suffix}${component.additionalParams ?? ''}`, context, false, new Headers(),
+      isDppApi ? { ...options, suppressStatuses: [404] } : options, 'auto', securityContext,
     )
     if (!isCurrent()) {
       return
     }
     if (fallback.success && isValidConnectionResponse(componentKey, fallback.data)) {
+      return { state: 'connected' }
+    }
+    if (isDppApi && fallback.status === 404 && isDppApiResult(fallback.data)) {
       return { state: 'connected' }
     }
     return {
@@ -872,6 +907,7 @@ export const useInfrastructureStore = defineStore('infrastructureStore', () => {
     getSubmodelRepoURL,
     getConceptDescriptionRepoURL,
     getCompanyLookupURL,
+    getDppApiURL,
     getBasyxComponents,
     getComponentConnectionResults,
     getDefaultInfrastructureId,

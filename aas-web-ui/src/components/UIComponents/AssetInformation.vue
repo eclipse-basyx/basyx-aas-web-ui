@@ -13,6 +13,31 @@ SPDX-License-Identifier: MIT
         :v-chip-content="assetObject.assetKind"
       />
 
+      <!-- Points to the DPP Viewer when the DPP API holds a DPP for the selected AAS -->
+      <v-divider v-if="dppViewerLocation" />
+
+      <v-alert
+        v-if="dppViewerLocation"
+        class="ma-2 pa-2"
+        color="primary"
+        variant="tonal"
+      >
+        <div class="d-flex align-center ga-2">
+          <v-icon icon="mdi-passport" size="32" />
+          <span class="text-body-small text-high-emphasis">Digital Product Passport available</span>
+
+          <v-btn
+            class="ml-auto flex-shrink-0 px-2"
+            color="primary"
+            density="compact"
+            min-width="0"
+            text="Open"
+            :to="dppViewerLocation"
+            variant="text"
+          />
+        </div>
+      </v-alert>
+
       <v-divider v-if="assetInfo.id && assetInfo.id.trim() !== ''" />
 
       <InfoExpansionPanel
@@ -58,12 +83,14 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
   import { useTechnicalData_v1_2Utils } from '@/composables/AAS/SubmodelTemplates/TechnicalData_v1_2Utils'
+  import { useDppViewerLink } from '@/composables/DppViewerLink'
   import { useUrlUtils } from '@/composables/UrlUtils'
   import { useAASStore } from '@/store/AASDataStore'
 
   // Composables
   const { getProductImageUrlByAasId: getProductImageUrlByAasIdFromSmTechnicalData } = useTechnicalData_v1_2Utils()
   const { getBlobUrl } = useUrlUtils()
+  const dppViewerLocation = useDppViewerLink()
 
   // Props
   const props = defineProps({

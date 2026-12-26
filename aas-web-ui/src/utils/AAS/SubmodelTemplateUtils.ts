@@ -2,7 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
-export const smts = [
+import { withoutIrdiUrn } from '@/utils/AAS/SemanticIdUtils'
+import { publishedSmts } from '@/utils/AAS/SubmodelTemplates.generated'
+
+// Curated entries, including templates IDTA no longer publishes; they come first, as the first match wins
+const curatedSmts = [
   {
     name: 'Digital Nameplate for industrial equipment',
     idShort: 'Nameplate',
@@ -58,3 +62,10 @@ export const smts = [
     version: '1.1',
   },
 ]
+
+export const smts = [...curatedSmts, ...publishedSmts]
+
+/** The submodel template with the given semantic ID, an IRDI matching with or without its URN prefix */
+export function getSmtBySemanticId (semanticId: string): (typeof smts)[number] | undefined {
+  return smts.find(smt => withoutIrdiUrn(smt.semanticId) === withoutIrdiUrn(semanticId))
+}

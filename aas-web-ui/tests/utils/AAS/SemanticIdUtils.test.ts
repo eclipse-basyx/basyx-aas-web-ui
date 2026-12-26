@@ -24,6 +24,8 @@ describe('SemanticIdUtils.ts; Tests for checkSemanticId()', () => {
   const eclassIrdiWithoutVersion = '0173-1#01-AHF578'
   const eclassIrdiWithVersionAndCardinality = '0173-1#02-ABI502#001/0173-1#01-AHF581#001*02'
   const eclassIrdiWithVersionAndNoCardinality = '0173-1#02-ABI502#001/0173-1#01-AHF581#001'
+  const eclassIrdiUrnWithVersion = 'urn:irdi:0173-1#01-AHF578#001'
+  const eclassIrdiUrnWithoutVersion = 'urn:irdi:0173-1#01-AHF578'
   const eclassIrdiSlashesWithVersion = '0173/1///01#AHF578#001'
   const eclassIrdiSlashesWithoutVersion = '0173/1///01#AHF578'
   const eclassIriWithVersion = 'https://api.eclass-cdp.com/0173-1-01-AHF578-001'
@@ -312,6 +314,50 @@ describe('SemanticIdUtils.ts; Tests for checkSemanticId()', () => {
       match: true,
     },
 
+    // Eclass IRDI as URN test cases
+    {
+      testId: 'urn-irdi-1',
+      semanticId: eclassIrdiUrnWithVersion,
+      submodelElementSemanticId: eclassIrdiUrnWithVersion,
+      strategy: 'exact matching',
+      match: true,
+    },
+    {
+      testId: 'urn-irdi-2',
+      semanticId: eclassIrdiWithVersion,
+      submodelElementSemanticId: eclassIrdiUrnWithVersion,
+      strategy: 'exact matching',
+      match: true,
+    },
+    {
+      testId: 'urn-irdi-3',
+      semanticId: eclassIrdiUrnWithVersion,
+      submodelElementSemanticId: eclassIrdiWithVersion,
+      strategy: 'exact matching',
+      match: true,
+    },
+    {
+      testId: 'urn-irdi-4',
+      semanticId: eclassIrdiUrnWithoutVersion,
+      submodelElementSemanticId: eclassIrdiWithVersion,
+      strategy: 'matching',
+      match: true,
+    },
+    {
+      testId: 'urn-irdi-5',
+      semanticId: eclassIrdiUrnWithVersion,
+      submodelElementSemanticId: eclassIriWithVersion,
+      strategy: 'exact matching',
+      match: true,
+    },
+    {
+      testId: 'urn-irdi-6',
+      semanticId: 'urn:irdi:0173-1#01-AHF578#002',
+      submodelElementSemanticId: eclassIrdiUrnWithVersion,
+      strategy: 'exact matching',
+      match: false,
+    },
+
     // Eclass IRI test cases
     {
       testId: 'e0c9a3a2-0f3e-4e81-a92f-3bb17a3e0683',
@@ -577,6 +623,7 @@ describe('SemanticIdUtils.ts; Tests for getEquivalentEclassSemanticIds()', () =>
       semanticId: '0173-1#01-AHF578#001',
       semanticIds: [
         '0173-1#01-AHF578#001',
+        'urn:irdi:0173-1#01-AHF578#001',
         '0173/1///01#AHF578#001',
         'https://api.eclass-cdp.com/0173-1-01-AHF578-001',
       ],
@@ -584,7 +631,32 @@ describe('SemanticIdUtils.ts; Tests for getEquivalentEclassSemanticIds()', () =>
     {
       testId: '7106149a-b8fa-4059-9776-d2e37ad35fd2',
       semanticId: '0173-1#01-AHF578',
-      semanticIds: ['0173-1#01-AHF578', '0173/1///01#AHF578', 'https://api.eclass-cdp.com/0173-1-01-AHF578'],
+      semanticIds: [
+        '0173-1#01-AHF578',
+        'urn:irdi:0173-1#01-AHF578',
+        '0173/1///01#AHF578',
+        'https://api.eclass-cdp.com/0173-1-01-AHF578',
+      ],
+    },
+    {
+      testId: 'urn-irdi-equivalents',
+      semanticId: 'urn:irdi:0173-1#01-AHF578#001',
+      semanticIds: [
+        'urn:irdi:0173-1#01-AHF578#001',
+        '0173-1#01-AHF578#001',
+        '0173/1///01#AHF578#001',
+        'https://api.eclass-cdp.com/0173-1-01-AHF578-001',
+      ],
+    },
+    {
+      testId: 'eclass-url-equivalents',
+      semanticId: 'https://api.eclass-cdp.com/0173-1-01-AHF578-001',
+      semanticIds: [
+        'https://api.eclass-cdp.com/0173-1-01-AHF578-001',
+        '0173-1#01-AHF578#001',
+        'urn:irdi:0173-1#01-AHF578#001',
+        '0173/1///01#AHF578#001',
+      ],
     },
   ]
 

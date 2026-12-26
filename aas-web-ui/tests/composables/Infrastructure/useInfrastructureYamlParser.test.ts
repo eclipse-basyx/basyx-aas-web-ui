@@ -189,7 +189,7 @@ describe('useInfrastructureYamlParser.ts', () => {
     expect(parsed.infrastructures).toHaveLength(1)
     expect(parsed.infrastructures[0].catenaX?.edc?.proxyId).toBe('default')
     expect(Object.values(parsed.infrastructures[0].components).map(component => component.url)).toEqual(
-      ['', '', '', '', '', '', ''],
+      ['', '', '', '', '', '', '', ''],
     )
   })
 

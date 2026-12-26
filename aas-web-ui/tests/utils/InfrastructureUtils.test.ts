@@ -33,6 +33,7 @@ function createComponents (): Record<BaSyxComponentKey, ComponentConfig> {
     SubmodelRepo: { url: '' },
     ConceptDescriptionRepo: { url: '' },
     CompanyLookup: { url: '' },
+    DppApi: { url: '' },
   }
 }
 
@@ -86,7 +87,8 @@ describe('InfrastructureUtils.ts', () => {
 
     setEndpointFieldValue(components, monoAllField, 'https://aas-env.example')
 
-    expect(BASYX_COMPONENT_KEYS.every(key => components[key].url === 'https://aas-env.example')).toBe(true)
+    expect(BASYX_COMPONENT_KEYS.filter(key => key !== 'DppApi').every(key => components[key].url === 'https://aas-env.example')).toBe(true)
+    expect(components.DppApi.url).toBe('')
   })
 
   it('uses the first configured grouped endpoint URL when reading a shared field', () => {
@@ -116,6 +118,13 @@ describe('InfrastructureUtils.ts', () => {
     expect(getActiveComponentKeys('identifiable')).toEqual(['AASRepo'])
     expect(usesSubmodelSuperpath('identifiable')).toBe(true)
     expect(usesSubmodelSuperpath('full')).toBe(false)
+  })
+
+  it('uses the DPP API only in the full template', () => {
+    expect(getActiveComponentKeys('full')).toContain('DppApi')
+    for (const template of ['identifiable', 'mono-repo', 'mono-all', 'catena-x'] as const) {
+      expect(getActiveComponentKeys(template)).not.toContain('DppApi')
+    }
   })
 
   it('ignores stale inactive component URLs for a selected template', () => {

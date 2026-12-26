@@ -20,9 +20,17 @@ export function isValidServiceDescription (value: unknown): value is ServiceDesc
     && value.profiles.every(isNonEmptyString)
 }
 
+// The DPP API has no list endpoint, so its connection check requests a DPP that does not exist
+export const DPP_API_CONNECTION_CHECK_PATH = '/v1/dpps/connection-check'
+
+/** Whether a value is an EN 18222 Result, as the DPP API returns it for errors such as an unknown DPP */
+export function isDppApiResult (value: unknown): boolean {
+  return isRecord(value) && Array.isArray(value.messages) && value.messages.length > 0
+}
+
 export function isValidConnectionResponse (componentKey: BaSyxComponentKey, value: unknown): boolean {
-  // Company Lookup has its own API; it cannot establish AAS data availability.
-  if (componentKey === 'CompanyLookup') {
+  // Company Lookup and DPP API have their own APIs; they cannot establish AAS data availability.
+  if (componentKey === 'CompanyLookup' || componentKey === 'DppApi') {
     return true
   }
   if (!isRecord(value) || !Array.isArray(value.result)) {

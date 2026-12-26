@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { shallowRef } from 'vue'
 import AssetInformation from '@/components/UIComponents/AssetInformation.vue'
 
 const getBlobUrlMock = vi.fn(async () => '')
@@ -21,6 +22,12 @@ vi.mock('@/composables/AAS/SubmodelTemplates/TechnicalData_v1_2Utils', () => ({
   }),
 }))
 
+const dppViewerLocation = shallowRef<{ path: string } | undefined>(undefined)
+
+vi.mock('@/composables/DppViewerLink', () => ({
+  useDppViewerLink: () => dppViewerLocation,
+}))
+
 vi.mock('@/store/AASDataStore', () => ({
   useAASStore: () => ({
     getSelectedAAS: {
@@ -30,6 +37,10 @@ vi.mock('@/store/AASDataStore', () => ({
 }))
 
 describe('AssetInformation.vue QR visibility', () => {
+  beforeEach(() => {
+    dppViewerLocation.value = undefined
+  })
+
   function mountAssetInformation (globalAssetId: string) {
     return mount(AssetInformation, {
       props: {
@@ -51,6 +62,8 @@ describe('AssetInformation.vue QR visibility', () => {
           'InfoExpansionPanel': true,
           'v-icon': true,
           'v-img': true,
+          'v-alert': true,
+          'v-btn': true,
         },
       },
     })
@@ -72,5 +85,16 @@ describe('AssetInformation.vue QR visibility', () => {
     const wrapper = mountAssetInformation(' '.repeat(3))
 
     expect(wrapper.find('info-expansion-panel-stub').exists()).toBe(false)
+  })
+
+  it('links to the DPP Viewer only when it has a DPP for the selected AAS', () => {
+    expect(mountAssetInformation('urn:asset:1').find('v-alert-stub').exists()).toBe(false)
+
+    dppViewerLocation.value = { path: '/modules/dppviewer' }
+    const wrapper = mountAssetInformation('urn:asset:1')
+
+    expect(wrapper.find('v-btn-stub').attributes('to')).toBeDefined()
+    expect(wrapper.find('v-btn-stub').attributes('text')).toBe('Open')
+    expect(wrapper.find('v-alert-stub').text()).toContain('Digital Product Passport')
   })
 })
