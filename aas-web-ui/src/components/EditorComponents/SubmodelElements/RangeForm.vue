@@ -181,7 +181,7 @@ SPDX-License-Identifier: MIT
   import { clearOptionalIdShort } from '@/utils/AAS/OptionalPropertyUtils'
   import { getCreatedSubmodelElementPath } from '@/utils/AAS/SubmodelElementPathUtils'
   import { keyDown, keyUp } from '@/utils/EditorUtils'
-  import { base64Decode } from '@/utils/EncodeDecodeUtils'
+  import { submodelElementPathParts } from '@/utils/url'
 
   const props = defineProps<{
     modelValue: boolean
@@ -369,9 +369,7 @@ SPDX-License-Identifier: MIT
         })
       } else {
         // Extract the submodel ID and the idShortPath from the parentElement path
-        const splitted = props.parentElement.path.split('/submodel-elements/')
-        const submodelId = base64Decode(splitted[0].split('/submodels/', 2)[1])
-        const idShortPath = splitted[1]
+        const { submodelId, idShortPath } = submodelElementPathParts(props.parentElement.path)
 
         // Create the Range Element on the parent element
         await postSubmodelElement(rangeObject.value, submodelId, idShortPath)

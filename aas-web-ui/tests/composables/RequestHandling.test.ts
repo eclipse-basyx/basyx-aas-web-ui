@@ -1119,6 +1119,19 @@ describe('RequestHandling.ts', () => {
     expect(headers.get('Authorization')).toBe('Bearer token-1')
   })
 
+  it.each([
+    ['http://submodels/description', false],
+    ['http://submodels/submodels/c20/description', true],
+  ])('looks for the description exemption only in the path of %s', async (target, hasAuthorization) => {
+    global.fetch = vi.fn().mockResolvedValue(Response.json({ profiles: [] })) as unknown as typeof fetch
+    mockState.authDescriptionExemption = true
+    mockState.selectedInfrastructure.components = { SubmodelRepo: { url: 'http://submodels' } }
+    const { useRequestHandling } = await import('@/composables/RequestHandling')
+    await useRequestHandling().getRequest(target, 'connecting to Submodel Repository', true)
+    const headers = vi.mocked(global.fetch).mock.calls[0][1]?.headers as Headers
+    expect(headers.has('Authorization')).toBe(hasAuthorization)
+  })
+
   it('uses an explicit draft infrastructure for both endpoint trust and authentication', async () => {
     global.fetch = vi.fn().mockResolvedValue(Response.json({ profiles: [] })) as unknown as typeof fetch
     mockState.selectedInfrastructure = {

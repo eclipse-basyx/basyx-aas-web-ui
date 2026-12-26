@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { base64Decode } from '@/utils/EncodeDecodeUtils'
 import { hasContent, stripLastCharacter } from '@/utils/StringUtils'
 
 export function normalizeBaseUrl (url: string, endpoint: string): string | undefined {
@@ -11,7 +12,28 @@ export function normalizeBaseUrl (url: string, endpoint: string): string | undef
   }
 
   const trimmed = raw.endsWith('/') ? stripLastCharacter(raw) : raw
-  return trimmed.endsWith(endpoint) ? trimmed : `${trimmed}${endpoint}`
+  return urlPathEndsWith(trimmed, endpoint) ? trimmed : `${trimmed}${endpoint}`
+}
+
+/**
+ * Returns the path of `url` without scheme and host, e.g. `/submodels` for `http://submodels/submodels`.
+ * A value without scheme and host, e.g. `/api/shells`, is returned as it is.
+ * @param url url
+ * @returns path of the url
+ */
+export function urlPathOf (url: string): string {
+  return url.replace(/^(?:[^/]*:)?\/\/[^/]*/, '')
+}
+
+/**
+ * Checks whether the path of `url` ends with `suffix`, so a host named like the suffix is no match,
+ * e.g. `https://submodels` with the suffix `/submodels`.
+ * @param url url
+ * @param suffix suffix to look for
+ * @returns true if the path ends with the suffix
+ */
+export function urlPathEndsWith (url: string, suffix: string): boolean {
+  return urlPathOf(url).endsWith(suffix)
 }
 
 /**
@@ -26,8 +48,25 @@ export function stripLastSegmentOf (url: string, suffix?: string): string {
     return url
   }
   const trimmed = url.endsWith('/') ? url.slice(0, -1) : url
-  const path = trimmed.replace(/^(?:[^/]*:)?\/\/[^/]*/, '') // Without scheme and host
-  return path.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : trimmed
+  return urlPathEndsWith(trimmed, suffix) ? trimmed.slice(0, -suffix.length) : trimmed
+}
+
+/**
+ * Returns the decoded submodel ID and the idShort path of a path that ends in
+ * `/submodels/{base64 ID}/submodel-elements/{idShort path}`.
+ * A base64url ID holds no slash, so the last `/submodels/` precedes it,
+ * and a host named `submodels` is skipped, e.g. `http://submodels/submodels/{ID}/submodel-elements/a.b`.
+ * @param path submodel element path
+ * @returns decoded submodel ID, or an empty string when the path has no `/submodels/`, and the idShort path
+ */
+export function submodelElementPathParts (path: string): { submodelId: string, idShortPath: string } {
+  const [submodelPath, idShortPath] = path.split('/submodel-elements/')
+  const marker = '/submodels/'
+  const start = submodelPath.lastIndexOf(marker)
+  return {
+    submodelId: start === -1 ? '' : base64Decode(submodelPath.slice(start + marker.length)),
+    idShortPath,
+  }
 }
 
 /**

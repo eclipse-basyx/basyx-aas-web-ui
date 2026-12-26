@@ -12,6 +12,7 @@ import { useNavigationStore } from '@/store/NavigationStore'
 import { isValidCustomHeader } from '@/utils/CustomHeaderUtils'
 import { getComponentLabel } from '@/utils/InfrastructureUtils'
 import { parseTrustedOrigin } from '@/utils/TrustedOriginUtils'
+import { urlPathOf } from '@/utils/url'
 
 class NetworkRequestError extends TypeError {}
 
@@ -985,11 +986,12 @@ export function useRequestHandling (defaultErrorOptions: RequestErrorHandlingOpt
 
   function shouldAddAuthorizationHeader (path: string): boolean {
     const exemptionEnabled = environmentStore.getAuthorizationDescriptionEndpointExemption
+    const urlPath = urlPathOf(path)
     if (
       exemptionEnabled
-      && path.endsWith('/description')
-      && !path.includes('/submodels/')
-      && !path.includes('/submodel-elements/')
+      && urlPath.endsWith('/description')
+      && !urlPath.includes('/submodels/')
+      && !urlPath.includes('/submodel-elements/')
     ) {
       return false
     }

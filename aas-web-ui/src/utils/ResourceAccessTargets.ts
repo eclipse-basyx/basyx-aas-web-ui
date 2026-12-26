@@ -10,6 +10,8 @@ import type {
   ResourceAccessTargetKind,
 } from '@/types/ResourceAccess'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
+import { endpointUrl } from '@/utils/EndpointUrls'
+import { urlPathOf } from '@/utils/url'
 
 interface TargetDefinition {
   componentKey: BaSyxComponentKey
@@ -84,7 +86,7 @@ export function targetFromAccessObject (object: AccessObject, baseUrlOf: (compon
 export function targetFromSubmodelEndpoint (endpoint: string, label: string): ResourceAccessTarget | undefined {
   const normalized = endpoint.trim().replace(/\/+$/, '')
   const match = /\/submodels\/[^/]+(\/submodel-elements\/[^/]+)?$/.exec(normalized)
-  if (!match || normalized.includes('/shells/')) {
+  if (!match || urlPathOf(normalized).includes('/shells/')) {
     return undefined
   }
   return {
@@ -116,7 +118,7 @@ function ensureEndpointRoot (baseUrl: string, root: string): string {
   if (!normalized) {
     throw new Error('The component endpoint is not configured.')
   }
-  return normalized.endsWith(root) ? normalized : `${normalized}${root}`
+  return endpointUrl(normalized, root)
 }
 
 function encodeRequired (value: string | undefined, name: string): string {

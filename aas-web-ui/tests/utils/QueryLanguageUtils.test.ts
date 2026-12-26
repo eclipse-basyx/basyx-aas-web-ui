@@ -55,6 +55,17 @@ describe('QueryLanguageUtils', () => {
       .toBe('https://example.com/query/submodels')
   })
 
+  it('looks for the collection and query paths only in the path, never in the host', () => {
+    expect(buildQueryEndpoint('http://shell-descriptors', 'aas-registry'))
+      .toBe('http://shell-descriptors/query/shell-descriptors')
+    expect(buildQueryEndpoint('http://shell-descriptors/shell-descriptors', 'aas-registry'))
+      .toBe('http://shell-descriptors/query/shell-descriptors')
+    expect(buildQueryEndpoint('https://query/submodels', 'submodel-repository'))
+      .toBe('https://query/query/submodels')
+    expect(buildQueryEndpoint('https://query/query/submodels', 'submodel-repository'))
+      .toBe('https://query/query/submodels')
+  })
+
   it('builds literal, case-insensitive quick searches for the selected target', () => {
     expect(escapeRegexLiteral('Pump (A)+')).toBe(String.raw`Pump \(A\)\+`)
 

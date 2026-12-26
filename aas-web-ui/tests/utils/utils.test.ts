@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import { hasItems } from '@/utils/array'
-import { normalizeBaseUrl, stripLastSegmentOf } from '@/utils/url'
+import { base64Encode } from '@/utils/EncodeDecodeUtils'
+import { normalizeBaseUrl, stripLastSegmentOf, submodelElementPathParts, urlPathEndsWith, urlPathOf } from '@/utils/url'
 
 describe('Array Utilities (array.ts)', () => {
   describe('hasItems', () => {
@@ -54,6 +55,53 @@ describe('URL Utilities (url.ts)', () => {
     it('should return original string if endpoint is already present', () => {
       expect(normalizeBaseUrl('https://example.com/companies', endpoint))
         .toBe('https://example.com/companies')
+    })
+
+    it('should append the endpoint to a host named like it', () => {
+      expect(normalizeBaseUrl('http://companies', endpoint)).toBe('http://companies/companies')
+      expect(normalizeBaseUrl('http://companies/companies/', endpoint)).toBe('http://companies/companies')
+    })
+  })
+
+  describe('urlPathOf', () => {
+    it.each([
+      ['http://submodels/submodels', '/submodels'],
+      ['http://shells:8081', ''],
+      ['//shells/api', '/api'],
+      ['/api/shells', '/api/shells'],
+    ])('should return the path of %s without scheme and host', (url, expected) => {
+      expect(urlPathOf(url)).toBe(expected)
+    })
+  })
+
+  describe('urlPathEndsWith', () => {
+    it.each([
+      ['https://example.com/submodels', '/submodels', true],
+      ['http://submodels', '/submodels', false],
+      ['http://submodels/', '/submodels', false],
+      ['http://submodels:8081', '/submodels', false],
+      ['http://submodels/submodels', '/submodels', true],
+      ['https://query/submodels', '/query/submodels', false],
+      ['/api/shells', '/shells', true],
+    ])('should look for the suffix only in the path of %s', (url, suffix, expected) => {
+      expect(urlPathEndsWith(url, suffix)).toBe(expected)
+    })
+  })
+
+  describe('submodelElementPathParts', () => {
+    const id = base64Encode('urn:sm:1')
+
+    it.each([
+      `https://example.com/submodels/${id}/submodel-elements/a.b`,
+      `http://submodels/submodels/${id}/submodel-elements/a.b`,
+      `http://submodels:8081/submodels/submodels/${id}/submodel-elements/a.b`,
+      `https://example.com/shells/${base64Encode('urn:aas:1')}/submodels/${id}/submodel-elements/a.b`,
+    ])('should decode the ID after the last /submodels/ of %s and return the idShort path', path => {
+      expect(submodelElementPathParts(path)).toEqual({ submodelId: 'urn:sm:1', idShortPath: 'a.b' })
+    })
+
+    it('should return an empty submodel ID when the path has no /submodels/', () => {
+      expect(submodelElementPathParts('https://example.com/shells/submodel-elements/a').submodelId).toBe('')
     })
   })
 

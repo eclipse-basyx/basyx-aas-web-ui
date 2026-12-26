@@ -15,7 +15,7 @@ import { useNavigationStore } from '@/store/NavigationStore'
 import { cleanObjectRecursively } from '@/utils/AAS/cleanTreeObject'
 import { getCreatedSubmodelElementPath } from '@/utils/AAS/SubmodelElementPathUtils'
 import { isChildTypeAllowed } from '@/utils/AAS/SubmodelElementRegistry'
-import { base64Decode } from '@/utils/EncodeDecodeUtils'
+import { submodelElementPathParts } from '@/utils/url'
 
 export function useClipboardUtil () {
   // Vue Router
@@ -223,9 +223,7 @@ export function useClipboardUtil () {
       })
     } else {
       // Extract the submodel ID and the idShortPath from the parentElement path
-      const splitted = parentElement.path.split('/submodel-elements/')
-      const submodelId = base64Decode(splitted[0].split('/submodels/', 2)[1])
-      const idShortPath = splitted[1]
+      const { submodelId, idShortPath } = submodelElementPathParts(parentElement.path)
 
       // Create the property on the parent element
       await postSubmodelElement(submodelElement, submodelId, idShortPath)
