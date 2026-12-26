@@ -12,7 +12,7 @@ async function openAuthenticationMenu (page: Page, icon: string): Promise<Locato
   await expect(authenticationMenu).toBeVisible()
   await authenticationMenu.click()
 
-  const menuId = await authenticationMenu.getAttribute('aria-owns')
+  const menuId = await authenticationMenu.getAttribute('aria-controls')
   if (!menuId) {
     throw new Error('Authentication menu did not expose its menu element')
   }
