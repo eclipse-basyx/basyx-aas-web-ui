@@ -23,6 +23,7 @@
     "lint:fix": "eslint --fix",
     "mcp": "ruler apply",
     "mcp:revert": "ruler revert",
+    "smts:update": "node scripts/update-submodel-templates.mjs",
     "test": "vitest",
     "test:run": "vitest run",
     "test:watch": "vitest --watch",
