@@ -72,7 +72,7 @@
     "vue-draggable-plus": "^0.6.1",
     "vue-i18n": "^11.6.0",
     "vue-router": "^5.7.6",
-    "vuetify": "^4.4.1",
+    "vuetify": "^4.4.2",
     "web-ifc": "^0.0.81",
     "zod": "^4.6.7"
   },
