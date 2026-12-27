@@ -100,6 +100,11 @@ describe('URL Utilities (url.ts)', () => {
       expect(submodelElementPathParts(path)).toEqual({ submodelId: 'urn:sm:1', idShortPath: 'a.b' })
     })
 
+    it('should split at the last /submodel-elements/ in the path, not in a host named submodel-elements', () => {
+      expect(submodelElementPathParts('http://submodel-elements/submodels/c20/submodel-elements/a.b'))
+        .toEqual({ submodelId: 'sm', idShortPath: 'a.b' })
+    })
+
     it('should return an empty submodel ID when the path has no /submodels/', () => {
       expect(submodelElementPathParts('https://example.com/shells/submodel-elements/a').submodelId).toBe('')
     })

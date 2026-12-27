@@ -54,18 +54,23 @@ export function stripLastSegmentOf (url: string, suffix?: string): string {
 /**
  * Returns the decoded submodel ID and the idShort path of a path that ends in
  * `/submodels/{base64 ID}/submodel-elements/{idShort path}`.
- * A base64url ID holds no slash, so the last `/submodels/` precedes it,
- * and a host named `submodels` is skipped, e.g. `http://submodels/submodels/{ID}/submodel-elements/a.b`.
+ * Only the URL path is searched, so a host named `submodels` or `submodel-elements` is skipped,
+ * e.g. `http://submodels/submodels/{ID}/submodel-elements/a.b`. An idShort path holds no slash,
+ * so it follows the last `/submodel-elements/`; a base64url ID holds none either, so the last `/submodels/` precedes it.
  * @param path submodel element path
- * @returns decoded submodel ID, or an empty string when the path has no `/submodels/`, and the idShort path
+ * @returns decoded submodel ID, or an empty string when the path has no `/submodels/`,
+ * and the idShort path, or an empty string when the path has no `/submodel-elements/`
  */
 export function submodelElementPathParts (path: string): { submodelId: string, idShortPath: string } {
-  const [submodelPath, idShortPath] = path.split('/submodel-elements/')
+  const urlPath = urlPathOf(path)
+  const elementsMarker = '/submodel-elements/'
+  const end = urlPath.lastIndexOf(elementsMarker)
+  const submodelPath = end === -1 ? urlPath : urlPath.slice(0, end)
   const marker = '/submodels/'
   const start = submodelPath.lastIndexOf(marker)
   return {
     submodelId: start === -1 ? '' : base64Decode(submodelPath.slice(start + marker.length)),
-    idShortPath,
+    idShortPath: end === -1 ? '' : urlPath.slice(end + elementsMarker.length),
   }
 }
 
