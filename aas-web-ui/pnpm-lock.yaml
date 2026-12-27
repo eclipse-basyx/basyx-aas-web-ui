@@ -360,8 +360,8 @@ importers:
         specifier: ^4.7.2
         version: 4.7.2(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       eslint-plugin-jsdoc:
-        specifier: ^65.9.1
-        version: 65.9.1(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^65.9.3
+        version: 65.9.3(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       eslint-plugin-vue:
         specifier: ^10.14.0
         version: 10.14.0(@stylistic/eslint-plugin@5.10.0(eslint@10.17.0(supports-color@8.1.1)))(@typescript-eslint/parser@8.72.2(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.17.0(supports-color@8.1.1))(vue-eslint-parser@10.5.1(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1))
@@ -1981,8 +1981,8 @@ packages:
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
 
-  eslint-plugin-jsdoc@65.9.1:
-    resolution: {integrity: sha512-z5A7EmEgweajcNYdt9ctbZV9ij/zZScIwXFD0ZLjBFjarc2wS4Yl9hS4DYOyrQMcjbEYXgCD0NzTYltdlDmYlA==}
+  eslint-plugin-jsdoc@65.9.3:
+    resolution: {integrity: sha512-br1XG/bkFVwsuSr7IrF60aB/srSp4pMZ0tAQbGXTrp2CjxYlZLCxjR9XkRIYX/eJl37Cxy9aVmsZU7Mp/MGjPA==}
     engines: {node: ^22.22.2 || >=24.15.0}
     peerDependencies:
       eslint: ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
@@ -5076,7 +5076,7 @@ snapshots:
     dependencies:
       eslint: 10.17.0(supports-color@8.1.1)
 
-  eslint-plugin-jsdoc@65.9.1(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3):
+  eslint-plugin-jsdoc@65.9.3(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3):
     dependencies:
       '@es-joy/escodegen': 5.0.1
       '@es-joy/jsdoccomment': 1.2.13
