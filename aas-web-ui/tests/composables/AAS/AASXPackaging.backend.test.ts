@@ -74,7 +74,10 @@ describe('backend AAS serialization download', () => {
   it.each([
     ['http://shells/shells/encoded-id', 'http://shells/serialization?'],
     ['http://shells-repo:8081/api/shells/encoded-id', 'http://shells-repo:8081/api/serialization?'],
-  ])('keeps a host named like shells in %s', async (aasEndpoint, expected) => {
+    ['https://repo.test/api/shells', 'https://repo.test/api/serialization?'],
+    ['https://repo.test/api/shells/', 'https://repo.test/api/serialization?'],
+    ['http://shells/shells', 'http://shells/serialization?'],
+  ])('builds the serialization URL of %s', async (aasEndpoint, expected) => {
     mocks.getAasEndpointById.mockResolvedValue(aasEndpoint)
     mocks.getRequest.mockResolvedValue({ success: true, data: new Blob(), status: 200 })
 

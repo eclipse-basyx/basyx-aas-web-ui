@@ -18,6 +18,7 @@ import { extractId as extractIdFromReference } from '@/utils/AAS/ReferenceUtil'
 import { withoutRuntimeFields } from '@/utils/AAS/RuntimeFields'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
 import { safeSegment } from '@/utils/StringUtils'
+import { urlPathOf } from '@/utils/url'
 
 type JsonRecord = Record<string, unknown>
 
@@ -666,7 +667,9 @@ export function useAASXPackaging (): {
       throw new Error('Failed to retrieve AAS endpoint.')
     }
 
-    const environmentEndpoint = aasEndpoint.replace(/\/shells\/[^/]+\/?$/, '') // From the end, so a host named shells stays
+    // Only in the path, so a host named shells stays; a registry fallback may end in /shells without an ID
+    const aasPath = urlPathOf(aasEndpoint)
+    const environmentEndpoint = aasEndpoint.slice(0, aasEndpoint.length - aasPath.length) + aasPath.replace(/\/shells(?:\/[^/]+)?\/?$/, '')
     const params = new URLSearchParams()
     params.append('aasIds', base64Encode(normalizedAasId))
 
