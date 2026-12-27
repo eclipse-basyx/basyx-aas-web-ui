@@ -75,6 +75,7 @@ SPDX-License-Identifier: MIT
   import { useRequestHandling } from '@/composables/RequestHandling'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { buildQueryEndpoint } from '@/utils/QueryLanguageUtils'
+  import { stripLastSegmentOf } from '@/utils/url'
 
   export const shortcuts: PageShortcutDefinitions = () => [querySuggestionsShortcut]
 </script>
@@ -112,12 +113,12 @@ SPDX-License-Identifier: MIT
     let transformedUrl = url.trim().replace(/\/$/, '')
     switch (componentType) {
       case 'submodel-registry': {
-        transformedUrl = transformedUrl.replace(/\/submodel-descriptors$/, '') + '/query/submodel-descriptors'
+        transformedUrl = stripLastSegmentOf(transformedUrl, '/submodel-descriptors') + '/query/submodel-descriptors'
         break
       }
       case 'cd-repo': {
         // Transform concept-descriptions to query/concept-descriptions or add /query/concept-descriptions
-        transformedUrl = transformedUrl.replace(/\/concept-descriptions$/, '') + '/query/concept-descriptions'
+        transformedUrl = stripLastSegmentOf(transformedUrl, '/concept-descriptions') + '/query/concept-descriptions'
         break
       }
       default: {

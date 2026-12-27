@@ -104,6 +104,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
   import { useEnvStore } from '@/store/EnvironmentStore'
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
+  import { stripLastSegmentOf } from '@/utils/url'
   import { placeholderUrls } from '../utils/placeholderUrls'
   import FormField from './FormField.vue'
 
@@ -124,17 +125,14 @@ SPDX-License-Identifier: MIT
     aasRepoURL,
     newVal => {
       // Remove everything after the port number
-      let baseUrl = newVal.replace(/\/shells\/?$/, '')
-      // Remove trailing slash if present
-      baseUrl = baseUrl.replace(/\/$/, '')
-      serverOptions.value.push(baseUrl)
+      serverOptions.value.push(stripLastSegmentOf(newVal, '/shells'))
     },
     { immediate: true },
   )
 
   onMounted(() => {
     if (!endpointConfigAvailable.value) {
-      serverUrl.value = aasRepoURL.value.replace(/\/shells\/?$/, '').replace(/\/$/, '')
+      serverUrl.value = stripLastSegmentOf(aasRepoURL.value, '/shells')
     }
   })
 

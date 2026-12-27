@@ -6,7 +6,7 @@ import type { BaSyxComponentKey } from '@/types/BaSyx'
 import type { InfrastructureConfig } from '@/types/Infrastructure'
 import { AAS_REPOSITORY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH } from '@/utils/EndpointUrls'
 import { getActiveComponentUrlForTemplate } from '@/utils/InfrastructureUtils'
-import { normalizeEndpointUrl, stripLastSegmentOf } from '@/utils/url'
+import { normalizeEndpointUrl, stripLastSegmentOf, urlPathEndsWith, urlPathOf } from '@/utils/url'
 
 /**
  * Repository URL offered for the start of the baseUrl of an Asset, with the infrastructures configuring it.
@@ -29,20 +29,15 @@ const REPOSITORY_COMPONENTS: Array<{ key: BaSyxComponentKey, label: string }> = 
  */
 export function normalizeEdcAssetRepositoryUrl (repositoryUrl: string): string {
   const url = normalizeEndpointUrl(repositoryUrl)
-  const endpointPath = [AAS_REPOSITORY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH].find(path => url.endsWith(path))
+  const endpointPath = [AAS_REPOSITORY_ENDPOINT_PATH, SUBMODEL_REPOSITORY_ENDPOINT_PATH].find(path => urlPathEndsWith(url, path))
   return normalizeEndpointUrl(stripLastSegmentOf(url, endpointPath))
 }
 
 // Index of the endpoint path in the path of the endpoint, so a host like 'submodels' is no match
 function endpointPathIndex (endpoint: string): number {
-  const schemeIndex = endpoint.indexOf('://')
-  const pathStart = schemeIndex === -1 ? 0 : endpoint.indexOf('/', schemeIndex + 3)
-  if (pathStart === -1) {
-    return -1
-  }
-
-  const match = ENDPOINT_PATH_PATTERN.exec(endpoint.slice(pathStart))
-  return match ? pathStart + match.index : -1
+  const path = urlPathOf(endpoint)
+  const match = ENDPOINT_PATH_PATTERN.exec(path)
+  return match ? endpoint.length - path.length + match.index : -1
 }
 
 /**

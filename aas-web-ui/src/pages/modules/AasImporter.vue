@@ -182,6 +182,7 @@ SPDX-License-Identifier: MIT
   import { useInfrastructureStore } from '@/store/InfrastructureStore'
   import { useNavigationStore } from '@/store/NavigationStore'
   import { base64Encode } from '@/utils/EncodeDecodeUtils'
+  import { AAS_REPOSITORY_ENDPOINT_PATH, resourceUrl, SUBMODEL_REPOSITORY_ENDPOINT_PATH } from '@/utils/EndpointUrls'
   import {
     getActiveComponentUrlForTemplate,
     usesSubmodelSuperpath,
@@ -367,17 +368,6 @@ SPDX-License-Identifier: MIT
     destinationUseSuperpath.value = shouldUseSubmodelSuperpath(infra)
   })
 
-  function buildAasEndpointFromRepo (aasRepoUrl: string, aasId: string): string {
-    let normalizedAasRepoUrl = aasRepoUrl.trim()
-    if (normalizedAasRepoUrl.endsWith('/')) {
-      normalizedAasRepoUrl = normalizedAasRepoUrl.slice(0, -1)
-    }
-    const shellsPath = normalizedAasRepoUrl.endsWith('/shells')
-      ? normalizedAasRepoUrl
-      : `${normalizedAasRepoUrl}/shells`
-    return `${shellsPath}/${base64Encode(aasId)}`
-  }
-
   function buildSubmodelEndpointFromSuperpath (aasEndpoint: string, submodelId: string): string {
     const normalizedAasEndpoint = aasEndpoint.endsWith('/') ? aasEndpoint.slice(0, -1) : aasEndpoint
     return `${normalizedAasEndpoint}/submodels/${base64Encode(submodelId)}`
@@ -494,7 +484,7 @@ SPDX-License-Identifier: MIT
       }
 
       // Step 1: Get AAS Endpoint
-      let aasEndpoint = buildAasEndpointFromRepo(sourceAasRepoUrl, aasId)
+      let aasEndpoint = resourceUrl(sourceAasRepoUrl, AAS_REPOSITORY_ENDPOINT_PATH, aasId)
 
       const sourceAasRegistryUrl = getActiveComponentUrlForTemplate(
         selectedInfrastructure.value,
@@ -532,10 +522,7 @@ SPDX-License-Identifier: MIT
                   'Source infrastructure has no Submodel Repository configured and source superpath is disabled',
                 )
               }
-              smEndpoint = sourceSubmodelRepoUrl.endsWith('/submodels')
-                ? sourceSubmodelRepoUrl
-                : sourceSubmodelRepoUrl + '/submodels'
-              smEndpoint += '/' + base64Encode(smId)
+              smEndpoint = resourceUrl(sourceSubmodelRepoUrl, SUBMODEL_REPOSITORY_ENDPOINT_PATH, smId)
             }
 
             if (
@@ -580,7 +567,7 @@ SPDX-License-Identifier: MIT
         throw new Error('Selected destination infrastructure has no AAS Repository configured')
       }
 
-      let destinationAasEndpoint = buildAasEndpointFromRepo(destinationAasRepoUrl, aasId)
+      let destinationAasEndpoint = resourceUrl(destinationAasRepoUrl, AAS_REPOSITORY_ENDPOINT_PATH, aasId)
       const destinationAasRegistryUrl = getActiveComponentUrlForTemplate(
         destinationInfrastructure.value,
         'AASRegistry',

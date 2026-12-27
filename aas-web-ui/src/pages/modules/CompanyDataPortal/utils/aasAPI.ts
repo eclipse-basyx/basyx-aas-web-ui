@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import * as aas from '@aas-core-works/aas-core3.1-typescript'
+import { endpointUrl } from '@/utils/EndpointUrls'
+import { stripLastSegmentOf } from '@/utils/url'
 import { useFormStore } from '../stores/formData'
 import { getSubmodel } from './mainSubmodel'
 
@@ -38,7 +40,7 @@ export async function createAAS (
 
   const body = JSON.stringify(aas.jsonization.toJsonable(shell), null, 2)
 
-  const res = await fetch(`${baseUrl.endsWith('/shells') ? baseUrl : `${baseUrl}/shells`}`, {
+  const res = await fetch(endpointUrl(baseUrl, '/shells'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
@@ -67,7 +69,7 @@ export async function upsertSubmodel (baseUrl: string, smIdPrefix: string) {
   }
   const smBody = JSON.stringify(aas.jsonization.toJsonable(submodel), null, 2)
 
-  let res = await fetch(`${baseUrl.endsWith('/shells') ? baseUrl.split('/shells', 1)[0] : baseUrl}/submodels`, {
+  let res = await fetch(`${stripLastSegmentOf(baseUrl, '/shells')}/submodels`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: smBody,
@@ -81,7 +83,7 @@ export async function upsertSubmodel (baseUrl: string, smIdPrefix: string) {
   if (res.status === 409) {
     const submodelIdB64 = base64UrlEncode(submodel.id)
     res = await fetch(
-      `${baseUrl.endsWith('/shells') ? baseUrl.split('/shells', 1)[0] : baseUrl}/submodels/${submodelIdB64}`,
+      `${stripLastSegmentOf(baseUrl, '/shells')}/submodels/${submodelIdB64}`,
       {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },

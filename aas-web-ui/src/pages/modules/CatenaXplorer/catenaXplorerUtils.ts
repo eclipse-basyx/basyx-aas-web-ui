@@ -5,7 +5,8 @@
 import { extractEndpointHref } from '@/utils/AAS/DescriptorUtils'
 import { EDC_NAMESPACE } from '@/utils/Edc/EdcNamespaces'
 import { base64Encode } from '@/utils/EncodeDecodeUtils'
-import { normalizeEndpointUrl, stripLastSegmentOf } from '@/utils/url'
+import { endpointUrl } from '@/utils/EndpointUrls'
+import { normalizeEndpointUrl, stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
 
 export interface AssetIdFilterOption {
   name: string
@@ -72,17 +73,7 @@ function uniqueValues (values: string[]): string[] {
 }
 
 function getShellDescriptorsEndpointUrl (dtrUrl: string): string {
-  const normalizedUrl = toTrimmedString(dtrUrl).replace(/\/+$/, '')
-
-  if (normalizedUrl === '') {
-    return '/shell-descriptors'
-  }
-
-  if (normalizedUrl.endsWith('/shell-descriptors')) {
-    return normalizedUrl
-  }
-
-  return `${normalizedUrl}/shell-descriptors`
+  return endpointUrl(toTrimmedString(dtrUrl).replace(/\/+$/, ''), '/shell-descriptors') || '/shell-descriptors'
 }
 
 export function buildShellDescriptorEndpointUrl (dtrUrl: string, descriptorId: string): string {
@@ -475,7 +466,7 @@ export function withoutEndpoint (submodelDescriptor: any, index: number): any {
 export function getDataplaneUrl (href: string, submodelId: string): string {
   const url = normalizeEndpointUrl(href)
   const suffix = `/submodels/${base64Encode(submodelId)}`
-  return url.endsWith(suffix) ? url.slice(0, -suffix.length) : ''
+  return urlPathEndsWith(url, suffix) ? url.slice(0, -suffix.length) : ''
 }
 
 // Sets only href, protocol and the DSP values of the body, so other fields of the endpoint survive an edit

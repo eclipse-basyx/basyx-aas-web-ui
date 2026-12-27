@@ -14,6 +14,7 @@ import type {
   QueryLanguageQuery,
   QueryTarget,
 } from '@/types/QueryLanguage'
+import { stripLastSegmentOf, urlPathEndsWith } from '@/utils/url'
 
 const BASYX_QUERY_SERVICE_PATHS: Record<QueryTarget, string> = {
   'aas-repository': 'AssetAdministrationShellRepositoryServiceSpecification/',
@@ -175,16 +176,11 @@ export function buildQueryEndpoint (baseUrl: string, target: QueryTarget): strin
 
   const paths = QUERY_RESOURCE_PATHS[target]
   const querySuffix = `/${paths.query}`
-  if (trimmed.endsWith(querySuffix)) {
+  if (urlPathEndsWith(trimmed, querySuffix)) {
     return trimmed
   }
 
-  const collectionSuffix = `/${paths.collection}`
-  const serviceRoot = trimmed.endsWith(collectionSuffix)
-    ? trimmed.slice(0, -collectionSuffix.length)
-    : trimmed
-
-  return `${serviceRoot}${querySuffix}`
+  return `${stripLastSegmentOf(trimmed, `/${paths.collection}`)}${querySuffix}`
 }
 
 export function escapeRegexLiteral (value: string): string {

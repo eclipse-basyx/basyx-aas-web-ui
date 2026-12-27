@@ -71,6 +71,21 @@ describe('backend AAS serialization download', () => {
     expect(responseType).toBe('blob')
   })
 
+  it.each([
+    ['http://shells/shells/encoded-id', 'http://shells/serialization?'],
+    ['http://shells-repo:8081/api/shells/encoded-id', 'http://shells-repo:8081/api/serialization?'],
+    ['https://repo.test/api/shells', 'https://repo.test/api/serialization?'],
+    ['https://repo.test/api/shells/', 'https://repo.test/api/serialization?'],
+    ['http://shells/shells', 'http://shells/serialization?'],
+  ])('builds the serialization URL of %s', async (aasEndpoint, expected) => {
+    mocks.getAasEndpointById.mockResolvedValue(aasEndpoint)
+    mocks.getRequest.mockResolvedValue({ success: true, data: new Blob(), status: 200 })
+
+    await download('plain-json')
+
+    expect(mocks.getRequest.mock.calls[0]![0]).toMatch(expected)
+  })
+
   it('explains that AASX with JSON content may be unsupported when the server refuses it', async () => {
     mocks.getRequest.mockResolvedValue({ success: false, status: 400 })
 
