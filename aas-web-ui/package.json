@@ -96,7 +96,7 @@
     "eslint-plugin-jsdoc": "^65.10.4",
     "eslint-plugin-vue": "^10.14.0",
     "jsdom": "^31.3.0",
-    "json-schema-to-typescript": "16.0.0",
+    "json-schema-to-typescript": "17.0.2",
     "npm-run-all2": "^9.1.0",
     "pnpm": "12.31.0",
     "sass-embedded": "^2.3.0",
