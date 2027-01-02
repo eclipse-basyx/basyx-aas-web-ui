@@ -129,6 +129,17 @@ precedence = "override"
 SPDX-FileCopyrightText = "F. Hoffmann-La Roche Ltd"
 SPDX-License-Identifier = "LicenseRef-UsedWithPermission"
 
+# Funding logo of the Railway-X project, shown on the About page and in the
+# README.md.
+[[annotations]]
+path = "aas-web-ui/src/assets/Funding/BMWE_NextGenerationEU.png"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "European Union",
+  "Bundesministerium für Wirtschaft und Energie (BMWE)",
+]
+SPDX-License-Identifier = "LicenseRef-FundingLogo"
+
 # Photos of the contributors on the About page, used with their permission.
 [[annotations]]
 path = "aas-web-ui/src/assets/Contributors/Buettner.jpg"

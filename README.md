@@ -96,6 +96,12 @@ Contributions are welcome! To contribute:
 
 All pull requests will be reviewed for compliance and functionality. Report security vulnerabilities as described in [SECURITY.md](SECURITY.md), not in public issues.
 
+## 💶 Funding
+
+The Eclipse Dataspace Connector module and the Railway Fire Protection visualization were developed in the Railway-X project. Funded by the European Union – NextGenerationEU.
+
+<img src="aas-web-ui/src/assets/Funding/BMWE_NextGenerationEU.png" alt="Funded by the European Union – NextGenerationEU. Supported by: Federal Ministry for Economic Affairs and Energy on the basis of a decision by the German Bundestag" width="300">
+
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE), see [NOTICE.md](NOTICE.md) for third-party content. [REUSE.toml](REUSE.toml) and the SPDX header of each file give its license.
