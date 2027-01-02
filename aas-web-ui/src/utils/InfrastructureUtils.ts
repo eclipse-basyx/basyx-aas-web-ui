@@ -41,6 +41,7 @@ export function getComponentLabel (key: BaSyxComponentKey): string {
     SubmodelRepo: 'Submodel Repository',
     ConceptDescriptionRepo: 'Concept Description Repository',
     CompanyLookup: 'Company Lookup',
+    DppApi: 'DPP API',
   }
   return labels[key]
 }
@@ -56,6 +57,7 @@ export const BASYX_COMPONENT_KEYS: BaSyxComponentKey[] = [
   'SubmodelRepo',
   'ConceptDescriptionRepo',
   'CompanyLookup',
+  'DppApi',
 ]
 
 const singleComponentEndpointFields: Record<BaSyxComponentKey, InfrastructureEndpointField> = {
@@ -100,6 +102,12 @@ const singleComponentEndpointFields: Record<BaSyxComponentKey, InfrastructureEnd
     label: 'Company Lookup',
     yamlKey: 'companyLookup',
     componentKeys: ['CompanyLookup'],
+  },
+  DppApi: {
+    key: 'DppApi',
+    label: 'DPP API',
+    yamlKey: 'dppApi',
+    componentKeys: ['DppApi'],
   },
 }
 
@@ -147,7 +155,8 @@ export const INFRASTRUCTURE_TEMPLATE_DEFINITIONS: Record<
         key: 'AASEnvironment',
         label: 'AAS Environment',
         yamlKey: 'aasEnvironment',
-        componentKeys: BASYX_COMPONENT_KEYS,
+        // The DPP API is a separate service, not part of the AAS Environment
+        componentKeys: BASYX_COMPONENT_KEYS.filter(key => key !== 'DppApi'),
       },
     ],
     usesSubmodelSuperpath: false,

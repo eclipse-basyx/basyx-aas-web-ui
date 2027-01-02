@@ -28,7 +28,7 @@ export function checkSemanticId (submodelElement: any, semanticId: string): bool
     // console.log('checkSemanticId: ', 'key of submodelElement', key.value, 'semanticId', semanticId);
     if (key.value.startsWith('0112/')) {
       return checkSemanticIdIecCdd(key.value, semanticId)
-    } else if (key.value.startsWith('0173-1#') || key.value.startsWith('0173/1///')) {
+    } else if (key.value.startsWith('0173-1#') || key.value.startsWith('0173/1///') || key.value.startsWith('urn:irdi:0173-1#')) {
       return checkSemanticIdEclassIrdi(key.value, semanticId)
     } else if (key.value.startsWith('https://api.eclass-cdp.com/0173-1')) {
       return checkSemanticIdEclassIrdiUrl(key.value, semanticId)
@@ -58,7 +58,9 @@ export function checkSemanticIdEclassIrdi (keyValue: string, semanticId: string)
   if (semanticId.trim() == '') {
     return false
   }
-  semanticId = semanticId.trim()
+  // An IRDI may come as URN, like urn:irdi:0173-1#01-AHF578#001
+  semanticId = withoutIrdiUrn(semanticId.trim())
+  keyValue = withoutIrdiUrn(keyValue)
 
   if (!keyValue.startsWith('0173-1#') && !keyValue.startsWith('0173/1///')) {
     return false
@@ -221,6 +223,7 @@ export function checkSemanticIdIri (keyValue: string, semanticId: string): boole
  * - "0173-1#..."
  * - "0173/1///..."
  * - "https://api.eclass-cdp.com/0173-1..."
+ * - "urn:irdi:0173-1#..."
  *
  * Returns the original `semanticId` and its variations based on specific rules depending on its format:
  * - Converts "0173-1#" to "0173/1///" and an API URL format.
@@ -232,6 +235,10 @@ export function checkSemanticIdIri (keyValue: string, semanticId: string): boole
  * or an empty array if the input is invalid.
  */
 export function getEquivalentEclassSemanticIds (semanticId: string): any[] {
+  // An IRDI as URN, like urn:irdi:0173-1#01-AHF578#001, has the same equivalents as the IRDI itself
+  if (semanticId.trim().startsWith('urn:irdi:0173-1#')) {
+    return getEquivalentEclassSemanticIds(withoutIrdiUrn(semanticId.trim()))
+  }
   if (
     semanticId.trim() === ''
     || (!semanticId.startsWith('0173-1#')
@@ -247,6 +254,7 @@ export function getEquivalentEclassSemanticIds (semanticId: string): any[] {
   if (semanticId.startsWith('0173-1#')) {
     // e.g. 0173-1#01-AHF578#001
     semanticIds.push(
+      'urn:irdi:' + semanticId, // 0173-1#01-AHF578#001 --> urn:irdi:0173-1#01-AHF578#001
       semanticId.replace(/-1#(\d{2})-/, '/1///$1#'), // 0173-1#01-AHF578#001 --> 0173/1///01#AHF578#001
       'https://api.eclass-cdp.com/' + semanticId.replaceAll('#', '-'), // 0173-1#01-AHF578#001 --> https://api.eclass-cdp.com/0173-1-01-AHF578-001
     )
@@ -254,6 +262,7 @@ export function getEquivalentEclassSemanticIds (semanticId: string): any[] {
     // e.g. 0173/1///01#AHF578#001
     semanticIds.push(
       semanticId.replace(/\/1\/\/\/(\d{2})#/, '-1#$1-'), // 0173/1///01#AHF578#001 --> 0173-1#01-AHF578#001
+      'urn:irdi:' + semanticId.replace(/\/1\/\/\/(\d{2})#/, '-1#$1-'), // 0173/1///01#AHF578#001 --> urn:irdi:0173-1#01-AHF578#001
       'https://api.eclass-cdp.com/' + semanticId.replace(/\/1\/\/\/(\d{2})#/, '-1-$1-').replaceAll('#', '-'), // 0173/1///01#AHF578#001 --> https://api.eclass-cdp.com/0173-1-01-AHF578-001
     )
   } else if (semanticId.startsWith('https://api.eclass-cdp.com/0173-1')) {
@@ -263,6 +272,10 @@ export function getEquivalentEclassSemanticIds (semanticId: string): any[] {
         .replaceAll('https://api.eclass-cdp.com/', '')
         .replace(/-1-(\d{2})-/, '-1#$1-')
         .replace(/-(\d{3})$/, '#$1'), // https://api.eclass-cdp.com/0173-1-01-AHF578-001 --> 0173-1#01-AHF578#001
+      'urn:irdi:' + semanticId
+        .replaceAll('https://api.eclass-cdp.com/', '')
+        .replace(/-1-(\d{2})-/, '-1#$1-')
+        .replace(/-(\d{3})$/, '#$1'), // https://api.eclass-cdp.com/0173-1-01-AHF578-001 --> urn:irdi:0173-1#01-AHF578#001
       semanticId
         .replaceAll('https://api.eclass-cdp.com/', '')
         .replace(/-1-(\d{2})-/, '/1///$1#')
@@ -271,6 +284,17 @@ export function getEquivalentEclassSemanticIds (semanticId: string): any[] {
   }
 
   return semanticIds
+}
+
+/**
+ * Removes the URN prefix of an IRDI, e.g. urn:irdi:0173-1#01-AHF578#001 becomes 0173-1#01-AHF578#001.
+ * Any other ID is returned as it is.
+ *
+ * @param {string} semanticId - The semantic ID, an IRDI as URN or not.
+ * @returns {string} The semantic ID without the URN prefix.
+ */
+export function withoutIrdiUrn (semanticId: string): string {
+  return semanticId.replace(/^urn:irdi:/i, '')
 }
 
 /**

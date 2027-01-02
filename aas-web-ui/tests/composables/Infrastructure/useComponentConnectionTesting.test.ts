@@ -53,6 +53,7 @@ function createComponents (): Record<BaSyxComponentKey, ComponentConfig> {
     SubmodelRepo: { url: '' },
     ConceptDescriptionRepo: { url: '' },
     CompanyLookup: { url: '' },
+    DppApi: { url: '' },
   }
 }
 

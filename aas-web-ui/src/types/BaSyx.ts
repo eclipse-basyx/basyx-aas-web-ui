@@ -49,3 +49,4 @@ export type BaSyxComponentKey
     | 'SubmodelRepo'
     | 'ConceptDescriptionRepo'
     | 'CompanyLookup'
+    | 'DppApi'

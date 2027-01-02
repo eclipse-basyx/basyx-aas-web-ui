@@ -174,6 +174,7 @@ describe('AASRepositoryClient.ts', () => {
         SubmodelRepo: { url: 'https://other.test/' },
         ConceptDescriptionRepo: { url: 'https://other.test/' },
         CompanyLookup: { url: '' },
+        DppApi: { url: '' },
       },
     }
 

@@ -61,6 +61,7 @@ export function useInfrastructureStorage (): {
       submodelRepoPath?: string
       conceptDescriptionRepoPath?: string
       companyLookupPath?: string
+      dppApiPath?: string
       keycloakActive?: boolean
       keycloakUrl?: string
       keycloakRealm?: string
@@ -84,6 +85,7 @@ export function useInfrastructureStorage (): {
       submodelRepoPath?: string
       conceptDescriptionRepoPath?: string
       companyLookupPath?: string
+      dppApiPath?: string
       keycloakActive?: boolean
       keycloakUrl?: string
       keycloakRealm?: string
@@ -122,6 +124,7 @@ export function useInfrastructureStorage (): {
     submodelRepoPath?: string
     conceptDescriptionRepoPath?: string
     companyLookupPath?: string
+    dppApiPath?: string
     keycloakUrl?: string
     keycloakRealm?: string
     keycloakClientId?: string
@@ -138,6 +141,8 @@ export function useInfrastructureStorage (): {
       submodelRepo: envConfig.submodelRepoPath || '',
       cdRepo: envConfig.conceptDescriptionRepoPath || '',
       companyLookup: envConfig.companyLookupPath || '',
+      // Only when set, so the IDs of existing env-configured infrastructures stay stable
+      ...(envConfig.dppApiPath && { dppApi: envConfig.dppApiPath }),
       keycloakUrl: envConfig.keycloakUrl || '',
       keycloakRealm: envConfig.keycloakRealm || '',
       keycloakClientId: envConfig.keycloakClientId || '',
@@ -181,6 +186,9 @@ export function useInfrastructureStorage (): {
         url: '',
       },
       CompanyLookup: {
+        url: '',
+      },
+      DppApi: {
         url: '',
       },
     }
@@ -332,6 +340,7 @@ export function useInfrastructureStorage (): {
       submodelRepoPath?: string
       conceptDescriptionRepoPath?: string
       companyLookupPath?: string
+      dppApiPath?: string
       keycloakActive?: boolean
       keycloakUrl?: string
       keycloakRealm?: string
@@ -372,6 +381,9 @@ export function useInfrastructureStorage (): {
     }
     if (envConfig.companyLookupPath) {
       infrastructure.components.CompanyLookup.url = envConfig.companyLookupPath
+    }
+    if (envConfig.dppApiPath) {
+      infrastructure.components.DppApi.url = envConfig.dppApiPath
     }
 
     // Precedence logic: Keycloak takes precedence over generic OIDC if both are configured
@@ -477,6 +489,7 @@ export function useInfrastructureStorage (): {
     submodelRepoPath?: string
     conceptDescriptionRepoPath?: string
     companyLookupPath?: string
+    dppApiPath?: string
     keycloakActive?: boolean
     keycloakUrl?: string
     keycloakRealm?: string
@@ -500,6 +513,7 @@ export function useInfrastructureStorage (): {
       || isNonEmptyUrl(envConfig.submodelRepoPath)
       || isNonEmptyUrl(envConfig.conceptDescriptionRepoPath)
       || isNonEmptyUrl(envConfig.companyLookupPath)
+      || isNonEmptyUrl(envConfig.dppApiPath)
   }
 
   function matchesConfiguredUrl (expected?: string, actual?: string): boolean {
@@ -517,6 +531,7 @@ export function useInfrastructureStorage (): {
         infra.components.ConceptDescriptionRepo.url,
       )
       && matchesConfiguredUrl(envConfig.companyLookupPath, infra.components.CompanyLookup.url)
+      && matchesConfiguredUrl(envConfig.dppApiPath, infra.components.DppApi.url)
   }
 
   function hasKeycloakConfig (envConfig: MatchingEnvConfig): boolean {
@@ -765,6 +780,7 @@ export function useInfrastructureStorage (): {
       submodelRepoPath?: string
       conceptDescriptionRepoPath?: string
       companyLookupPath?: string
+      dppApiPath?: string
       keycloakActive?: boolean
       keycloakUrl?: string
       keycloakRealm?: string
@@ -887,6 +903,7 @@ export function useInfrastructureStorage (): {
       submodelRepoPath?: string
       conceptDescriptionRepoPath?: string
       companyLookupPath?: string
+      dppApiPath?: string
       keycloakActive?: boolean
       keycloakUrl?: string
       keycloakRealm?: string
@@ -922,6 +939,7 @@ export function useInfrastructureStorage (): {
           || isConfiguredString(envConfig.submodelRepoPath)
           || isConfiguredString(envConfig.conceptDescriptionRepoPath)
           || isConfiguredString(envConfig.companyLookupPath)
+          || isConfiguredString(envConfig.dppApiPath)
           || envConfig.keycloakActive === true
           || (isConfiguredString(envConfig.keycloakUrl)
             && isConfiguredString(envConfig.keycloakRealm)

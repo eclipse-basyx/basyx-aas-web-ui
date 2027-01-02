@@ -22,6 +22,12 @@ describe('SubmodelDisplay.ts', () => {
     expect(smTitleToDisplay({ idShort: 'Custom' })).toBe('Custom')
   })
 
+  it('finds the SMT of an ECLASS IRDI written as URN', () => {
+    const semanticId = { keys: [{ type: 'GlobalReference', value: 'urn:irdi:0173-1#01-AHF578#001' }] }
+
+    expect(smTitleToDisplay({ idShort: 'HD', semanticId })).toBe('Handover Documentation')
+  })
+
   it('prefers the administrative version, then the SMT version, then the semanticId version', () => {
     expect(smVersionToDisplay({ administration: { version: '1', revision: '2' }, semanticId: nameplateSemanticId })).toBe('1.2')
     expect(smVersionToDisplay({ semanticId: nameplateSemanticId })).toBe('3.0')

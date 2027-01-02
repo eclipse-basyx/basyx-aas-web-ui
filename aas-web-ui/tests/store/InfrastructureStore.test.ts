@@ -31,6 +31,7 @@ vi.mock('@/store/EnvironmentStore', () => ({
     getEnvSubmodelRepoPath: '',
     getEnvConceptDescriptionRepoPath: '',
     getEnvCompanyLookupPath: '',
+    getEnvDppApiPath: '',
     getKeycloakActive: false,
     getKeycloakUrl: '',
     getKeycloakRealm: '',
@@ -115,6 +116,7 @@ function infrastructure (id: string, features: string[]): InfrastructureConfig {
       SubmodelRepo: { url: '' },
       ConceptDescriptionRepo: { url: '' },
       CompanyLookup: { url: '' },
+      DppApi: { url: '' },
     },
   }
 }
@@ -445,6 +447,32 @@ describe('InfrastructureStore', () => {
       await connection
       expect(component.loading).toBe(false)
       expect(component.connected).toBe(false)
+    })
+
+    it('accepts a DPP API Result for an unknown DPP as a connection, but no other 404', async () => {
+      const store = useInfrastructureStore()
+      await store.waitForInitialization()
+      const notFound = { success: false, status: 404, failureKind: 'http' }
+
+      mocks.getRequest.mockReset()
+      mocks.getRequest
+        .mockResolvedValueOnce(notFound)
+        .mockResolvedValueOnce({ ...notFound, data: { messages: [{ text: 'DPP not found' }] } })
+        .mockResolvedValueOnce(notFound)
+        .mockResolvedValueOnce(notFound)
+
+      expect(await store.probeComponentConnection('DppApi', 'https://dpp.example', null)).toBe(true)
+      expect(mocks.getRequest).toHaveBeenNthCalledWith(
+        2,
+        'https://dpp.example/v1/dpps/connection-check',
+        'Connecting to DPP API URL',
+        false,
+        expect.any(Headers),
+        { connectionCheck: 'DppApi', suppressStatuses: [404] },
+        'auto',
+        undefined,
+      )
+      expect(await store.probeComponentConnection('DppApi', 'https://dpp.example', null)).toBe(false)
     })
 
     it('forwards an explicit infrastructure context when testing a component connection', async () => {

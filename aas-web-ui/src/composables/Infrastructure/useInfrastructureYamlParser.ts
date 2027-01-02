@@ -42,6 +42,7 @@ export function useInfrastructureYamlParser (): {
     submodelRepository: 'SubmodelRepo',
     conceptDescriptionRepository: 'ConceptDescriptionRepo',
     companyLookup: 'CompanyLookup',
+    dppApi: 'DppApi',
   }
 
   /**
@@ -269,6 +270,7 @@ export function useInfrastructureYamlParser (): {
         SubmodelRepo: { url: '' },
         ConceptDescriptionRepo: { url: '' },
         CompanyLookup: { url: '' },
+        DppApi: { url: '' },
       },
     }
 

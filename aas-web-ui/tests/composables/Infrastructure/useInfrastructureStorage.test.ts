@@ -42,6 +42,7 @@ function createInfrastructure (id: string, isDefault: boolean): InfrastructureCo
       SubmodelRepo: { url: '' },
       ConceptDescriptionRepo: { url: '' },
       CompanyLookup: { url: '' },
+      DppApi: { url: '' },
     },
     auth: { securityType: 'No Authentication' },
   }
@@ -96,6 +97,7 @@ describe('useInfrastructureStorage.ts', () => {
           SubmodelRepo: { url: '' },
           ConceptDescriptionRepo: { url: '' },
           CompanyLookup: { url: '' },
+          DppApi: { url: '' },
         },
         auth: { securityType: 'No Authentication' },
       } as any,
@@ -113,6 +115,21 @@ describe('useInfrastructureStorage.ts', () => {
     })
 
     expect(infrastructure.components.CompanyLookup.url).toBe('https://company-lookup.example')
+  })
+
+  it('creates an environment infrastructure with its DPP API endpoint and keeps IDs without it stable', async () => {
+    const { createDefaultInfrastructureFromEnv } = useInfrastructureStorage()
+
+    const withDppApi = await createDefaultInfrastructureFromEnv({
+      aasRepoPath: 'https://aas-repository.example',
+      dppApiPath: 'https://dpp-api.example',
+    })
+    const withoutDppApi = await createDefaultInfrastructureFromEnv({ aasRepoPath: 'https://aas-repository.example' })
+    const withEmptyDppApi = await createDefaultInfrastructureFromEnv({ aasRepoPath: 'https://aas-repository.example', dppApiPath: '' })
+
+    expect(withDppApi.components.DppApi.url).toBe('https://dpp-api.example')
+    expect(withDppApi.id).not.toBe(withoutDppApi.id)
+    expect(withEmptyDppApi.id).toBe(withoutDppApi.id)
   })
 
   it('reuses a locked Company Lookup environment infrastructure from storage', async () => {
@@ -273,6 +290,7 @@ describe('useInfrastructureStorage.ts', () => {
           SubmodelRepo: { url: 'https://submodel-service.example' },
           ConceptDescriptionRepo: { url: '' },
           CompanyLookup: { url: '' },
+          DppApi: { url: '' },
         },
         catenaX: {
           edc: {
@@ -295,6 +313,7 @@ describe('useInfrastructureStorage.ts', () => {
           SubmodelRepo: { url: '' },
           ConceptDescriptionRepo: { url: '' },
           CompanyLookup: { url: '' },
+          DppApi: { url: '' },
         },
         catenaX: {
           edc: { proxyId: 'stale' },

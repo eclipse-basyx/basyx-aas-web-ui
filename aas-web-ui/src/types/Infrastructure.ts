@@ -261,6 +261,7 @@ export interface YamlInfrastructureConfig {
     digitalTwinRegistry?: YamlComponentConfig
     submodelService?: YamlComponentConfig
     companyLookup?: YamlComponentConfig
+    dppApi?: YamlComponentConfig
   }
   trustedOrigins?: string[]
   catenaX?: {

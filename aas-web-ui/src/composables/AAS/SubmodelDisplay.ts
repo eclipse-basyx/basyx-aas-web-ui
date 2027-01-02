@@ -4,7 +4,7 @@
 
 import { useReferableUtils } from '@/composables/AAS/ReferableUtils'
 import { extractVersionRevision, versionRevisionToDisplay } from '@/utils/AAS/SemanticIdUtils'
-import { smts } from '@/utils/AAS/SubmodelTemplateUtils'
+import { getSmtBySemanticId } from '@/utils/AAS/SubmodelTemplateUtils'
 
 export function useSubmodelDisplay () {
   // Composables
@@ -15,7 +15,7 @@ export function useSubmodelDisplay () {
     if (!semanticId) {
       return undefined
     }
-    return smts.find((smt: any) => smt.semanticId === semanticId)
+    return getSmtBySemanticId(semanticId)
   }
 
   function smTitleToDisplay (sm: any): string {

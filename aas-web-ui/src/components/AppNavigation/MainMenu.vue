@@ -42,23 +42,42 @@ SPDX-License-Identifier: MIT
           </template>
 
           <div class="pa-2">
-            <v-list-item
-              v-if="currentTab === 'aas'"
-              :active="false"
-              :border="isActiveRoutePath('/aasviewer')"
-              class="py-2"
-              nav
-              subtitle="View Asset Administration Shells"
-              title="AAS Viewer"
-              :to="isActiveRoutePath('/aasviewer') ? '' : { path: '/aasviewer', query: route.query }"
-              @click="closeMenu"
-            >
-              <template #prepend>
-                <v-avatar color="surface-light" icon="custom:aasIcon" rounded>
-                  <v-icon color="medium-emphasis" />
-                </v-avatar>
-              </template>
-            </v-list-item>
+            <div v-if="currentTab === 'aas'" class="d-flex ga-3">
+              <v-list-item
+                :active="false"
+                :border="isActiveRoutePath('/aasviewer')"
+                class="py-2 flex-1-1-0"
+                nav
+                subtitle="View Asset Administration Shells"
+                title="AAS Viewer"
+                :to="isActiveRoutePath('/aasviewer') ? '' : { path: '/aasviewer', query: route.query }"
+                @click="closeMenu"
+              >
+                <template #prepend>
+                  <v-avatar color="surface-light" icon="custom:aasIcon" rounded>
+                    <v-icon color="medium-emphasis" />
+                  </v-avatar>
+                </template>
+              </v-list-item>
+              <!-- Shares the row with the AAS Viewer when the DPP API holds a DPP for the selected AAS -->
+              <v-list-item
+                v-if="dppViewerLocation"
+                :active="false"
+                :border="isActiveRoutePath('/modules/dppviewer')"
+                class="py-2 flex-1-1-0"
+                nav
+                subtitle="View Digital Product Passport"
+                title="DPP Viewer"
+                :to="isActiveRoutePath('/modules/dppviewer') ? '' : dppViewerLocation"
+                @click="closeMenu"
+              >
+                <template #prepend>
+                  <v-avatar color="surface-light" icon="mdi-passport" rounded>
+                    <v-icon color="medium-emphasis" />
+                  </v-avatar>
+                </template>
+              </v-list-item>
+            </div>
 
             <v-list-item
               v-if="allowEditing && currentTab === 'aas'"
@@ -219,6 +238,7 @@ SPDX-License-Identifier: MIT
   import type { ModuleNavigationRoute } from '@/types/Application'
   import type { ComponentPublicInstance, Ref } from 'vue'
   import { useRoute } from 'vue-router'
+  import { useDppViewerLink } from '@/composables/DppViewerLink'
   import { useModuleHandling } from '@/composables/ModuleHandling'
   import { useAASStore } from '@/store/AASDataStore'
   import { useEnvStore } from '@/store/EnvironmentStore'
@@ -254,6 +274,7 @@ SPDX-License-Identifier: MIT
   const selectedNode = computed(() => aasStore.getSelectedNode) // get selected AAS from Store
 
   const filteredAndOrderedModuleRoutes = computed(() => determineFilteredAndOrderedModuleRoutes())
+  const dppViewerLocation = useDppViewerLink()
 
   onMounted(async () => {
     scrollToSelectedModule()

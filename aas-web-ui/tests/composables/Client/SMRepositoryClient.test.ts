@@ -57,6 +57,7 @@ function createInfrastructure (template: InfrastructureConfig['template'], url: 
       SubmodelRepo: { url },
       ConceptDescriptionRepo: { url },
       CompanyLookup: { url: '' },
+      DppApi: { url: '' },
     },
   }
 }

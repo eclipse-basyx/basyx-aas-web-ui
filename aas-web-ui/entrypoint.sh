@@ -21,6 +21,7 @@
 : "${SUBMODEL_REPO_PATH:=}"
 : "${CD_REPO_PATH:=}"
 : "${COMPANY_LOOKUP_PATH:=}"
+: "${DPP_API_PATH:=}"
 : "${PRIMARY_COLOR:=}"
 : "${PRIMARY_LIGHT_COLOR:=#0cb2f0}"
 : "${PRIMARY_DARK_COLOR:=#f69222}"
@@ -168,6 +169,7 @@ printf "%-38s %s\n" "AAS Repository path:" "$AAS_REPO_PATH"
 printf "%-38s %s\n" "Submodel Repository path:" "$SUBMODEL_REPO_PATH"
 printf "%-38s %s\n" "Concept Description Repository path:" "$CD_REPO_PATH"
 printf "%-38s %s\n" "Company Lookup path:" "$COMPANY_LOOKUP_PATH"
+printf "%-38s %s\n" "DPP API path:" "$DPP_API_PATH"
 printf "%-38s %s\n" "Primary light color:" "$PRIMARY_LIGHT_COLOR"
 printf "%-38s %s\n" "Primary dark color:" "$PRIMARY_DARK_COLOR"
 printf "%-38s %s\n" "Keycloak active:" "$KEYCLOAK_ACTIVE"
@@ -224,6 +226,7 @@ printf '%s\n' \
     "s|/__SUBMODEL_REPO_PATH_PLACEHOLDER__/|$SUBMODEL_REPO_PATH|g" \
     "s|/__CD_REPO_PATH_PLACEHOLDER__/|$CD_REPO_PATH|g" \
     "s|/__COMPANY_LOOKUP_PATH_PLACEHOLDER__/|$COMPANY_LOOKUP_PATH|g" \
+    "s|/__DPP_API_PATH_PLACEHOLDER__/|$DPP_API_PATH|g" \
     "s|/__PRIMARY_LIGHT_COLOR_PLACEHOLDER__/|$PRIMARY_LIGHT_COLOR|g" \
     "s|/__PRIMARY_DARK_COLOR_PLACEHOLDER__/|$PRIMARY_DARK_COLOR|g" \
     "s|/__INFLUXDB_TOKEN_PLACEHOLDER__/|$INFLUXDB_TOKEN|g" \
