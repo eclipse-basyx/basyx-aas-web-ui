@@ -11,6 +11,7 @@ export interface AasStatusCheckItem {
 
 export interface UseAASListStatusChecksOptions<TItem extends AasStatusCheckItem = AasStatusCheckItem> {
   aasList: Ref<Array<TItem>>
+  pinnedItem?: Ref<TItem | undefined> // Shown above the list, checked before its visible items
   getVirtualScrollContainer: () => HTMLElement | null
   itemHeight: number
   viewportBufferRows: number
@@ -25,24 +26,8 @@ export function useAASListStatusChecks<TItem extends AasStatusCheckItem = AasSta
   const statusCheckInProgress = ref(false)
 
   function getStatusCheckTargets (): Array<TItem> {
-    if (!Array.isArray(options.aasList.value) || options.aasList.value.length === 0) {
-      return []
-    }
-
-    const container = options.getVirtualScrollContainer()
-    let candidates: Array<TItem>
-
-    if (container) {
-      const visibleRows = Math.max(1, Math.ceil(container.clientHeight / options.itemHeight))
-      const firstVisibleIndex = Math.max(0, Math.floor(container.scrollTop / options.itemHeight) - options.viewportBufferRows)
-      const endIndex = Math.min(
-        options.aasList.value.length,
-        firstVisibleIndex + visibleRows + options.viewportBufferRows * 2,
-      )
-      candidates = options.aasList.value.slice(firstVisibleIndex, endIndex)
-    } else {
-      candidates = options.aasList.value.slice(0, options.fallbackLimit)
-    }
+    const pinnedItem = options.pinnedItem?.value
+    const candidates = pinnedItem ? [pinnedItem, ...getListTargets()] : getListTargets()
 
     const seenIds = new Set<string>()
     return candidates.filter(item => {
@@ -53,6 +38,24 @@ export function useAASListStatusChecks<TItem extends AasStatusCheckItem = AasSta
       seenIds.add(id)
       return true
     })
+  }
+
+  function getListTargets (): Array<TItem> {
+    if (!Array.isArray(options.aasList.value) || options.aasList.value.length === 0) {
+      return []
+    }
+
+    const container = options.getVirtualScrollContainer()
+    if (container) {
+      const visibleRows = Math.max(1, Math.ceil(container.clientHeight / options.itemHeight))
+      const firstVisibleIndex = Math.max(0, Math.floor(container.scrollTop / options.itemHeight) - options.viewportBufferRows)
+      const endIndex = Math.min(
+        options.aasList.value.length,
+        firstVisibleIndex + visibleRows + options.viewportBufferRows * 2,
+      )
+      return options.aasList.value.slice(firstVisibleIndex, endIndex)
+    }
+    return options.aasList.value.slice(0, options.fallbackLimit)
   }
 
   async function updateStatus (statusCheckEnabled: boolean, init = false): Promise<void> {

@@ -153,4 +153,26 @@ describe('AASListStatusChecks.ts', () => {
     expect(aasIsAvailableById).not.toHaveBeenCalled()
     expect(aasList.value[0].status).toBe('check disabled')
   })
+
+  it('checks the pinned item before the list items', async () => {
+    const aasList = ref<Array<TestAasStatusItem>>([{ id: 'aas-1' }, { id: 'aas-2' }])
+    const pinnedItem = ref<TestAasStatusItem | undefined>({ id: 'aas-pinned' })
+    const aasIsAvailableById = vi.fn(async (id: string) => id !== 'aas-pinned')
+
+    const { updateStatus } = useAASListStatusChecks({
+      aasList,
+      pinnedItem,
+      getVirtualScrollContainer: () => null,
+      itemHeight: 56,
+      viewportBufferRows: 1,
+      fallbackLimit: 1,
+      concurrency: 1,
+      aasIsAvailableById,
+    })
+
+    await updateStatus(true)
+
+    expect(aasIsAvailableById.mock.calls).toEqual([['aas-pinned'], ['aas-1']])
+    expect(pinnedItem.value?.status).toBe('offline')
+  })
 })

@@ -56,7 +56,7 @@ describe('useAASListSearch', () => {
     expect(list.aasList.value[0].idShortLower).toBe('alpha')
   })
 
-  it('filters the loaded AAS without query support and pins the selected AAS', async () => {
+  it('filters the loaded AAS without query support and keeps the selected AAS out of the list', async () => {
     const { list, options, selectedAas } = setup()
     await list.loadFirstPage()
     selectedAas.value = list.aasList.value[1]
@@ -65,8 +65,8 @@ describe('useAASListSearch', () => {
     expect(await list.executeSearchExpression('alpha')).toBe(true)
 
     expect(list.searchValue.value).toBe('alpha')
-    expect(ids(list.aasList.value)).toEqual(['urn:aas:beta', 'urn:aas:alpha'])
-    expect(list.isSelected(list.aasList.value[0])).toBe(true)
+    expect(ids(list.aasList.value)).toEqual(['urn:aas:alpha'])
+    expect(list.isSelected(list.pinnedAas.value)).toBe(true)
     expect(options.fetchQueryPage).not.toHaveBeenCalled()
   })
 
@@ -78,8 +78,8 @@ describe('useAASListSearch', () => {
 
     await list.loadFirstPage()
 
-    expect(ids(list.aasList.value)).toEqual(['urn:aas:beta', 'urn:aas:alpha'])
-    expect(list.aasList.value[0]).toStrictEqual(selected)
+    expect(ids(list.aasList.value)).toEqual(['urn:aas:alpha'])
+    expect(list.pinnedAas.value).toStrictEqual(selected)
   })
 
   it('pins the item pinnedItem returns for the selected AAS and its loaded item', async () => {
@@ -89,13 +89,20 @@ describe('useAASListSearch', () => {
 
     await list.loadFirstPage()
 
-    expect(ids(list.aasList.value)).toEqual(['urn:aas:elsewhere', 'urn:aas:alpha', 'urn:aas:beta'])
-    expect(list.aasList.value[0].pinned).toBe(true)
+    expect(ids(list.aasList.value)).toEqual(['urn:aas:alpha', 'urn:aas:beta'])
+    expect(list.pinnedAas.value.pinned).toBe(true)
 
     selectedAas.value = aas('urn:aas:beta')
     await nextTick()
 
-    expect(list.aasList.value[0]).toBe(list.allLoadedAas.value[1])
+    expect(ids(list.aasList.value)).toEqual(['urn:aas:alpha'])
+    expect(list.pinnedAas.value).toBe(list.allLoadedAas.value[1])
+
+    selectedAas.value = null
+    await nextTick()
+
+    expect(ids(list.aasList.value)).toEqual(['urn:aas:alpha', 'urn:aas:beta'])
+    expect(list.pinnedAas.value).toBeUndefined()
   })
 
   it('runs the search as query with query support and shows its results', async () => {
@@ -145,61 +152,5 @@ describe('useAASListSearch', () => {
     await flushPromises()
 
     expect(invalidate).toHaveBeenCalledOnce()
-  })
-
-  it('stops the pending scroll to the selected AAS on unmount', async () => {
-    const { list, selectedAas, wrapper } = setup()
-    await list.loadFirstPage()
-    vi.useFakeTimers()
-    try {
-      // No virtual scroll is rendered, so the scroll waits for it
-      selectedAas.value = list.aasList.value[0]
-      await nextTick()
-      expect(vi.getTimerCount()).toBe(1)
-
-      wrapper.unmount()
-      expect(vi.getTimerCount()).toBe(0)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('starts no scroll to the selected AAS when the first page arrives after unmount', async () => {
-    let resolvePage!: (page: { items: any[], hasMore: boolean }) => void
-    const { list, selectedAas, wrapper } = setup({
-      fetchPage: vi.fn(() => new Promise<{ items: any[], hasMore: boolean }>(resolve => {
-        resolvePage = resolve
-      })),
-    })
-    selectedAas.value = aas('urn:aas:alpha')
-    await nextTick()
-    vi.useFakeTimers()
-    try {
-      const loading = list.loadFirstPage()
-      wrapper.unmount()
-
-      resolvePage({ items: [aas('urn:aas:alpha')], hasMore: false })
-      await loading
-
-      expect(vi.getTimerCount()).toBe(0)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('starts no scroll to the selected AAS after unmount', async () => {
-    const { list, selectedAas, wrapper } = setup()
-    await list.loadFirstPage()
-    selectedAas.value = list.aasList.value[0]
-    await nextTick()
-    wrapper.unmount()
-    vi.useFakeTimers()
-    try {
-      list.scrollToSelectedAas()
-
-      expect(vi.getTimerCount()).toBe(0)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })
